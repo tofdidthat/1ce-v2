@@ -30,6 +30,10 @@ async function transaction(pool:TxPoolV2,owner:number,work:(db:TxClientV2)=>Prom
  finally{c.release();}
 }
 const result=(status:number,data:unknown):ActionResultV2=>({status,data});
+async function readyOwnedStems(db:QueryableV2,fileId:number,owner:number){
+ const checked=await db.query("SELECT id FROM library_files WHERE id=$1 AND user_id=$2 AND kind='stems' AND status='ready'",[fileId,owner]);
+ return checked.rowCount===1;
+}
 async function readStemsBinding(db:QueryableV2,owner:number,beatId:string,lock=false){
  const row=(await db.query(`SELECT b.id,b.audio_file_id,a.sha256 AS audio_sha256,b.stems_file_id,
   s.sha256 AS stems_sha256 FROM library_beats b
@@ -96,6 +100,7 @@ async function attach(c:QueryableV2,targetId:string,beatIds:string[]):Promise<nu
 export async function handleProjectActions(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2):Promise<boolean>{
  if(!pathname.startsWith('/api/library/projects/'))return false;
  const binding=pathname.match(/^\/api\/library\/projects\/beat\/([^/]+)\/stems-binding$/);
+ const stemsAttach=pathname.match(/^\/api\/library\/projects\/beat\/([^/]+)\/stems-attach$/);
  if(binding ? !['GET','POST'].includes(req.method||'') : !['PATCH','DELETE','POST'].includes(req.method||'')){
   send(res,405,{error:'Method not allowed'});return true;
  }
@@ -116,6 +121,30 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
   let body:Record<string,unknown>|null;
   try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
   const response=await attachStemsBinding(pool,owner,beatId,body);
+  send(res,response.status,response.data);return true;
+ }
+ if(stemsAttach){
+  const beatId=stemsAttach[1];
+  if(req.method!=='POST'){send(res,405,{error:'Method not allowed'});return true;}
+  if(!uuid.test(beatId)){send(res,404,{error:'Project not found'});return true;}
+  if(req.headers['content-type']?.split(';')[0]!=='application/json'){
+   send(res,415,{error:'Expected application/json'});return true;
+  }
+  let body:Record<string,unknown>|null;
+  try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
+  const stemsFileId=body?.stemsFileId;
+  if(typeof stemsFileId!=='number'||!Number.isSafeInteger(stemsFileId)||stemsFileId<1){
+   send(res,400,{error:'Specify a valid stems file ID'});return true;
+  }
+  const response=await transaction(pool,owner,async db=>{
+   if(!await ownerProject(db,'beat',beatId,owner))return result(404,{error:'Project not found'});
+   if(!await readyOwnedStems(db,stemsFileId,owner))return result(400,{error:'Stems must be a ready ZIP owned by you'});
+   const changed=await db.query('UPDATE library_beats SET stems_file_id=$1 WHERE id=$2 AND user_id=$3 AND stems_file_id IS NULL RETURNING id',
+    [stemsFileId,beatId,owner]);
+   return changed.rowCount===1
+    ?result(200,{stemsFileId})
+    :result(409,{error:'This beat already has stems; existing stems were kept'});
+  });
   send(res,response.status,response.data);return true;
  }
  let body:Record<string,unknown>|null|undefined;
@@ -209,10 +238,7 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
     const check=await c.query("SELECT id FROM library_files WHERE id=$1 AND user_id=$2 AND kind='cover' AND status='ready'",[cover,owner]);
     if(!check.rowCount)return result(400,{error:'Cover must be a ready image owned by you'});
    }
-   if(hasStems&&stems!==null){
-    const check=await c.query("SELECT id FROM library_files WHERE id=$1 AND user_id=$2 AND kind='stems' AND status='ready'",[stems,owner]);
-    if(!check.rowCount)return result(400,{error:'Stems must be a ready ZIP owned by you'});
-   }
+   if(hasStems&&stems!==null&&!await readyOwnedStems(c,stems,owner))return result(400,{error:'Stems must be a ready ZIP owned by you'});
    const field=hasTitle?'title':hasCover?'cover_file_id':'stems_file_id';
    const value=hasTitle?title:hasCover?cover:stems;
    const returning=kind==='beat'?'id,title,cover_file_id,stems_file_id':'id,title,cover_file_id';
