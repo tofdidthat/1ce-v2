@@ -3,7 +3,10 @@ import {ShoppingBag,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as Imag
 import type {ContextProject,ProjectAction} from './project-action-dialog-v2';
 import './project-context-menu-v2.css';
 import CopyLinkIconV2 from './copy-link-icon-v2';
+import {useOwnedStemsV2} from './use-owned-stems-v2';
 export default function ProjectContextMenuV2({project,x,y,owner,published,saved,onPublish,onSave,onShare,onQueue,onDownload,onAction}:{project:ContextProject;x:number;y:number;owner:boolean;published:boolean;saved:boolean;onPublish?:()=>void;onSave?:()=>void;onShare?:()=>void;onQueue?:()=>void;onDownload?:()=>void;onAction:(action:ProjectAction)=>void}){
+ const ownsBeat=owner&&project.kind==='beat';
+ const {state:stems,refresh}=useOwnedStemsV2(ownsBeat?project.id:undefined);
  const item=(label:string,icon:React.ReactNode,click?:()=>void,disabled=false,danger=false,trailingIcon?:React.ReactNode)=><button type="button" role="menuitem" className={'v2-context-action'+(danger?' v2-context-danger':'')} disabled={disabled} onClick={click}>{icon}<span>{label}</span>{trailingIcon}</button>;
  return <div className="v2-context-menu" role="menu" aria-label={'Actions for '+project.title} style={{position:'fixed',left:Math.max(8,Math.min(x,window.innerWidth-280)),top:Math.max(8,Math.min(y,window.innerHeight-460)),zIndex:1000}} onPointerDown={e=>e.stopPropagation()} onContextMenu={e=>e.preventDefault()}>
   {!owner&&project.kind==='beat'&&<>{item('Buy',<ShoppingBag size={17}/>,undefined,true)}<div className="v2-context-separator" role="separator"/></>}
@@ -17,7 +20,11 @@ export default function ProjectContextMenuV2({project,x,y,owner,published,saved,
    {item('Rename',<Pencil size={17}/>,()=>onAction('rename'))}
    {item('Change cover',<ImageIcon size={17}/>,()=>onAction('cover'))}
    {item(project.kind==='pack'?'Download':'Download MP3',<Download size={17}/>,onDownload,!onDownload)}
-   {project.kind==='beat'&&item('Upload/Download Stems',<Layers size={17}/>,()=>onAction('stems'))}
+   {ownsBeat&&(stems.status==='ready'
+    ?item(stems.fileId===null?'Upload Stems':'Download Stems',<Layers size={17}/>,()=>onAction('stems'))
+    :stems.status==='error'
+     ?item('Retry loading stems',<Layers size={17}/>,refresh)
+     :item('Checking stems…',<Layers size={17}/>,undefined,true))}
    <div className="v2-context-separator"/>
    {item('Delete',<Trash2 size={17}/>,()=>onAction('delete'),false,true)}</>}
  </div>;

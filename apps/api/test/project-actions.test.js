@@ -8,7 +8,7 @@ const second='5fd06bbc-c6a7-43f6-9205-bac180ba9273';
 const pack='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
 const pack2='36a40238-f0d5-47d5-8193-36b9309c53b7';
 
-function fixture({owner=1,missing=false,badCover=false,missingAudio=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[]}={}){
+function fixture({owner=1,missing=false,badCover=false,missingAudio=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[],stemsFileId=null}={}){
  const calls=[];
  const rows={
   beat:{id:beat,title:'Original',cover_file_id:15},
@@ -31,14 +31,19 @@ function fixture({owner=1,missing=false,badCover=false,missingAudio=false,existi
    if(sql.startsWith('SELECT beat_id FROM library_pack_beats'))return {rowCount:members.length,rows:members};
    if(sql.startsWith('UPDATE library_beats b SET deleted_at=p.deleted_at'))return {rowCount:cascadedBeats.length,rows:cascadedBeats.map(id=>({id}))};
    if(sql.includes('SET deleted_at=now()'))return {rowCount:missing?0:1,rows:missing?[]:[{id:args[1]}]};
+   if(sql.startsWith('UPDATE library_beats SET stems_file_id=')&&sql.includes('AND stems_file_id IS NULL')){
+    if(stemsFileId!==null)return {rowCount:0,rows:[]};
+    stemsFileId=args[0];
+    return {rowCount:1,rows:[{...rows.beat,stems_file_id:stemsFileId}]};
+   }
    if(sql.startsWith('UPDATE library_'))return {rowCount:1,rows:[{id:args[1],title:args[0]??'Original',cover_file_id:args[0]}]};
    return {rowCount:1,rows:[]};
   },connect:async()=>({query:(...args)=>ctx.query(...args),release(){calls.push({sql:'RELEASE'})}})};
  return ctx;
 }
-async function invoke(pool,method,path,body,user={id:1}){
+async function invoke(pool,method,path,body,user={id:1},contentType='application/json'){
  const req=Readable.from(body===undefined?[]:[Buffer.from(JSON.stringify(body))]);
- req.method=method;req.headers={};
+ req.method=method;req.headers={'content-type':contentType};
  const response={status:null,body:null,writeHead(status){this.status=status;},end(body){this.body=body?JSON.parse(body):null;}};
  const handled=await handleProjectActions(req,response,'/api/library/projects/'+path,pool,async()=>user);
  assert.equal(handled,true);
@@ -176,6 +181,23 @@ test('stems changes reject wrong kind, invalid IDs and foreign/unready objects',
  assert.equal(foreign.calls.some(c=>c.sql.startsWith('UPDATE library_')),false);
  const other=fixture({missing:true});
  assert.equal((await invoke(other,'PATCH','beat/'+beat,{stemsFileId:100})).status,404);
+});
+test('attach-only allows the first owner ZIP and rejects a later replacement under the owner lock',async()=>{
+ const db=fixture();
+ const path='beat/'+beat+'/stems-attach';
+ const first=await invoke(db,'POST',path,{stemsFileId:100});
+ assert.equal(first.status,200);
+ assert.equal(first.body.stemsFileId,100);
+ const second=await invoke(db,'POST',path,{stemsFileId:101});
+ assert.equal(second.status,409);
+ assert.match(second.body.error,/existing stems were kept/);
+ assert.equal(db.calls.filter(c=>c.sql.includes('pg_advisory_xact_lock')).length,2);
+ assert.equal(db.calls.at(-2).sql,'ROLLBACK');
+ assert.equal((await invoke(db,'POST',path,{stemsFileId:null})).status,400);
+ assert.equal((await invoke(db,'POST',path,{stemsFileId:102},null)).status,401);
+ assert.equal((await invoke(db,'POST',path,{stemsFileId:102},{id:2})).status,404);
+ assert.equal((await invoke(db,'POST',path,{stemsFileId:102},{id:1},'text/plain')).status,415);
+ assert.equal((await invoke(fixture({badCover:true}),'POST',path,{stemsFileId:102})).status,400);
 });
 test('owner can detach stems without deleting original R2 bytes',async()=>{
  const db=fixture();

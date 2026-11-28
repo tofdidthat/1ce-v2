@@ -1,11 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import {notifyV2DataChanged} from './data-refresh-v2';
-import {ownedBeatFilesV2,downloadOwnedStemsV2} from './owner-download-v2';
+import {downloadOwnedStemsV2} from './owner-download-v2';
+import {useOwnedStemsV2} from './use-owned-stems-v2';
 import './project-action-dialog-v2.css';
 
 export type ContextProject={kind:'beat'|'pack';id:string;title:string;cover_file_id?:number|null};
 export type ProjectAction='add'|'rename'|'cover'|'stems'|'delete';
-export type ChangedProject={action:ProjectAction;source:ContextProject;title?:string;coverFileId?:number|null;stemsFileId?:number|null;targetPackId?:string;newPackId?:string};
+export type ChangedProject={action:ProjectAction;source:ContextProject;title?:string;coverFileId?:number|null;targetPackId?:string;newPackId?:string};
 type PackOption={id:string;title:string;track_count:number};
 const api=import.meta.env.VITE_API_URL;
 
@@ -66,25 +67,19 @@ export default function ProjectActionDialogV2({
  const [targetPackId,setTargetPackId]=useState('');
  const [file,setFile]=useState<File|null>(null);
  const [removeCover,setRemoveCover]=useState(false);
- const [removeStems,setRemoveStems]=useState(false);
- const [stemsId,setStemsId]=useState<number|null>(null);
- const [loadingStems,setLoadingStems]=useState(action==='stems');
+ const {state:stems,refresh:refreshStems}=useOwnedStemsV2(action==='stems'?project.id:undefined);
+ const canUploadStems=stems.status==='ready'&&stems.fileId===null;
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const existing=packs.filter(p=>p.id!==project.id);
- useEffect(()=>{
-  if(action!=='stems')return;
-  let alive=true;
-  const controller=new AbortController();
-  void ownedBeatFilesV2(project.id,controller.signal).then(beat=>{if(alive){setStemsId(beat.stems_file_id);setLoadingStems(false)}})
-   .catch(caught=>{if(alive){setError(caught instanceof Error?caught.message:'Unable to load stems');setLoadingStems(false)}});
-  return()=>{alive=false;controller.abort()};
- },[action,project.id]);
  const downloadStems=async()=>{
-  if(busy||loadingStems||!stemsId)return;
+  if(busy||stems.status!=='ready'||stems.fileId===null)return;
   setBusy(true);setError('');
-  try{await downloadOwnedStemsV2(stemsId,project.title)}
-  catch(caught){setError(caught instanceof Error?caught.message:'Unable to download stems')}
+  try{await downloadOwnedStemsV2(stems.fileId,project.title)}
+  catch(caught){
+   setError(caught instanceof Error?caught.message:'Unable to download stems');
+   refreshStems();
+  }
   finally{setBusy(false)};
  };
  useEffect(()=>{
@@ -94,7 +89,7 @@ export default function ProjectActionDialogV2({
  },[busy,onClose]);
  async function submit(event:React.FormEvent){
   event.preventDefault();
-  if(busy)return;
+  if(busy||(action==='stems'&&(!canUploadStems||!file)))return;
   setBusy(true);setError('');
   try{
    const root='/api/library/projects/';
@@ -110,10 +105,16 @@ export default function ProjectActionDialogV2({
     await jsonRequest(root+project.kind+'/'+project.id,'PATCH',{coverFileId});
     change={...change,coverFileId};
    }else if(action==='stems'){
-    if(!file&&!removeStems)throw Error('Choose a ZIP or remove the current stems');
-    const stemsFileId=removeStems?null:await sendStems(file!);
-    await jsonRequest(root+'beat/'+project.id,'PATCH',{stemsFileId});
-    change={...change,stemsFileId};
+    const stemsFileId=await sendStems(file!);
+    try{
+     await jsonRequest(root+'beat/'+project.id+'/stems-attach','POST',{stemsFileId});
+    }finally{
+     // Recheck before allowing another upload even if the response was lost.
+     setFile(null);
+     refreshStems();
+    }
+    notifyV2DataChanged(['library'],userId);
+    return;
    }else if(action==='delete'){
     await jsonRequest(root+project.kind+'/'+project.id,'DELETE');
    }else if(destination==='new'){
@@ -131,7 +132,8 @@ export default function ProjectActionDialogV2({
   }catch(err){setError(err instanceof Error?err.message:'Unable to update project');}
   finally{setBusy(false);}
  }
- const actionLabel=action==='rename'?'Rename':action==='cover'?'Change cover':action==='stems'?'Upload/Download Stems':action==='delete'?'Delete':'Add to';
+ const stemsLabel=stems.status!=='ready'?'Stems':canUploadStems?'Upload Stems':'Download Stems';
+ const actionLabel=action==='rename'?'Rename':action==='cover'?'Change cover':action==='stems'?stemsLabel:action==='delete'?'Delete':'Add to';
  return <div className="v2-project-dialog-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose()}}>
   <section className="v2-project-dialog" role="dialog" aria-modal="true" aria-labelledby="v2-project-dialog-title">
    <header><h2 id="v2-project-dialog-title">{actionLabel}</h2><button type="button" aria-label="Close" onClick={onClose} disabled={busy}>×</button></header>
@@ -157,14 +159,14 @@ export default function ProjectActionDialogV2({
     </>}
     {action==='stems'&&<>
      <p className="v2-project-dialog-help">Stems are private to you. Only a verified ZIP is linked to the original beat; your packs reuse that same file.</p>
-     {loadingStems?<p className="v2-project-dialog-help" role="status">Checking stems…</p>:
-      stemsId?<button type="button" disabled={busy} onClick={()=>void downloadStems()}>Download current stems ZIP</button>:
-      <p className="v2-project-dialog-help">No stems attached yet.</p>}
-     <label className="v2-project-dialog-field">Upload stems ZIP
-      <input type="file" accept=".zip,application/zip" disabled={busy||loadingStems||removeStems} onChange={event=>setFile(event.target.files?.[0]||null)}/>
-     </label>
-     {stemsId&&<label className="v2-project-dialog-option"><input type="checkbox" checked={removeStems} disabled={busy||loadingStems} onChange={event=>{setRemoveStems(event.target.checked);if(event.target.checked)setFile(null)}}/> Remove attached stems</label>}
-     <p className="v2-project-dialog-help">ZIP up to 250 MB. Uploading replacement stems does not duplicate your beat.</p>
+     {stems.status==='loading'&&<p className="v2-project-dialog-help" role="status">Checking stems…</p>}
+     {stems.status==='error'&&<p className="v2-project-dialog-error" role="alert">{stems.message}</p>}
+     {canUploadStems&&<>
+      <label className="v2-project-dialog-field">Stems ZIP
+       <input type="file" accept=".zip,application/zip" disabled={busy} onChange={event=>setFile(event.target.files?.[0]||null)}/>
+      </label>
+      <p className="v2-project-dialog-help">ZIP up to 250 MB.</p>
+     </>}
     </>}
     {action==='delete'&&<p className="v2-project-dialog-warning">
      {project.kind==='beat'
@@ -173,8 +175,10 @@ export default function ProjectActionDialogV2({
      {' '}You can restore it in Settings → Trash for 30 days. Empty Trash permanently removes deleted projects and unreferenced media. Publishing and sharing are revoked.
     </p>}
     {error&&<p className="v2-project-dialog-error" role="alert">{error}</p>}
-    <footer><button type="button" disabled={busy} onClick={onClose}>Cancel</button>
-     <button type="submit" className={action==='delete'?'danger':''} disabled={busy||loadingStems||(action==='add'&&!destination)||(action==='cover'&&!file&&!removeCover)||(action==='stems'&&!file&&!removeStems)}>{busy?'Saving…':action==='delete'?'Move to Trash':action==='add'?'Add':action==='cover'?'Save cover':action==='stems'?'Save stems':'Save'}</button>
+    <footer><button type="button" disabled={busy} onClick={onClose}>{action==='stems'&&!canUploadStems?'Close':'Cancel'}</button>
+     {action==='stems'&&stems.status==='error'&&<button type="button" onClick={()=>{setError('');refreshStems()}}>Retry</button>}
+     {action==='stems'&&stems.status==='ready'&&!canUploadStems&&<button type="button" disabled={busy} onClick={()=>void downloadStems()}>{busy?'Downloading…':'Download Stems'}</button>}
+     {(action!=='stems'||canUploadStems)&&<button type="submit" className={action==='delete'?'danger':''} disabled={busy||(action==='add'&&!destination)||(action==='cover'&&!file&&!removeCover)||(action==='stems'&&!file)}>{busy?'Saving…':action==='delete'?'Move to Trash':action==='add'?'Add':action==='cover'?'Save cover':action==='stems'?'Upload Stems':'Save'}</button>}
     </footer>
    </form>
   </section>

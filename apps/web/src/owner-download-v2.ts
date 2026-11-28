@@ -13,9 +13,9 @@ function fileId(value:unknown):number|null{
 function decodeBeat(value:unknown):OwnedBeatFilesV2{
  const row=value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
  const audio=fileId(row?.audio_file_id);
- const stems=row?.stems_file_id==null?null:fileId(row.stems_file_id);
+ const stems=row?.stems_file_id===null?null:fileId(row?.stems_file_id);
  if(!row||typeof row.id!=='string'||typeof row.title!=='string'||!audio||
-  (row.stems_file_id!=null&&!stems))throw Error('Invalid beat file metadata');
+  (row.stems_file_id!==null&&!stems))throw Error('Invalid beat file metadata');
  return {id:row.id,title:row.title,audio_file_id:audio,stems_file_id:stems};
 }
 async function apiJson(path:string,signal?:AbortSignal):Promise<Record<string,unknown>>{
@@ -28,7 +28,9 @@ async function apiJson(path:string,signal?:AbortSignal):Promise<Record<string,un
 }
 export async function ownedBeatFilesV2(id:string,signal?:AbortSignal):Promise<OwnedBeatFilesV2>{
  const payload=await apiJson('/api/library/files/beat/'+encodeURIComponent(id),signal);
- return decodeBeat(payload.beat);
+ const beat=decodeBeat(payload.beat);
+ if(beat.id!==id)throw Error('Invalid beat file metadata');
+ return beat;
 }
 async function packBeats(id:string,signal?:AbortSignal):Promise<OwnedBeatFilesV2[]>{
  const payload=await apiJson('/api/library/files/pack-tracks/'+encodeURIComponent(id),signal);
