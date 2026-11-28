@@ -8,11 +8,18 @@ import './library-upload-v1.css';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {fetchLibraryPackTracksV2} from './library-home-api-v2';
 import type {LibraryBeatV2,LibraryPackV2} from './project-read-v2';
+import {importPackTrackV2,type PackImportTrackV2} from './pack-import-tracks-v2';
 const audioPattern=/\.(mp3|wav)$/i;
 const fileTitle=(file:File)=>file.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
 const formatSize=(file:File)=>(file.size/1024/1024).toFixed(2)+' MB';
 export type PackImportV2={
  pack:LibraryPackV2;tracks:LibraryBeatV2[];pending:boolean;progress:string;errors:string[];
+ notices:string[];retry?:()=>void;
+};
+type LibraryUploadRequest={
+ signal:AbortSignal;
+ apiWrite:(path:string,body:object,method?:string)=>Promise<Record<string,unknown>>;
+ upload:(file:File,kind:'audio'|'cover'|'stems')=>Promise<number>;
 };
 export default function LibraryUploadV2({userId,active=true,onPackImport}:{userId?:number;active?:boolean;onPackImport:(value:PackImportV2,open?:boolean)=>void}){
  const navigate=useNavigate();
@@ -46,11 +53,10 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
  const fileKey=(file:File)=>file.name+':'+file.size;
  const removeFile=(file:File)=>{setAudioFiles(current=>current.filter(item=>item!==file));setStemsByAudio(current=>{const next={...current};delete next[fileKey(file)];return next;});setError('')};
  const chooseStems=(file:File)=>{setStemsTarget(fileKey(file));stemsInput.current?.click()};
- const save=async()=>{
-  if(uploadRequest.current||!audioFiles.length||!userId)return;
+ const runUpload=async(work:(request:LibraryUploadRequest)=>Promise<void>)=>{
+  if(uploadRequest.current)return;
   const api=import.meta.env.VITE_API_URL;
   if(!api){setError('Upload API is not configured');return;}
-  if(isPack&&audioFiles.length>100){setError('A pack cannot contain more than 100 beats');return;}
   const controller=new AbortController();
   const {signal}=controller;
   uploadRequest.current=controller;
@@ -71,6 +77,7 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
    signal.throwIfAborted();
    const data=await apiWrite('/api/library/files/init',{kind,name:file.name,contentType:mime,size:file.size,sha256});
    if(data.reused)return Number(data.id);
+   if(typeof data.uploadUrl!=='string')throw Error('Upload location was not returned');
    const put=await fetch(data.uploadUrl,{method:'PUT',signal,headers:{'Content-Type':mime},body:file});
    if(!put.ok)throw new Error('Storage upload failed ('+put.status+'). Check R2 CORS settings.');
    const done=await fetch(api+'/api/library/files/'+data.id+'/complete',{method:'POST',credentials:'include',signal});
@@ -78,12 +85,14 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
    if(!done.ok)throw new Error(completion.error||'Unable to finalize upload');
    return Number(completion.id);
   };
-  const filesForBeat=async(file:File)=>{
-   const audioFileId=await upload(file,'audio');
-   const stems=stemsByAudio[fileKey(file)];
-   return {audioFileId,stemsFileId:stems?await upload(stems,'stems'):null};
-  };
-  try{
+  try{await work({signal,apiWrite,upload})}
+  catch(e){if(!signal.aborted)setError(e instanceof Error?e.message:'Upload failed');}
+  finally{uploadRequest.current=null;if(!signal.aborted){setSaving(false);setStage('');}}
+ };
+ const save=()=>{
+  if(!audioFiles.length||!userId)return;
+  if(isPack&&audioFiles.length>100){setError('A pack cannot contain more than 100 beats');return;}
+  void runUpload(async({signal,apiWrite,upload})=>{
    if(isPack){
     const title=itemName.trim()||'New pack';
     if(importId.current?.title!==title)importId.current={title,id:crypto.randomUUID()};
@@ -94,52 +103,68 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
     signal.throwIfAborted();
     let pack:LibraryPackV2={id,projectId:id,kind:'pack',ownerId:userId,owner_id:userId,title,cover_file_id:null,track_count:0,created_at:''};
     let tracks:LibraryBeatV2[]=[];
-    const errors:string[]=[];
-    const progress=(message:string,open=false)=>{
-     if(!signal.aborted)onPackImport({pack,tracks,pending:true,progress:message,errors:[...errors]},open);
+    const notices:string[]=[];
+    let coverError='';
+    const importTracks=async(request:LibraryUploadRequest,entries:PackImportTrackV2[],open=false)=>{
+     const {signal,apiWrite,upload}=request;
+     const failed:PackImportTrackV2[]=[];
+     const errors:string[]=[];
+     const progress=(message:string,opening=false)=>{
+      if(!signal.aborted)onPackImport({pack,tracks,pending:true,progress:message,errors:[...errors],notices:[...notices]},opening);
+     };
+     progress(open?'Preparing beats…':'Retrying failed beats…',open);
+     for(const [index,entry] of entries.entries()){
+      progress('Adding beat '+(index+1)+' of '+entries.length+': '+fileTitle(entry.audio));
+      try{
+       const outcome=await importPackTrackV2(entry,tracks,{
+        signal,upload,read:()=>fetchLibraryPackTracksV2(pack,signal,'Unable to refresh tracks'),
+        attach:async(audioFileId,stemsFileId)=>{
+         const value=await apiWrite('/api/library/projects/pack/'+id+'/audio',{title:fileTitle(entry.audio),audioFileId,stemsFileId});
+         if(value.added!==0&&value.added!==1)throw Error('Unable to confirm beat attachment');
+         return value.added;
+        }
+       });
+       tracks=outcome.tracks;
+       if(outcome.notice)notices.push(outcome.notice);
+       pack={...pack,track_count:tracks.length};
+       progress('Added '+tracks.length+' beats');
+      }catch(e){
+       if(signal.aborted)return;
+       failed.push(entry);
+       errors.push(entry.audio.name+': '+(e instanceof Error?e.message:'Upload failed'));
+      }
+     }
+     if(open&&cover){
+      progress('Adding pack cover…');
+      try{
+       const coverFileId=await upload(cover,'cover');
+       await apiWrite('/api/library/projects/pack/'+id,{coverFileId},'PATCH');
+       pack={...pack,cover_file_id:coverFileId};
+       tracks=tracks.map(beat=>({...beat,cover_file_id:beat.cover_file_id??coverFileId}));
+      }catch(e){
+       if(signal.aborted)return;
+       coverError='Cover: '+(e instanceof Error?e.message:'Upload failed');
+      }
+     }
+     signal.throwIfAborted();
+     onPackImport({pack,tracks,pending:false,progress:'',errors:coverError?[...errors,coverError]:errors,notices:[...notices],
+      retry:failed.length?()=>void runUpload(next=>importTracks(next,failed)):undefined});
+     notifyV2DataChanged(['library'],userId);
     };
-    progress('Preparing beats…',true);
-    for(const [index,file] of audioFiles.entries()){
-     progress('Adding beat '+(index+1)+' of '+audioFiles.length+': '+fileTitle(file));
-     try{
-      const assets=await filesForBeat(file);
-      await apiWrite('/api/library/projects/pack/'+id+'/audio',{title:fileTitle(file),...assets});
-      tracks=await fetchLibraryPackTracksV2(pack,signal,'Unable to refresh tracks');
-      pack={...pack,track_count:tracks.length};
-      progress('Added '+tracks.length+' of '+audioFiles.length+' beats');
-     }catch(e){
-      if(signal.aborted)return;
-      errors.push(file.name+': '+(e instanceof Error?e.message:'Upload failed'));
-     }
-    }
-    if(cover){
-     progress('Adding pack cover…');
-     try{
-      const coverFileId=await upload(cover,'cover');
-      await apiWrite('/api/library/projects/pack/'+id,{coverFileId},'PATCH');
-      pack={...pack,cover_file_id:coverFileId};
-     }catch(e){
-      if(signal.aborted)return;
-      errors.push('Cover: '+(e instanceof Error?e.message:'Upload failed'));
-     }
-    }
-    if(errors.length||cover){
-     try{tracks=await fetchLibraryPackTracksV2(pack,signal,'Unable to refresh tracks');}
-     catch(e){if(!signal.aborted)errors.push(e instanceof Error?e.message:'Unable to refresh tracks');}
-    }
-    signal.throwIfAborted();
-    onPackImport({pack:{...pack,track_count:tracks.length},tracks,pending:false,progress:'',errors});
+    await importTracks({signal,apiWrite,upload},audioFiles.map(audio=>({audio,stems:stemsByAudio[fileKey(audio)]})),true);
     importId.current=null;
    }else{
     const coverFileId=cover?await upload(cover,'cover'):null;
-    const assets=await filesForBeat(audioFiles[0]);
-    await apiWrite('/api/library/files/beats',{title:itemName.trim()||fileTitle(audioFiles[0]),coverFileId,...assets});
+    const audio=audioFiles[0];
+    const audioFileId=await upload(audio,'audio');
+    const stems=stemsByAudio[fileKey(audio)];
+    const stemsFileId=stems?await upload(stems,'stems'):null;
+    await apiWrite('/api/library/files/beats',{title:itemName.trim()||fileTitle(audio),coverFileId,audioFileId,stemsFileId});
+    notifyV2DataChanged(['library'],userId);
     navigate('/app/library',{replace:true});
    }
    setAudioFiles([]);setCover(null);setStemsByAudio({});setItemName('');
-   notifyV2DataChanged(['library'],userId);
-  }catch(e){if(!signal.aborted)setError(e instanceof Error?e.message:'Upload failed');}
-  finally{uploadRequest.current=null;if(!signal.aborted){setSaving(false);setStage('');}}
+  });
  };
    return (
     <>

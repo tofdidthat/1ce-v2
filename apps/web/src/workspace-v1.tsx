@@ -371,7 +371,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
   onLogin={()=>navigate('/login')}
   onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>)}
  <WorldV2 active={view==='discover'} userId={account?.id} onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>
- {(view==='upload'||ownedImport?.pending)&&<LibraryUploadV2 active={view==='upload'} userId={account?.id} key={account?.id||'anonymous'} onPackImport={(value,open)=>{
+ {(view==='upload'||ownedImport?.pending||ownedImport?.retry)&&<LibraryUploadV2 active={view==='upload'} userId={account?.id} key={account?.id||'anonymous'} onPackImport={(value,open)=>{
   setPackImport(value);
   if(open)navigate('/app/library',{replace:true});
  }}/>}

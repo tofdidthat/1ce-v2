@@ -491,6 +491,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         {copiedPackId===openedPack.id&&<p role="status" className="v2-library-status">Link copied</p>}
         {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
         {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
+        {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}
+        {visibleImport?.retry&&<button type="button" className="library-pack-add" disabled={Boolean(packBusy)} onClick={visibleImport.retry}>Retry failed beats</button>}
        </header>
        {canEditOpenedPack&&<input ref={packFileInput} type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple hidden onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';void addPackFiles(files)}}/>}
        {packDragging&&canEditOpenedPack&&<div className="v2-pack-drop-hint" role="status">Drop MP3 or WAV files to add tracks</div>}
