@@ -8,7 +8,7 @@ const second='5fd06bbc-c6a7-43f6-9205-bac180ba9273';
 const pack='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
 const pack2='36a40238-f0d5-47d5-8193-36b9309c53b7';
 
-function fixture({owner=1,missing=false,badCover=false,missingAudio=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[],stemsFileId=null}={}){
+function fixture({owner=1,missing=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[],stemsFileId=null}={}){
  const calls=[];
  const rows={
   beat:{id:beat,title:'Original',cover_file_id:15},
@@ -23,7 +23,10 @@ function fixture({owner=1,missing=false,badCover=false,missingAudio=false,existi
     const correct=Number(args[1])===owner&&(!missing)&&(type==='beat'?args[0]===beat:args[0]===pack||args[0]===pack2);
     return {rowCount:correct?1:0,rows:correct?[rows[type]]:[]};
    }
-   if(sql.startsWith("SELECT id FROM library_files"))return {rowCount:badCover||missingAudio?0:1,rows:badCover||missingAudio?[]:[{id:100}]};
+   if(sql.startsWith("SELECT id FROM library_files")){
+    const unavailable=badCover||missingAudio||(missingStems&&sql.includes("kind='stems'"));
+    return {rowCount:unavailable?0:1,rows:unavailable?[]:[{id:100}]};
+   }
    if(sql.startsWith('SELECT id,deleted_at FROM library_beats'))return {rowCount:existingAudio?1:0,rows:existingAudio?[{id:beat,deleted_at:trashedAudio?'2026-11-18':null}]:[]};
    if(sql.startsWith('SELECT id FROM library_beats'))return {rowCount:missing?0:1,rows:missing?[]:[{id:beat}]};
    if(sql.includes('SELECT b.id FROM library_packs'))return {rowCount:missing?0:2,rows:missing?[]:[{id:beat},{id:second}]};
@@ -216,11 +219,24 @@ test('pack audio creates a hidden beat and membership atomically using owned ver
  assert.equal(response.body.reused,false);
  const insert=db.calls.find(c=>c.sql.startsWith('INSERT INTO library_beats('));
  assert.ok(insert);
- assert.match(insert.sql,/library_visible\) VALUES\(\$1,\$2,\$3,\$4,FALSE\)/);
+ assert.match(insert.sql,/stems_file_id,library_visible\) VALUES\(\$1,\$2,\$3,\$4,\$5,FALSE\)/);
  assert.equal(insert.args[1],1);
  assert.equal(insert.args[2],'New drop');
+ assert.equal(insert.args[4],null);
  assert.equal(db.calls.filter(c=>c.sql.startsWith('INSERT INTO library_pack_beats')).length,1);
  assert.equal(db.calls.at(-2).sql,'COMMIT');
+});
+test('progressive pack links ready owner stems on creation and preserves existing beat stems',async()=>{
+ const payload={audioFileId:100,title:'With stems',stemsFileId:200};
+ const db=fixture();
+ assert.equal((await invoke(db,'POST','pack/'+pack+'/audio',payload)).status,200);
+ assert.equal(db.calls.find(c=>c.sql.startsWith('INSERT INTO library_beats(')).args[4],200);
+ const existing=fixture({existingAudio:true,stemsFileId:300});
+ assert.equal((await invoke(existing,'POST','pack/'+pack+'/audio',payload)).body.reused,true);
+ assert.equal(existing.calls.some(c=>/^(INSERT INTO|UPDATE) library_beats/.test(c.sql)),false);
+ const missing=fixture({missingStems:true});
+ assert.equal((await invoke(missing,'POST','pack/'+pack+'/audio',payload)).status,400);
+ assert.equal(missing.calls.some(c=>c.sql.startsWith('INSERT INTO')),false);
 });
 test('pack audio reuses an existing beat without hiding its standalone Home card',async()=>{
  const db=fixture({existingAudio:true});

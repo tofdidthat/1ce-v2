@@ -4,11 +4,12 @@ import type {ContextProject,ProjectAction} from './project-action-dialog-v2';
 import './project-context-menu-v2.css';
 import CopyLinkIconV2 from './copy-link-icon-v2';
 import {useOwnedStemsV2} from './use-owned-stems-v2';
-export default function ProjectContextMenuV2({project,x,y,owner,published,saved,onPublish,onSave,onShare,onQueue,onDownload,onAction}:{project:ContextProject;x:number;y:number;owner:boolean;published:boolean;saved:boolean;onPublish?:()=>void;onSave?:()=>void;onShare?:()=>void;onQueue?:()=>void;onDownload?:()=>void;onAction:(action:ProjectAction)=>void}){
+export default function ProjectContextMenuV2({project,x,y,owner,published,saved,onPublish,onSave,onShare,onQueue,onDownload,onAction}:{project:ContextProject;x?:number;y?:number;owner:boolean;published:boolean;saved:boolean;onPublish?:()=>void;onSave?:()=>void;onShare?:()=>void;onQueue?:()=>void;onDownload?:()=>void;onAction:(action:ProjectAction)=>void}){
+ const inline=x===undefined||y===undefined;
  const ownsBeat=owner&&project.kind==='beat';
  const {state:stems,refresh}=useOwnedStemsV2(ownsBeat?project.id:undefined);
- const item=(label:string,icon:React.ReactNode,click?:()=>void,disabled=false,danger=false,trailingIcon?:React.ReactNode)=><button type="button" role="menuitem" className={'v2-context-action'+(danger?' v2-context-danger':'')} disabled={disabled} onClick={click}>{icon}<span>{label}</span>{trailingIcon}</button>;
- return <div className="v2-context-menu" role="menu" aria-label={'Actions for '+project.title} style={{position:'fixed',left:Math.max(8,Math.min(x,window.innerWidth-280)),top:Math.max(8,Math.min(y,window.innerHeight-460)),zIndex:1000}} onPointerDown={e=>e.stopPropagation()} onContextMenu={e=>e.preventDefault()}>
+ const item=(label:string,icon:React.ReactNode,click?:()=>void,disabled=false,danger=false,trailingIcon?:React.ReactNode)=><button type="button" role={inline?undefined:'menuitem'} className={'v2-context-action'+(danger?' v2-context-danger':'')} disabled={disabled} onClick={click}>{icon}<span>{label}</span>{trailingIcon}</button>;
+ return <div className={'v2-context-menu'+(inline?' v2-context-inline':'')} role={inline?'group':'menu'} aria-label={'Actions for '+project.title} style={inline?undefined:{position:'fixed',left:Math.max(8,Math.min(x,window.innerWidth-280)),top:Math.max(8,Math.min(y,window.innerHeight-460)),zIndex:1000}} onPointerDown={e=>e.stopPropagation()} onContextMenu={e=>e.preventDefault()}>
   {!owner&&project.kind==='beat'&&<>{item('Buy',<ShoppingBag size={17}/>,undefined,true)}<div className="v2-context-separator" role="separator"/></>}
   {owner&&<>{item(published?'Unpublish':'Publish',published?<EyeOff size={17}/>:<Eye size={17}/>,onPublish,!onPublish)}<div className="v2-context-separator"/></>}
   {item(saved?'Unsave':'Save',<Bookmark size={17} fill={saved?'currentColor':'none'}/>,onSave,!onSave)}

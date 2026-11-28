@@ -44,7 +44,12 @@ function fixture(){
    }
    if(sql.startsWith('INSERT INTO library_packs(')){
     const [id,user_id,title,cover_file_id]=args;
+    if(sql.includes('ON CONFLICT')&&packs.some(pack=>pack.id===id))return {rows:[],rowCount:0};
     packs.push({id,user_id,title,cover_file_id});return {rows:[],rowCount:1};
+   }
+   if(sql.startsWith('SELECT id FROM library_packs WHERE id=$1')){
+    const pack=packs.find(p=>p.id===args[0]&&p.user_id===args[1]&&p.title===args[2]&&!p.deleted_at);
+    return {rows:pack?[{id:pack.id}]:[],rowCount:pack?1:0};
    }
    if(sql.startsWith('INSERT INTO library_pack_beats(')){
     members.push({pack:args[0],beat:args[1],position:args[2]});return {rows:[],rowCount:1};
@@ -123,4 +128,22 @@ test('existing trashed beat cannot be recreated using the same audio reference',
  assert.equal(h.beats.size,1);
  assert.equal(h.queries.filter(x=>x.sql.startsWith('INSERT INTO library_beats')).length,0);
  assert.ok(h.queries.some(x=>x.sql==='COMMIT'));
+});
+
+test('progressive pack opens empty and retries by owner and import ID without another pack',async()=>{
+ const h=fixture();
+ const path='/api/library/files/packs';
+ const body={title:'Importing',beatIds:[],importId:beatA};
+ assert.equal((await h.invoke(path,{title:'Importing',beatIds:[]})).status,400);
+ assert.equal((await h.invoke(path,body,null)).status,401);
+ assert.equal((await h.invoke(path,{...body,beatIds:[beatB]})).status,400);
+ const created=await h.invoke(path,body);
+ assert.equal(created.status,201);
+ assert.equal(created.data.id,beatA);
+ assert.equal((await h.invoke(path,body)).status,200);
+ assert.equal((await h.invoke(path,{...body,title:'Different'})).status,409);
+ assert.equal((await h.invoke(path,body,{id:99})).status,409);
+ assert.equal(h.packs.length,1);
+ assert.equal(h.members.length,0);
+ assert.equal(h.stored.sends,0);
 });

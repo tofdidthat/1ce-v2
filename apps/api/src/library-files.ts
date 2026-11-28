@@ -139,13 +139,23 @@ export async function handleLibraryFiles(
   const title=typeof data?.title==='string'?data.title.trim():'';
   const beatIds=data?.beatIds;
   const newBeatIds=data?.newBeatIds||[];
-  if(!title||title.length>180||!Array.isArray(beatIds)||beatIds.length<2||beatIds.length>100||new Set(beatIds).size!==beatIds.length||beatIds.some(id=>typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id))){send(res,400,{error:'Invalid pack'});return true;}
+  const importId=data?.importId;
+  const importing=typeof importId==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(importId);
+  if(!title||title.length>180||!Array.isArray(beatIds)||(importId===undefined?beatIds.length<2:!importing||beatIds.length!==0||data?.coverFileId!=null)||beatIds.length>100||new Set(beatIds).size!==beatIds.length||beatIds.some(id=>typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id))){send(res,400,{error:'Invalid pack'});return true;}
   if(!Array.isArray(newBeatIds)||new Set(newBeatIds).size!==newBeatIds.length||newBeatIds.some(id=>!beatIds.includes(id))){send(res,400,{error:'Invalid new beat IDs'});return true;}
   if(data?.coverFileId!=null&&(typeof data.coverFileId!=='number'||!Number.isSafeInteger(data.coverFileId)||data.coverFileId<1)){send(res,400,{error:'Invalid cover'});return true;}
   const client=await pool.connect();
   try{
    await client.query('BEGIN');
    await client.query('SELECT pg_advisory_xact_lock($1::bigint)',[user.id]);
+   if(importing){
+    const created=await client.query('INSERT INTO library_packs(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING RETURNING id',[importId,user.id,title]);
+    if(!created.rowCount){
+     const existing=await client.query('SELECT id FROM library_packs WHERE id=$1 AND user_id=$2 AND title=$3 AND deleted_at IS NULL',[importId,user.id,title]);
+     if(!existing.rowCount){await client.query('ROLLBACK');send(res,409,{error:'Unable to resume this pack'});return true;}
+    }
+    await client.query('COMMIT');send(res,created.rowCount?201:200,{id:importId});return true;
+   }
    const owned=await client.query('SELECT id FROM library_beats WHERE user_id=$1 AND deleted_at IS NULL AND id=ANY($2::uuid[])',[user.id,beatIds]);
    if(owned.rowCount!==beatIds.length){await client.query('ROLLBACK');send(res,403,{error:'Beat not owned by you'});return true;}
    if(data?.coverFileId!=null){

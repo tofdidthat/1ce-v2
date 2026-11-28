@@ -36,7 +36,8 @@ test('transport and auxiliary buttons are grouped without changing their order/a
 test('player remains one accessible portal with responsive waveform and upward vertical volume',()=>{
  assert.match(player,/current&&createPortal\(<div className="onece-player-dock/);
  assert.match(player,/current&&createPortal\(<audio ref=\{audioRef\}/);
- assert.match(player,/aria-label="Playback position"/);
+ assert.match(dock,/aria-label="Playback position"/);
+ assert.equal((player.match(/aria-label="Playback position"/g)||[]).length,0);
  assert.match(dock,/upcomingQueueV2\(queue,current\)/);
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/\.onece-player-wave \{ grid-column: 1 \/ -1; grid-row: 2; height: 28px; max-width: none; \}/);

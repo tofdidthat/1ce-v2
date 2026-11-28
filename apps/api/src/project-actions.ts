@@ -169,12 +169,14 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
   });
   send(res,response.status,response.data);return true;
  }
- // POST /api/library/projects/pack/:targetId/audio {audioFileId,title}
+ // POST /api/library/projects/pack/:targetId/audio {audioFileId,title,stemsFileId?}
  // One owner-scoped transaction prevents orphan standalone beats if attachment fails.
  if(req.method==='POST'&&parts.length===6&&parts[3]==='pack'&&uuid.test(parts[4])&&parts[5]==='audio'){
   const audioId=body?.audioFileId;
+  const stemsFileId=body?.stemsFileId;
   const title=typeof body?.title==='string'?body.title.trim():'';
-  if(typeof audioId!=='number'||!Number.isSafeInteger(audioId)||audioId<1||!title||title.length>180){
+  if(typeof audioId!=='number'||!Number.isSafeInteger(audioId)||audioId<1||!title||title.length>180||
+   (stemsFileId!=null&&(typeof stemsFileId!=='number'||!Number.isSafeInteger(stemsFileId)||stemsFileId<1))){
    send(res,400,{error:'Invalid audio or title'});return true;
   }
   const response=await transaction(pool,owner,async c=>{
@@ -183,12 +185,13 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
    if(file.rowCount!==1)return result(400,{error:'Audio must be owned by you and ready'});
    const found=(await c.query('SELECT id,deleted_at FROM library_beats WHERE user_id=$1 AND audio_file_id=$2',[owner,audioId])).rows[0];
    if(found?.deleted_at)return result(409,{error:'Beat is in Trash. Restore it first.'});
+   if(stemsFileId!=null&&!await readyOwnedStems(c,stemsFileId as number,owner))return result(400,{error:'Stems must be a ready ZIP owned by you'});
    const existing=(await c.query('SELECT beat_id FROM library_pack_beats WHERE pack_id=$1',[parts[4]])).rows.map(row=>String(row.beat_id));
    if(existing.length>=100&&(!found||!existing.includes(String(found.id))))
     return result(400,{error:'A pack cannot contain more than 100 beats'});
    const beatId=found?String(found.id):randomUUID();
-   if(!found)await c.query('INSERT INTO library_beats(id,user_id,title,audio_file_id,library_visible) VALUES($1,$2,$3,$4,FALSE)',
-    [beatId,owner,title,audioId]);
+   if(!found)await c.query('INSERT INTO library_beats(id,user_id,title,audio_file_id,stems_file_id,library_visible) VALUES($1,$2,$3,$4,$5,FALSE)',
+    [beatId,owner,title,audioId,stemsFileId??null]);
    const added=await attach(c,parts[4],[beatId]);
    return result(200,{id:parts[4],beatId,added,track_count:existing.length+added,reused:!!found});
   });

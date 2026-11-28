@@ -9,3 +9,12 @@
  --onece-project-cover-radius:14px;
  --onece-project-title-size:14px;
 }
+.v2-project-openable{cursor:pointer}
+@media(hover:hover) and (pointer:fine){
+ .v2-project-openable{transition:transform 160ms ease-out}
+ .v2-project-openable:hover{transform:scale(1.025)}
+}
+@media(prefers-reduced-motion:reduce){
+ .v2-project-openable{transition:none}
+ .v2-project-openable:hover{transform:none}
+}
