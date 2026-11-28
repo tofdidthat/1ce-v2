@@ -96,7 +96,7 @@ test('Save and Publish remain disabled before a verified viewer-scoped flags rea
  assert.match(flags,/error:err instanceof Error/);
  assert.match(menu,/onSave,!onSave/);
  assert.match(menu,/onPublish,!onPublish/);
- assert.match(library,/disabled=\{flagsStatus!=='ready'\}/);
+ assert.match(library,/onSave=\{flagsStatus==='ready'\|\|!userId\?\(\)=>void saveContextBeat\(beat\):undefined\}/);
  assert.match(library,/flagsStatus==='ready'\?\(\)=>void togglePublish/);
  assert.match(profile,/flagsStatus==='ready'\?\(\)=>void publishProject/);
  assert.match(profile,/flagsStatus==='error'/);

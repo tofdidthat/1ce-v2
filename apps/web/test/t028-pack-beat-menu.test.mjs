@@ -58,9 +58,10 @@ test('right click binds each actual beat and stops propagation instead of select
   assert.equal(selected.beat,beat);assert.equal(selected.x,44);assert.ok(prevented&&stopped&&cleared);
  }
  assert.match(library,/onContextMenu=\{e=>showBeatMenu\(e,beat\)\}/);
- assert.match(library,/owner=\{contextBeat.beat.owner_id===userId\}/);
+ assert.match(library,/renderBeatActions\(contextBeat.beat,contextBeat\)/);
+ assert.match(library,/owner=\{beat.owner_id===userId\}/);
  assert.match(library,/toggleSaved\(beat.owner_id,'beat',beat.id\)/);
  assert.match(library,/publicProjectLinkV2\(window.location.origin,beat.owner_id,'beat',beat.id\)/);
  assert.match(library,/fetchPlayableProjectV2\(beat.owner_id,'beat',beat.id,controller.signal\)/);
- assert.match(library,/if\(contextBeat.beat.owner_id===userId\)showProjectAction/);
+ assert.match(library,/onAction=\{action=>\{\s*if\(beat.owner_id!==userId\)return;[\s\S]*?showProjectAction\(action,\{\.\.\.beat,kind:'beat'\}\)/);
 });

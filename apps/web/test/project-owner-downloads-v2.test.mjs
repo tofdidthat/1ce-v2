@@ -20,7 +20,8 @@ test('pack context menu offers Download, while the owner beat menu chooses one s
  assert.match(menu,/\{owner&&/);
  assert.match(menu,/!owner&&/);
  assert.match(home,/onDownload=\{downloadBusy\?undefined:\(\)=>void downloadOwnerProject\(\{kind:'pack'/);
- assert.match(home,/onDownload=\{downloadBusy\?undefined:\(\)=>void downloadContextBeat\(contextBeat.beat\)/);
+ assert.match(home,/onDownload=\{downloadBusy\?undefined:\(\)=>void downloadContextBeat\(beat\)/);
+ assert.match(home,/renderBeatActions\(contextBeat.beat,contextBeat\)/);
 });
 test('owner profiles can download originals while nonowner MP3 picker stays as before',()=>{
  assert.match(profile,/if\(ownerOf\(project\)\)\{/);

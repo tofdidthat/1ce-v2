@@ -11,7 +11,7 @@ test('World stays mounted and is activated per view like the other workspace vie
  // No more conditional curation: the old ternary mount must be gone.
  assert.doesNotMatch(workspace,/view==='discover'\?<WorldV2/);
  // The shared view chain skips rendering for the always-mounted World.
- assert.match(workspace,/view==='library'\|\|view==='profile'\|\|view==='discover'\?null:/);
+ assert.match(workspace,/view==='library'\|\|view==='profile'\|\|view==='discover'\|\|view==='upload'\?null:/);
 });
 
 test('inactive World pauses subscriptions, focus resume and data fetching',()=>{
