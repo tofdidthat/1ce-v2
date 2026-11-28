@@ -5,7 +5,7 @@ import {House} from 'lucide-react';
 import {ChevronLeft} from 'lucide-react';
 import {useNavigate,useLocation} from 'react-router-dom';
 import './workspace-v1.css';
-import LibraryUploadV2 from './library-upload-v1';
+import LibraryUploadV2,{type PackImportV2} from './library-upload-v1';
 import {subscribeV2DataChanges,subscribeV2Resume} from './data-refresh-v2';
 import LibraryItemsV2 from './library-items-v2';
 import PublicProfileV2 from './public-profile-v2';
@@ -310,6 +310,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  const [playerVisible,setPlayerVisible]=useState(false);
  const [profilePackVisible,setProfilePackVisible]=useState(false);
  const [homePackVisible,setHomePackVisible]=useState(false);
+ const [packImport,setPackImport]=useState<PackImportV2|null>(null);
  const [playRequest,setPlayRequest]=useState<{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null>(null);
  const [queueRequest,setQueueRequest]=useState<{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null>(null);
  const [openRequest,setOpenRequest]=useState<{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null>(null);
@@ -318,8 +319,9 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  const requestQueue=(ownerId:number,kind:'beat'|'pack',id:string)=>setQueueRequest(previous=>({ownerId,kind,id,nonce:(previous?.nonce||0)+1}));
  const requestOpen=(ownerId:number,kind:'beat'|'pack',id:string)=>setOpenRequest(previous=>({ownerId,kind,id,nonce:(previous?.nonce||0)+1}));
  // Cancel stale cross-page commands when a different account signs in.
- useEffect(()=>{setPlayRequest(null);setQueueRequest(null);setOpenRequest(null);setPlayback(null);},[account?.id]);
+ useEffect(()=>{setPlayRequest(null);setQueueRequest(null);setOpenRequest(null);setPlayback(null);setPackImport(null);},[account?.id]);
  const view:WorkspaceView=profileId?'profile':location.pathname==='/app/library'?'library':location.pathname.endsWith('/discover')?'discover':location.pathname.endsWith('/upload')?'upload':location.pathname.endsWith('/settings')?'account':location.pathname.endsWith('/profile/edit')?'edit-profile':'profile';
+ const ownedImport=packImport?.pack.owner_id===account?.id?packImport:null;
  // Keep up to three recent profile read-models mounted, but without offscreen
  // cards/image leases. The one Workspace cover cache supplies immediate URLs
  // on Back; each returned profile still refetches authorized metadata.
@@ -352,7 +354,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  <style>{`.onece-library-inactive{position:static!important;padding:0!important;margin:0!important;min-height:0!important;height:0!important;overflow:visible!important}.onece-library-inactive>.beat-profile-content{display:none!important}`}</style>
  {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack}/>}
  <main className="onece-v2-workspace-main">
- <LibraryItemsV2 active={view==='library'} playRequest={playRequest} queueRequest={queueRequest} openRequest={openRequest} profileRouteKey={view==='profile'?(profileId||'own'):null} onProfilePackVisibility={setProfilePackVisible} onHomePackVisibility={setHomePackVisible} userId={account?.id} onUpload={()=>onNavigate('upload')} onPlayerVisibility={setPlayerVisible} onPlaybackChange={setPlayback}/>
+ <LibraryItemsV2 active={view==='library'} packImport={ownedImport} playRequest={playRequest} queueRequest={queueRequest} openRequest={openRequest} profileRouteKey={view==='profile'?(profileId||'own'):null} onProfilePackVisibility={setProfilePackVisible} onHomePackVisibility={setHomePackVisible} userId={account?.id} onUpload={()=>onNavigate('upload')} onPlayerVisibility={setPlayerVisible} onPlaybackChange={setPlayback}/>
  {visibleProfileKeys.map(profileKey=><PublicProfileV2 key={String(account?.id||'anonymous')+':'+profileKey}
   active={activeProfileKey===profileKey&&!profilePackVisible} user={account} showBack profileId={profileKey==='own'?undefined:profileKey.slice('public:'.length)}
   playback={playback} onPlayProject={requestPlayback} onQueueProject={requestQueue} onOpenProject={requestOpen}
@@ -369,8 +371,11 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
   onLogin={()=>navigate('/login')}
   onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>)}
  <WorldV2 active={view==='discover'} userId={account?.id} onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>
- {view==='library'||view==='profile'||view==='discover'?null:
- view==='upload'?<LibraryUploadV2 userId={account?.id} key={account?.id||'anonymous'}/>:
+ {(view==='upload'||ownedImport?.pending||ownedImport?.retry)&&<LibraryUploadV2 active={view==='upload'} userId={account?.id} key={account?.id||'anonymous'} onPackImport={(value,open)=>{
+  setPackImport(value);
+  if(open)navigate('/app/library',{replace:true});
+ }}/>}
+ {view==='library'||view==='profile'||view==='discover'||view==='upload'?null:
  view==='account'&&account?<AccountSettingsV2 user={account} onUserChange={setAccount} onViewProfile={()=>onNavigate('profile')} onLogout={logout}/>:
 view==='edit-profile'?<section className="onece-workspace-placeholder"><h1>Edit Profile</h1><p>Profile editing is not yet available in v2.</p></section>:
  <section className="onece-workspace-placeholder"><h1>Settings</h1><p>Sign in to manage account settings.</p></section>}

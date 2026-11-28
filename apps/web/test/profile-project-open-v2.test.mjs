@@ -31,7 +31,9 @@ test('Catalog and Saves open original UUID/owner through the same API-authorized
  assert.match(details,/\{openedBeat&&createPortal\(/);
  assert.match(details,/ownerId=\{openedPack\.owner_id\}/);
  assert.match(details,/ownerId=\{openedBeat\.owner_id\}/);
- assert.match(details,/toggleSaved\(openedBeat\.owner_id,'beat',openedBeat\.id\)/);
+ assert.match(details,/renderBeatActions\(openedBeat\)/);
+ assert.match(details,/onSave=\{[^\n]+saveContextBeat\(beat\)/);
+ assert.match(details,/toggleSaved\(beat\.owner_id,'beat',beat\.id\)/);
  assert.match(details,/playPack=async\(p:PackItem\)[^\n]*fetchPlayableProjectV2\(p\.owner_id,'pack',p\.id\)/);
  assert.match(api,/return parsePlayableProjectV2\(payload,\{ownerId,kind,id\}\)/);
 });

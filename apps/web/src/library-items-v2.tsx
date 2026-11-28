@@ -11,6 +11,8 @@ import useProjectFlagsV2 from './project-flags-v2';
 import ProjectContextMenuV2 from './project-context-menu-v2';
 import ProjectCoverV2,{useProjectCoverUrlV2} from './project-cover-v2';
 import ProjectCardV2 from './project-card-v2';
+import CopyLinkIconV2 from './copy-link-icon-v2';
+import type {PackImportV2} from './library-upload-v1';
 import {normalizeLibraryProjectsV2,type LibraryBeatV2,type LibraryPackV2,type LibraryProjectsV2} from './project-read-v2';
 import {fetchLibraryHomePayloadV2,fetchLibraryPackTracksV2} from './library-home-api-v2';
 import {savedProjectKeyV2} from './project-identity-v2';
@@ -26,7 +28,7 @@ const api=import.meta.env.VITE_API_URL;
 type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
-export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,active=true,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean}|null)=>void;userId?:number;active?:boolean;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
+export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean}|null)=>void;userId?:number;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -54,6 +56,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  currentRef.current=current;
  const [openedPack,setOpenedPack]=useState<PackItem|null>(null);
  const [openedTracks,setOpenedTracks]=useState<BeatItem[]>([]);
+ const appliedImport=useRef<PackImportV2|null>(null);
+ const [copiedPackId,setCopiedPackId]=useState<string|null>(null);
  const [packLoading,setPackLoading]=useState(false);
  const [packError,setPackError]=useState('');
  const packRequest=useRef<AbortController|null>(null);
@@ -196,6 +200,20 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   try{
    const url=await createProjectShareLinkV2(kind,id);
    await navigator.clipboard.writeText(url);
+   return true;
+  }catch(e){setActionError(e instanceof Error?e.message:'Unable to copy link')}
+  return false;
+ };
+ const copyOpenedPackLink=async(pack:PackItem)=>{
+  setCopiedPackId(null);
+  if(pack.owner_id===userId){
+   if(await copyProjectLink('pack',pack.id))setCopiedPackId(pack.id);
+   return;
+  }
+  setActionError('');
+  try{
+   await navigator.clipboard.writeText(publicProjectLinkV2(window.location.origin,pack.owner_id,'pack',pack.id));
+   setCopiedPackId(pack.id);
   }catch(e){setActionError(e instanceof Error?e.message:'Unable to copy link')}
  };
  const toggleSavedProject=async(kind:'beat'|'pack',id:string)=>{
@@ -229,6 +247,15 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [duration,setDuration]=useState(0);
  const [playerError,setPlayerError]=useState('');
  const [popup,setPopup]=useState<'queue'|'volume'|null>(null);
+ const playerDock=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  if(popup!=='volume')return;
+  const closeOutside=(event:PointerEvent)=>{
+   if(event.target instanceof Node&&!playerDock.current?.contains(event.target))setPopup(mode=>mode==='volume'?null:mode);
+  };
+  document.addEventListener('pointerdown',closeOutside,true);
+  return()=>document.removeEventListener('pointerdown',closeOutside,true);
+ },[popup]);
  const [volume,setVolume]=useState(1);
  const [muted,setMuted]=useState(false);
  const [shuffle,setShuffle]=useState(false);
@@ -372,6 +399,17 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setDetailOrigin(null);setDetailPending(false);setDetailError('');
  },[profileRouteKey]);
  useEffect(()=>{
+  if(!active||!packImport||packImport.pack.owner_id!==userId||appliedImport.current===packImport)return;
+  const firstUpdate=appliedImport.current?.pack.id!==packImport.pack.id;
+  appliedImport.current=packImport;
+  if(!firstUpdate&&openedPack?.id!==packImport.pack.id)return;
+  packRequest.current?.abort();detailRequest.current?.abort();
+  setDetailOrigin('home');setDetailPending(false);setDetailError('');setOpenedBeat(null);
+  setOpenedPack(packImport.pack);setOpenedTracks(packImport.tracks);setPackLoading(false);setPackError('');
+  if(firstUpdate){setPackUploadError('');setPackDragging(false)}
+ },[active,packImport,openedPack?.id,userId]);
+ useEffect(()=>setCopiedPackId(null),[openedPack?.id,userId]);
+ useEffect(()=>{
   if(!current){onPlaybackChange?.(null);return;}
   onPlaybackChange?.({ownerId:current.owner_id??userId!,kind:activePackId?'pack':'beat',
    id:activePackId||current.id,playing});
@@ -411,9 +449,11 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setDetailOrigin(null);setDetailPending(false);setDetailError('');
  };
  const canEditOpenedPack=Boolean(openedPack&&userId&&openedPack.owner_id===userId);
+ const visibleImport=openedPack&&packImport?.pack.id===openedPack.id?packImport:null;
+ const packBusy=packUploading||visibleImport?.pending;
  const addPackFiles=async(files:File[])=>{
   const pack=openedPack;
-  if(!pack||!canEditOpenedPack||packUploadRef.current||!files.length)return;
+  if(!pack||!canEditOpenedPack||packBusy||packUploadRef.current||!files.length)return;
   const controller=new AbortController();packUploadRef.current=controller;
   setPackUploading(true);setPackUploadError('');setPackUploadProgress('');
   try{
@@ -428,14 +468,32 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }catch(error){if(!controller.signal.aborted)setPackUploadError(error instanceof Error?error.message:'Unable to add tracks')}
   finally{if(packUploadRef.current===controller){packUploadRef.current=null;setPackUploading(false);setPackUploadProgress('')}}
  };
+ const renderBeatActions=(beat:BeatItem,position?:{x:number;y:number})=><ProjectContextMenuV2
+  project={{...beat,kind:'beat'}} {...position} owner={beat.owner_id===userId}
+  published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
+  onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
+  onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
+  onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
+  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)} onAction={action=>{
+   if(beat.owner_id!==userId)return;
+   if(!position)setOpenedBeat(null);
+   showProjectAction(action,{...beat,kind:'beat'});
+  }}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
-  onDragEnter={event=>{if(canEditOpenedPack&&!packUploading&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
-  onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packUploading?'copy':'none'}}}
+  onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
+  onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
   onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setPackDragging(false)}}
-  onDrop={event=>{if(!isAudioFileDrag(event))return;event.preventDefault();setPackDragging(false);if(canEditOpenedPack&&!packUploading)void addPackFiles(Array.from(event.dataTransfer.files))}}>
+  onDrop={event=>{if(!isAudioFileDrag(event))return;event.preventDefault();setPackDragging(false);if(canEditOpenedPack&&!packBusy)void addPackFiles(Array.from(event.dataTransfer.files))}}>
       <button type="button" className="library-pack-back" aria-label={detailOrigin==='profile'?'Back to Profile':'Back to Home'} onClick={closeProjectDetails}><ChevronLeft size={20}/></button>
+       <button type="button" className="v2-pack-copy-link" onClick={()=>void copyOpenedPackLink(openedPack)}><CopyLinkIconV2/><span>Copy Link</span></button>
        <div className="library-pack-cover beat-art-0"><ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/></div>
-       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||packUploading} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button></header>
+       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
+        {copiedPackId===openedPack.id&&<p role="status" className="v2-library-status">Link copied</p>}
+        {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
+        {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
+        {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}
+        {visibleImport?.retry&&<button type="button" className="library-pack-add" disabled={Boolean(packBusy)} onClick={visibleImport.retry}>Retry failed beats</button>}
+       </header>
        {canEditOpenedPack&&<input ref={packFileInput} type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple hidden onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';void addPackFiles(files)}}/>}
        {packDragging&&canEditOpenedPack&&<div className="v2-pack-drop-hint" role="status">Drop MP3 or WAV files to add tracks</div>}
        {packUploading&&<p className="v2-library-status" role="status">{packUploadProgress||'Adding tracks…'}</p>}
@@ -452,17 +510,17 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {flagsStatus==='loading'&&active&&<p className="v2-library-status">Loading Save and Publish actions…</p>}
   {flagsStatus==='error'&&active&&<div className="v2-library-status" role="alert">{flagsError}<button type="button" onClick={retryFlags}>Retry</button></div>}
   {error&&<div className="v2-library-status" role="alert">{error}<button type="button" onClick={()=>setLibraryRevision(v=>v+1)}>Retry</button></div>}
-  {profilePackPage?(packDetail||profilePackMessage):loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
+  {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents">
-    {openedPack&&detailOrigin==='home'?packDetail:<div className="beat-pack-grid">
+    <div className="beat-pack-grid">
      {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} playing={activePackId===p.id&&playing}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
      {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className="beat-single-card" project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} playing={current?.id===b.id&&playing}
        onContextMenu={e=>showBeatMenu(e,b)} onOpen={()=>{setDetailOrigin('home');setOpenedPack(null);setOpenedBeat(b)}} onPlay={()=>choose(b,[b])}
        onPointerEnter={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}
        onFocusCapture={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}/>)}
-    </div>}
+    </div>
    </div>}
  </div></div>
  {detailOrigin==='profile'&&openRequest?.kind==='beat'&&(detailPending||detailError)&&!openedBeat&&createPortal(
@@ -473,33 +531,24 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    </div>
   </div>,document.body)}
  {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
- {contextBeat&&<ProjectContextMenuV2 project={{...contextBeat.beat,kind:'beat'}} x={contextBeat.x} y={contextBeat.y} owner={contextBeat.beat.owner_id===userId} published={published.has(publicationKey('beat',contextBeat.beat.id))} saved={saved.has(savedProjectKeyV2(contextBeat.beat.owner_id,'beat',contextBeat.beat.id))} onPublish={contextBeat.beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',contextBeat.beat.id):undefined} onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(contextBeat.beat):undefined} onShare={()=>void shareContextBeat(contextBeat.beat)} onQueue={()=>addToQueue(contextBeat.beat)} onDownload={downloadBusy?undefined:()=>void downloadContextBeat(contextBeat.beat)} onAction={action=>{if(contextBeat.beat.owner_id===userId)showProjectAction(action,{...contextBeat.beat,kind:'beat'})}}/>}
+ {contextBeat&&renderBeatActions(contextBeat.beat,contextBeat)}
  {actionDialog&&<ProjectActionDialogV2
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}
   project={actionDialog.project} action={actionDialog.action} packs={visibleData.packs} userId={userId}
   onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>}
  {openedBeat&&createPortal(<div className="beat-player-overlay v2-beat-overlay" role="dialog" aria-modal="true" aria-label={openedBeat.title} onClick={()=>setOpenedBeat(null)}>
   <div className="beat-player-widget v2-beat-widget" onClick={e=>e.stopPropagation()}>
-   <button type="button" className={'v2-beat-save'+(saved.has(savedProjectKeyV2(openedBeat.owner_id,'beat',openedBeat.id))?' is-saved':'')} aria-label={saved.has(savedProjectKeyV2(openedBeat.owner_id,'beat',openedBeat.id))?'Unsave beat':'Save beat'} aria-pressed={saved.has(savedProjectKeyV2(openedBeat.owner_id,'beat',openedBeat.id))} disabled={flagsStatus!=='ready'} onClick={()=>void toggleSaved(openedBeat.owner_id,'beat',openedBeat.id).catch(error=>setPlayerError(error instanceof Error?error.message:'Unable to save project'))}><Bookmark size={18} fill={saved.has(savedProjectKeyV2(openedBeat.owner_id,'beat',openedBeat.id))?'currentColor':'none'}/></button>
    <button type="button" className="beat-player-close v2-beat-close" aria-label="Close player" onClick={()=>setOpenedBeat(null)}><X size={16} strokeWidth={1.8}/></button>
    <div className="card v2-music-card">
     <div className={'mask'+(playing&&current?.id===openedBeat.id?' is-playing':'')}><div className="spin"><ProjectCoverV2 ownerId={openedBeat.owner_id} fileId={openedBeat.cover_file_id} title={openedBeat.title} className="v2-item-cover"/></div><div className="hole"><div className="hole-inner"/></div></div>
     <div className="info">
      <div className="track-info"><p className="artist">1CE</p><h2 className="track">{openedBeat.title}</h2></div>
-     <div className="bar" role="slider" tabIndex={0} aria-label="Playback position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={current?.id===openedBeat.id&&duration?Math.round(elapsed/duration*100):0} onClick={e=>{if(current?.id!==openedBeat.id){choose(openedBeat,[openedBeat]);return;}const rect=e.currentTarget.getBoundingClientRect();if(audioRef.current&&duration)audioRef.current.currentTime=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*duration}}><div className="bar-fill" style={{width:(current?.id===openedBeat.id&&duration?elapsed/duration*100:0)+'%'}}/></div>
-     <div className="time"><span className="current">{formatTime(current?.id===openedBeat.id?elapsed:0)}</span><span className="total">{formatTime(current?.id===openedBeat.id?duration:0)}</span></div>
-     <div className="controls">
-      <button type="button" className={'ctrl ctrl-toggle'+(shuffle?' is-active':'')} aria-label="Shuffle" onClick={()=>setShuffle(v=>!v)}><Shuffle size={17}/></button>
-      <button type="button" className="ctrl" aria-label="Previous" onClick={previous}><V1SkipBack/></button>
-      <button type="button" className="ctrl ctrl-play" aria-label={current?.id===openedBeat.id&&playing?'Pause':'Play'} onClick={()=>{if(current?.id===openedBeat.id)toggle();else choose(openedBeat,[openedBeat])}}>{current?.id===openedBeat.id&&playing?<Pause size={19}/>:<Play size={19}/>}</button>
-      <button type="button" className="ctrl" aria-label="Next" onClick={next}><V1SkipForward/></button>
-      <button type="button" className={'ctrl ctrl-toggle'+(repeat!=='off'?' is-active':'')} aria-label="Repeat" onClick={()=>setRepeat(v=>v==='off'?'all':v==='all'?'one':'off')}>{repeat==='one'?<Repeat1 size={17}/>:<Repeat size={17}/>}</button>
-     </div>
+     {renderBeatActions(openedBeat)}
     </div>
    </div>
   </div>
  </div>,document.body)}
- {current&&createPortal(<div className="onece-player-dock v2-active-player" aria-label="Audio player">
+ {current&&createPortal(<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
   <PlayerDockV2 current={current} coverUrl={coverUrl} waveBars={waveBars} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
  </div>,document.body)}
  {playerError&&!current&&createPortal(<p className="v2-player-error v2-player-notice" role="alert">{playerError}</p>,document.body)}

@@ -21,7 +21,7 @@ test('1CE Upload button is placed below the Home upload card and switches modes'
 
 test('Home upload API, save action and library refresh remain present',()=>{
  for(const required of [
-  "const save=async()=>",
+  "const save=()=>",
   "/api/library/files/init",
   "/api/library/files/beats",
   "/api/library/files/packs",
