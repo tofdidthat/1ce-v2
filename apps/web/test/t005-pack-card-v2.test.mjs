@@ -82,3 +82,18 @@ test('T083 traps desktop pack scrolling in the right column, keeping cover fixed
  assert.match(workspaceCss,/@media\(max-width:760px\)\{/);
  assert.match(workspaceCss,/\.onece-pack-scroll-contained\{height:auto;min-height:100vh;overflow:visible\}/);
 });
+
+test('T083 mobile headers keep navigation but remove background and blur',()=>{
+ assert.match(workspaceCss,/@media\(max-width:680px\)\{/);
+ assert.match(workspaceCss,/\.onece-workspace-shell :is\(\.onece-workspace-header,\.v2-pack-header-surface\)\{/);
+ assert.match(workspaceCss,/\.onece-workspace-shell :is\(\.onece-workspace-header,\.v2-pack-header-surface\)::before\{/);
+ assert.match(workspaceCss,/content:none;/);
+ assert.match(workspaceCss,/background:transparent;\s*border-bottom:0;/);
+ assert.match(workspaceCss,/-webkit-backdrop-filter:none;/);
+ assert.match(workspaceCss,/backdrop-filter:none;/);
+ assert.match(workspaceCss,/-webkit-mask-image:none;/);
+ assert.match(workspaceCss,/mask-image:none;/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(details,/onClick=\{closeProjectDetails\}/);
+ assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\}/);
+});
