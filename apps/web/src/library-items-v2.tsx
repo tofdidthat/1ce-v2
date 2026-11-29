@@ -729,7 +729,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents" ref={multi.grid} {...multi.handlers}>
-    {multi.count>0&&<p className="v2-multi-count" role="status">{multi.count} selected</p>}
+    {multi.count>0&&<p className="v2-multi-count" role="status"><strong>{multi.count}</strong>{' '}<span>selected</span></p>}
     <div className="beat-pack-grid">
      {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}

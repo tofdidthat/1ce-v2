@@ -54,22 +54,30 @@ test('auto-scroll accelerates at both edges, stops in the center, and clamps out
  assert.ok(source.includes('root.scrollTo({top:root.scrollTop+step'));
  assert.ok(source.includes("window.removeEventListener('blur',cancel)"));
  assert.ok(source.includes("window.removeEventListener('keydown',escape,true)"));
- assert.match(read('home-multi-selection-v2.css'),/\.v2-multi-count\{position:absolute/);
 });
 
-test('selection chrome is a neutral, non-interactive overlay without changing card geometry',()=>{
+test('selection uses a translucent tint without a contour or changes to card geometry',()=>{
  const css=read('home-multi-selection-v2.css');
  const card=css.match(/\.v2-library-card\.v2-multi-selected::before\{([^}]+)\}/)?.[1]??'';
  assert.match(card,/position:absolute/);
  assert.match(card,/inset:-8px/);
  assert.match(card,/z-index:-1/);
  assert.match(card,/pointer-events:none/);
- assert.match(card,/border:1px solid #ffffff30;border-radius:18px/);
- assert.doesNotMatch(card,/backdrop-filter|transform:/);
+ assert.match(card,/background:linear-gradient\(155deg,#ffffff12,#ffffff07\)/);
+ assert.doesNotMatch(card,/(?:border|outline|box-shadow|backdrop-filter|transform):/);
+ assert.match(read('library-items-v2.css'),/\.v2-art-openable:focus-visible\{outline:/);
  assert.match(css,/\.v2-multi-selecting \.v2-library-card\{transform:none;transition:none\}/);
  const marquee=css.match(/\.v2-multi-marquee\{([^}]+)\}/)?.[1]??'';
  assert.match(marquee,/box-sizing:border-box;pointer-events:none/);
  assert.match(marquee,/border:1px solid #ffffff45;border-radius:6px/);
  assert.match(marquee,/linear-gradient\(150deg,#ffffff0c,#ffffff06\)/);
  assert.doesNotMatch(marquee,/backdrop-filter/);
+});
+
+test('the upper-right selection status emphasizes the count',()=>{
+ assert.match(read('library-items-v2.tsx'),/multi\.count>0&&<p className="v2-multi-count" role="status"><strong>\{multi\.count\}<\/strong>\{' '\}<span>selected<\/span>/);
+ const css=read('home-multi-selection-v2.css');
+ assert.match(css,/\.v2-multi-count\{\s*position:absolute;top:4px;right:24px;display:flex;align-items:center/);
+ assert.match(css,/\.v2-multi-count strong\{[^}]*font-variant-numeric:tabular-nums/);
+ assert.match(css,/@media\(max-width:600px\)\{\.v2-multi-count\{top:0;right:16px\}\}/);
 });
