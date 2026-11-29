@@ -8,7 +8,7 @@ const second='5fd06bbc-c6a7-43f6-9205-bac180ba9273';
 const pack='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
 const pack2='36a40238-f0d5-47d5-8193-36b9309c53b7';
 
-function fixture({owner=1,missing=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[],stemsFileId=null}={}){
+function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[],stemsFileId=null}={}){
  const calls=[];
  const rows={
   beat:{id:beat,title:'Original',cover_file_id:15},
@@ -28,7 +28,7 @@ function fixture({owner=1,missing=false,badCover=false,missingAudio=false,missin
     return {rowCount:unavailable?0:1,rows:unavailable?[]:[{id:100}]};
    }
    if(sql.startsWith('SELECT id,deleted_at FROM library_beats'))return {rowCount:existingAudio?1:0,rows:existingAudio?[{id:beat,deleted_at:trashedAudio?'2026-11-18':null}]:[]};
-   if(sql.startsWith('SELECT id FROM library_beats'))return {rowCount:missing?0:1,rows:missing?[]:[{id:beat}]};
+   if(sql.startsWith('SELECT id FROM library_beats')){const unavailable=missing||(missingSecond&&args[0]===second);return {rowCount:unavailable?0:1,rows:unavailable?[]:[{id:args[0]}]};}
    if(sql.includes('SELECT b.id FROM library_packs'))return {rowCount:missing?0:2,rows:missing?[]:[{id:beat},{id:second}]};
    if(sql.startsWith('SELECT beat_id,position FROM library_pack_beats'))return {rowCount:members.length,rows:members};
    if(sql.startsWith('SELECT beat_id FROM library_pack_beats'))return {rowCount:members.length,rows:members};
@@ -97,6 +97,32 @@ test('pack-to-pack Add to flattens ordered beat references, never nests packs',a
  assert.equal(inserted[0].args[1],second);
  assert.equal(db.calls.some(x=>x.sql.includes('INSERT INTO library_packs')),false);
  assert.equal((await invoke(db,'POST','pack/'+pack+'/add',{sourceKind:'pack',sourceId:pack})).status,400);
+});
+test('dragging two owned beats creates a pack with both references in one transaction',async()=>{
+ const db=fixture();
+ const out=await invoke(db,'POST','packs/pair',{firstBeatId:beat,secondBeatId:second,title:'  Beat combo  '});
+ assert.equal(out.status,201);assert.equal(out.body.track_count,2);
+ assert.equal(out.body.title,'Beat combo');
+ const inserts=db.calls.filter(c=>c.sql.startsWith('INSERT INTO library_pack_beats'));
+ assert.equal(inserts.length,2);
+ assert.deepEqual(inserts.map(c=>c.args[1]),[beat,second]);
+ assert.equal(db.calls.filter(c=>c.sql.startsWith('INSERT INTO library_packs')).length,1);
+ assert.equal(db.calls.filter(c=>c.sql.startsWith('INSERT INTO library_files')).length,0);
+ assert.equal(db.calls.at(-2).sql,'COMMIT');
+});
+test('pair creation refuses duplicates and foreign/missing beats without leaving an empty pack',async()=>{
+ const bad=fixture();
+ for(const body of [
+  {firstBeatId:beat,secondBeatId:beat,title:'Same'},
+  {firstBeatId:beat,secondBeatId:second,title:''},
+  {firstBeatId:'bad',secondBeatId:second,title:'Bad'}
+ ])assert.equal((await invoke(bad,'POST','packs/pair',body)).status,400);
+ assert.equal(bad.calls.filter(c=>c.sql.startsWith('INSERT INTO library_packs')).length,0);
+ const missing=fixture({missingSecond:true});
+ const out=await invoke(missing,'POST','packs/pair',{firstBeatId:beat,secondBeatId:second,title:'Not allowed'});
+ assert.equal(out.status,404);
+ assert.equal(missing.calls.some(c=>c.sql.startsWith('INSERT INTO library_packs')),false);
+ assert.equal(missing.calls.at(-2).sql,'ROLLBACK');
 });
 test('new project creates a pack with references even from a single beat',async()=>{
  const db=fixture();

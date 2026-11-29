@@ -13,7 +13,7 @@ const readModel=read('project-read-v2.ts');
 
 test('Home and Profile cards call the same open behavior without hijacking Play or right click',()=>{
  assert.match(card,/onOpen\?:\(\)=>void/);
- assert.match(card,/onece-profile-project-art'[\s\S]*?onClick=\{onOpen\}/);
+ assert.match(card,/onece-profile-project-art'[\s\S]*?onClick=\{onOpen\?\(\)=>\{if\(!merge.suppressClick\(\)\)onOpen\(\)\}:undefined\}/);
  assert.match(card,/event\.target===event\.currentTarget/);
  assert.match(card,/event\.stopPropagation\(\);onPlay\(\)/);
  assert.match(profile,/onOpen=\{onOpenProject\?\(\)=>onOpenProject\(project\.owner_id,project\.kind,project\.id\)/);

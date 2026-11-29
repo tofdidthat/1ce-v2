@@ -281,7 +281,7 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
      const key=savedProjectKeyV2(project.owner_id,project.kind,project.id);
      const isPlaying=!!playback&&playback.ownerId===project.owner_id&&playback.kind===project.kind&&playback.id===project.id&&playback.playing;
      return <ProjectCardV2 key={key} id={'onece-project-'+project.kind+'-'+project.id} variant="profile" project={project} ownerId={project.owner_id}
-       secondary={project.kind==='pack'?(project.track_count||0)+' beats':'Beat'} playing={isPlaying}
+       secondary={project.kind==='pack'?(project.track_count||0)+' beats':'Beat'} playing={isPlaying} mergeEnabled={Boolean(active&&isOwner&&tab==='catalog'&&project.owner_id===user?.id)}
        packCurrent={project.kind==='pack'&&!!playback&&playback.ownerId===project.owner_id&&playback.kind==='pack'&&playback.id===project.id}
        spinning={project.kind==='beat'&&!!playback&&playback.trackOwnerId===project.owner_id&&playback.trackId===project.id}
        onContextMenu={event=>{event.preventDefault();setMenu({project,x:event.clientX,y:event.clientY})}}
