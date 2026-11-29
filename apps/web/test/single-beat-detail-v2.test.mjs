@@ -7,8 +7,9 @@ const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const source=read('single-beat-detail-v2.tsx');
 const icons=source.match(/import \{([^}]+)\} from 'lucide-react'/)[1].split(',');
 const code=transformSync(source.replace(/^import .*;\r?\n/gm,'').replace('export default function','function'),{loader:'tsx'}).code;
-const React={createElement:(type,props,...children)=>({type,props,children})};
-const render=new Function('React',...icons,'CopyLinkIconV2','RecordCoverV2',code+';return SingleBeatDetailV2;')(React,...icons,'CopyLinkIconV2','RecordCoverV2');
+const React={createElement:(type,props,...children)=>({type,props,children}),useRef:current=>({current}),useLayoutEffect(){}};
+const queueTrackKeyV2=beat=>beat.owner_id+':'+beat.id;
+const render=new Function('React',...icons,'CopyLinkIconV2','RecordCoverV2','queueTrackKeyV2',code+';return SingleBeatDetailV2;')(React,...icons,'CopyLinkIconV2','RecordCoverV2',queueTrackKeyV2);
 function nodes(tree){
  if(Array.isArray(tree))return tree.flatMap(nodes);
  return tree&&typeof tree==='object'?[tree,...nodes(tree.children)]:[];
@@ -70,4 +71,26 @@ test('the open beat shares the dock artwork only when it is the current beat',()
  assert.match(library,/coverUrl=\{openedIsCurrent\?coverUrl:openedCoverUrl\} activeRecord=\{openedIsCurrent\}/);
  assert.match(read('player-dock-v2.tsx'),/<RecordCoverV2 src=\{coverUrl\} active\/>/);
  assert.match(read('library-items-v2.css'),/\.v2-record-art img\{[^}]*width:100%;height:100%;object-fit:cover;object-position:center\}/);
+});
+
+test('playback changes replace the open beat, while changes to the card alone never select a track',()=>{
+ const library=read('library-items-v2.tsx');
+ const start=library.indexOf(' const currentTrackKey='),end=library.indexOf(' const openedIsCurrent=',start);
+ const {code}=transformSync(library.slice(start,end),{loader:'tsx'});
+ const update=new Function('current','openedBeat','useRef','useLayoutEffect','queueTrackKeyV2','setOpenedBeat','setActionError',
+  'detailOrigin','openRequest','detailRequest','setDetailPending','setDetailError',code);
+ const current={owner_id:2,id:'playing'},manual={owner_id:3,id:'inspecting'},next={owner_id:4,id:'next'};
+ const previousKey={current:queueTrackKeyV2(current)},updates=[];
+ let aborted=0;
+ const run=(selection,detail)=>update(selection,detail,()=>previousKey,callback=>callback(),queueTrackKeyV2,beat=>updates.push(beat),
+  ()=>{},'profile',{kind:'beat'},{current:{abort(){aborted++;}}},()=>{},()=>{});
+ run(current,manual);
+ assert.deepEqual(updates,[]);
+ run(next,manual);
+ assert.deepEqual(updates,[next]);
+ assert.equal(aborted,1);
+ run(current,null);
+ assert.deepEqual(updates,[next]);
+ assert.match(source,/coverNode\.current\?\.animate\(\[\{opacity:\.35\},\{opacity:1\}\],\{duration:180/);
+ assert.match(source,/prefers-reduced-motion: reduce/);
 });
