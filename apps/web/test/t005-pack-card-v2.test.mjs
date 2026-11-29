@@ -154,10 +154,40 @@ test('T087 narrow pack pages keep the ordinary document scroller',()=>{
 test('T091 open pack sleeve retains existing fixed cover and right-only scroll',()=>{
  const tokens=read('project-grid-tokens-v2.css');
  assert.match(details,/className=\{'library-pack-cover beat-art-0 v2-pack-sleeve'/);
- assert.match(details,/<span className="v2-pack-sleeve-record" aria-hidden="true"\/><ProjectCoverV2 ownerId=\{openedPack.owner_id\}/);
+ assert.match(details,/<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"\/><\/span>/);
+ assert.match(details,/<ProjectCoverV2 ownerId=\{openedPack.owner_id\} fileId=\{openedPack.cover_file_id\}/);
  assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve\{\s*overflow:visible/);
  assert.match(detailCss,/\.onece-pack-scroll-contained \.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
  assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
  assert.match(details,/aria-label="Copy pack link"/);
  assert.match(details,/onClick=\{closeProjectDetails\}/);
+});
+
+test('T093 opened pack cover and title reuse owner-only cover/rename project dialogs',()=>{
+ const actions=read('project-action-dialog-v2.tsx');
+ assert.match(details,/canEditOpenedPack=Boolean\(openedPack&&userId&&openedPack.owner_id===userId\)/);
+ assert.match(details,/\{canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit"/);
+ assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack.title\}/);
+ assert.match(details,/onClick=\{\(\)=>showProjectAction\('cover',\{\.\.\.openedPack,kind:'pack'\}\)\}/);
+ assert.match(details,/\{canEditOpenedPack\?<button type="button" className="v2-pack-title-edit"/);
+ assert.match(details,/aria-label=\{'Rename pack: '\+openedPack.title\}/);
+ assert.match(details,/onClick=\{\(\)=>showProjectAction\('rename',\{\.\.\.openedPack,kind:'pack'\}\)\}/);
+ assert.match(actions,/action==='cover'/);
+ assert.match(actions,/action==='rename'/);
+ assert.match(actions,/await jsonRequest\(root\+project.kind\+'\/'\+project.id,'PATCH',\{title:name\}\)/);
+ assert.match(actions,/await jsonRequest\(root\+project.kind\+'\/'\+project.id,'PATCH',\{coverFileId\}\)/);
+ assert.match(details,/setOpenedPack\(previous=>previous\?\.id===source.id\?\{\.\.\.previous,title:change.title!\}:previous\)/);
+ assert.match(details,/setOpenedPack\(previous=>previous\?\.id===source.id\?\{\.\.\.previous,cover_file_id:change.coverFileId!\}:previous\)/);
+});
+test('T093 open pack hover matches card scale without disturbing track scroll or Back/Copy',()=>{
+ const tokens=read('project-grid-tokens-v2.css');
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve\{\s*transition:transform 160ms ease-out/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve:hover\{\s*transform:scale\(1.025\)/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.v2-pack-cover-edit\{\s*position:absolute;inset:0;z-index:2/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.v2-pack-title-edit\{/);
+ assert.match(detailCss,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(tokens,/\.v2-pack-sleeve.is-current \.v2-pack-sleeve-vinyl\{/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(details,/className="library-pack-back"/);
 });

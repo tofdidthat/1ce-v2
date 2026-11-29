@@ -162,17 +162,19 @@ test('T091 card CD and dock share the exact audio-time rotation and pause angle'
 test('T091 one pack sleeve animation is reused in Home, Profile, and the open pack',()=>{
  const lib=read('library-items-v2.tsx');
  assert.match(card,/disc\?' v2-project-disc':' v2-pack-sleeve'/);
- assert.match(card,/\{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"\/>\}/);
+ assert.match(card,/\{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"\/><\/span>\}/);
  assert.match(lib,/library-pack-cover beat-art-0 v2-pack-sleeve/);
- assert.match(lib,/<span className="v2-pack-sleeve-record" aria-hidden="true"\/>/);
+ assert.match(lib,/<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"\/><\/span>/);
  assert.match(lib,/activePackId===openedPack.id&&current\?\.owner_id===openedPack.owner_id&&playing/);
  assert.match(tokens,/\.v2-pack-sleeve>\.v2-pack-sleeve-record\{/);
- assert.match(tokens,/\.v2-pack-sleeve.is-playing>\.v2-pack-sleeve-record::before\{/);
+ assert.match(tokens,/\.v2-pack-sleeve-vinyl\{/);
+ assert.match(tokens,/\.v2-pack-sleeve.is-current \.v2-pack-sleeve-vinyl\{/);
  assert.match(tokens,/\.v2-pack-sleeve.is-playing>\.v2-pack-sleeve-record,/);
  assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve/);
  assert.match(tokens,/@media\(max-width:600px\)/);
  assert.match(tokens,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(card,/sleevePlaying=!disc&&playing/);
+ assert.match(card,/sleeveCurrent=!disc&&\(packCurrent\?\?playing\)/);
 });
 
 
@@ -204,4 +206,19 @@ test('T092 pack disc inherits its dominant hue from each authorized loaded cover
  assert.doesNotMatch(tokens,/#d6d3c9|#b9beb6|#6f7b77/);
  // No additional cover network request and no persistent palette cache.
  assert.doesNotMatch(covers,/fetch\(.*dominantPackCoverColorV2/);
+});
+
+test('T093 entire open-pack vinyl rotates at audio angle, not just its highlight',()=>{
+ const library=read('library-items-v2.tsx');
+ assert.match(tokens,/\.v2-pack-sleeve-vinyl\{\s*position:absolute;inset:0/);
+ assert.match(tokens,/\.v2-pack-sleeve-vinyl::before\{/);
+ assert.match(tokens,/\.v2-pack-sleeve-vinyl::after\{/);
+ assert.match(tokens,/\.v2-pack-sleeve.is-current \.v2-pack-sleeve-vinyl\{\s*transform:rotate\(var\(--v2-record-rotation,0deg\)\)/);
+ assert.match(tokens,/\.v2-pack-sleeve.is-current \.v2-pack-sleeve-vinyl\{transform:none\}/);
+ assert.match(library,/activePackId===openedPack.id&&current\?\.owner_id===openedPack.owner_id\?' is-current'/);
+ assert.match(library,/packCurrent=\{activePackId===p.id&&current\?\.owner_id===p.owner_id\}/);
+ assert.match(profile,/packCurrent=\{project.kind==='pack'&&!!playback&&playback.ownerId===project.owner_id&&playback.kind==='pack'&&playback.id===project.id\}/);
+ // The outer sleeve keeps its translateX; there must be no independent spin timer.
+ assert.match(tokens,/\.v2-pack-sleeve>\.v2-pack-sleeve-record\{[^}]*transition:transform 550ms/);
+ assert.doesNotMatch(tokens,/@keyframes v2-pack-vinyl-spin/);
 });
