@@ -1,13 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {FolderPlus,FolderInput,ListPlus,Eye,Download,Trash2,ChevronRight,Check,ArrowLeft} from 'lucide-react';
+import {FolderPlus,FolderInput,ListPlus,Eye,EyeOff,Download,Trash2,ChevronRight,Check,ArrowLeft} from 'lucide-react';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 import ProjectCoverV2 from './project-cover-v2';
 import type {LibraryBeatV2,LibraryPackV2} from './project-read-v2';
 import './home-multi-selection-v2.css';
 
 export type HomeSelectionProjectV2=({kind:'beat'}&LibraryBeatV2)|({kind:'pack'}&LibraryPackV2);
-export type MultiActionV2='create'|'add'|'queue'|'publish'|'download'|'delete';
+export type MultiActionV2='create'|'add'|'queue'|'publish'|'download'|'delete'|'hide-home';
 export const homeProjectKeyV2=(p:{kind:string;id:string})=>p.kind+':'+p.id;
 type Point={x:number;y:number};
 type Rect={left:number;top:number;width:number;height:number};
@@ -103,12 +103,12 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
  const close=()=>{if(!busy){setDialog(null);setError('')}};
  const submit=async()=>{
   if(!dialog||running.current||busy)return;
-  if(['create','add','publish','delete'].includes(dialog.action)&&dialog.projects.length>100){setError('Select up to 100 projects per batch.');return;}
+  if(['create','add','publish','delete','hide-home'].includes(dialog.action)&&dialog.projects.length>100){setError('Select up to 100 projects per batch.');return;}
   const controller=new AbortController();running.current=controller;setBusy(true);setError('');setProgress('');
   try{
    await run(dialog.action,dialog.projects,{title,target:dialog.target,signal:controller.signal,progress:value=>{if(!controller.signal.aborted)setProgress(value)}});
    if(controller.signal.aborted)return;
-   setDialog(null);clear();setNotice(({create:'Pack created',add:'Tracks added',queue:'Added to queue',publish:'Projects published',download:'ZIP downloaded',delete:'Projects moved to Trash'})[dialog.action]);
+   setDialog(null);clear();setNotice(({create:'Pack created',add:'Tracks added',queue:'Added to queue',publish:'Projects published',download:'ZIP downloaded',delete:'Projects moved to Trash','hide-home':'Beats removed from Home'})[dialog.action]);
   }catch(err){if(!controller.signal.aborted)setError(err instanceof Error?err.message:'Unable to complete selection action')}
   finally{if(running.current===controller){running.current=null;setBusy(false)}}
  };
@@ -247,27 +247,28 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
  const handlers={onClickCapture,onContextMenuCapture,onPointerDownCapture,onDragStartCapture,onDragOverCapture,onDropCapture,onDragEndCapture,
   onDragLeaveCapture:(event:React.DragEvent)=>{if(drag.current&&!event.currentTarget.contains(event.relatedTarget as Node|null))setDropTarget(null)},
   onTouchStartCapture:(event:React.TouchEvent)=>{if(enabled&&cardKey(event.target))event.stopPropagation()}};
- const menuItems=[{action:'create',label:'Create pack',Icon:FolderPlus},{action:'add',label:'Add to...',Icon:FolderInput},{action:'queue',label:'Add to queue',Icon:ListPlus},{action:'publish',label:'Publish',Icon:Eye},{action:'download',label:'Download',Icon:Download},{action:'delete',label:'Delete',Icon:Trash2}] as const;
+ const menuItems=[{action:'create',label:'Create pack',Icon:FolderPlus},{action:'add',label:'Add to...',Icon:FolderInput},{action:'queue',label:'Add to queue',Icon:ListPlus},{action:'publish',label:'Publish',Icon:Eye},{action:'download',label:'Download',Icon:Download},{action:'hide-home',label:'Remove from Home',Icon:EyeOff},{action:'delete',label:'Delete',Icon:Trash2}] as const;
  const available=menu?packs.filter(p=>!menu.projects.some(q=>q.kind==='pack'&&q.id===p.id)):[];
  const ui=enabled&&createPortal(<>
   {marquee&&<div className="v2-multi-marquee" style={marquee} aria-hidden="true"/>}
   {menu&&<div ref={menuRef} className="v2-multi-menu" role="menu" aria-label="Selected project actions" style={{left:Math.max(8,Math.min(menu.x,window.innerWidth-250)),top:Math.max(8,Math.min(menu.y,window.innerHeight-310))}} onContextMenu={consume} onKeyDown={e=>{if(e.key==='Escape'){consume(e);setMenu(null)}if(e.key==='ArrowDown'||e.key==='ArrowUp'){consume(e);const nodes=Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')||[]),i=nodes.indexOf(document.activeElement as HTMLButtonElement);nodes[(i+(e.key==='ArrowDown'?1:-1)+nodes.length)%nodes.length]?.focus()}}}>
    <div className="v2-multi-menu-summary"><span className="v2-multi-stack"><Check size={14}/></span><div><strong>{menu.projects.length} projects</strong><small>{trackCount===null?'Selected projects':trackCount+' tracks selected'}</small></div></div>
-   {submenu?<><button role="menuitem" type="button" onClick={()=>setSubmenu(false)}><ArrowLeft size={16}/> Existing packs</button><div className="v2-multi-pack-options">{available.map(p=><button key={p.id} role="menuitem" type="button" onClick={()=>begin('add',menu.projects,p.id)}><ProjectCoverV2 ownerId={viewerId} fileId={p.cover_file_id} title={p.title} className="v2-glass-pack-cover"/><span className="v2-glass-pack-meta"><strong>{p.title}</strong><small>{p.track_count} tracks</small></span></button>)}
+   {submenu?<><button role="menuitem" type="button" onClick={()=>setSubmenu(false)}><ArrowLeft size={16}/> Existing packs</button><div className="v2-multi-pack-options">{available.map(p=><button key={p.id} role="menuitem" type="button" onClick={()=>begin('add',menu.projects,p.id)}><ProjectCoverV2 ownerId={viewerId} fileId={p.cover_file_id} title={p.title} className="v2-glass-pack-cover" fallbackPackLogo/><span className="v2-glass-pack-meta"><strong>{p.title}</strong><small>{p.track_count} tracks</small></span></button>)}
    {!available.length&&<small>No other packs yet.</small>}</div></>:
-   menuItems.map(({action,label,Icon},i)=><React.Fragment key={action}>{[0,3,5].includes(i)&&<hr/>}<button type="button" role="menuitem" className={action==='delete'?'danger':''} disabled={action==='publish'&&!canPublish} onClick={()=>action==='add'?setSubmenu(true):begin(action,menu.projects)}><Icon size={16}/><span>{label}</span>{action==='add'&&<ChevronRight size={14}/>}</button></React.Fragment>)}
+   menuItems.filter(item=>item.action!=='hide-home'||menu.projects.every(p=>p.kind==='beat'&&p.pack_count>0)).map(({action,label,Icon},i)=><React.Fragment key={action}>{[0,3,5].includes(i)&&<hr/>}<button type="button" role="menuitem" className={action==='delete'?'danger':''} disabled={action==='publish'&&!canPublish} onClick={()=>action==='add'?setSubmenu(true):begin(action,menu.projects)}><Icon size={16}/><span>{label}</span>{action==='add'&&<ChevronRight size={14}/>}</button></React.Fragment>)}
   </div>}
   {dialog&&<GlassDialogOverlayV2 className="v2-multi-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}><GlassDialogSurfaceV2 as="form" busy={busy} onDismiss={close} role="dialog" aria-modal="true" aria-label={menuItems.find(i=>i.action===dialog.action)?.label} onSubmit={e=>{e.preventDefault();void submit()}}>
    <header><h2>{menuItems.find(i=>i.action===dialog.action)?.label}</h2><button type="button" disabled={busy} onClick={close} aria-label="Close">×</button></header>
    <p className="v2-multi-muted">{dialog.projects.length} projects{trackCount!==null?' · '+trackCount+' distinct tracks':''}</p>
    {dialog.action==='create'&&<input aria-label="Pack name" autoFocus onFocus={e=>e.currentTarget.select()} value={title} onChange={e=>setTitle(e.target.value)} maxLength={180} required disabled={busy}/>}
    {dialog.action==='add'&&<p className="v2-multi-muted">Add to {packs.find(p=>p.id===dialog.target)?.title??'selected pack'}.</p>}
+   {dialog.action==='hide-home'&&<p className="v2-multi-muted">Remove these beats from the Home grid? They remain available in their packs. No files will be deleted.</p>}
    {dialog.action==='delete'&&<p className="v2-multi-muted">Move selected projects to Trash? Tracks exclusive to deleted packs are also moved. Shared tracks remain unless explicitly selected. Publishing and sharing are revoked. Restore from Trash within 30 days.</p>}
    {dialog.action==='publish'&&<p className="v2-multi-muted">Make these projects public on your profile. Already published projects stay published.</p>}
    {dialog.action==='download'&&<p className="v2-multi-muted">Download original tracks and stems in one ZIP, up to 750 MB.</p>}
    {progress&&<p role="status" className="v2-multi-muted">{progress}</p>}
    {error&&<p role="alert" className="v2-project-dialog-error">{error}</p>}
-   <footer><button type="button" disabled={busy} onClick={close}>Cancel</button><button type="submit" className={dialog.action==='delete'?'danger':''} disabled={busy||dialog.action==='create'&&!title.trim()||dialog.action==='publish'&&!canPublish}>{busy?'Working…':dialog.action==='delete'?'Move to Trash':dialog.action==='create'?'Create':dialog.action==='add'?'Add':dialog.action==='queue'?'Add to queue':dialog.action==='publish'?'Publish':'Download'}</button></footer>
+   <footer><button type="button" disabled={busy} onClick={close}>Cancel</button><button type="submit" className={dialog.action==='delete'?'danger':''} disabled={busy||dialog.action==='create'&&!title.trim()||dialog.action==='publish'&&!canPublish}>{busy?'Working…':dialog.action==='delete'?'Move to Trash':dialog.action==='create'?'Create':dialog.action==='add'?'Add':dialog.action==='queue'?'Add to queue':dialog.action==='publish'?'Publish':dialog.action==='hide-home'?'Remove':'Download'}</button></footer>
   </GlassDialogSurfaceV2></GlassDialogOverlayV2>}
   {notice&&<div className="v2-merge-feedback" role="status"><span>{notice}</span><button type="button" aria-label="Dismiss" onClick={()=>setNotice('')}>×</button></div>}
  </>,document.body);

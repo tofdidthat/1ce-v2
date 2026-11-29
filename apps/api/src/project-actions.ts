@@ -114,12 +114,29 @@ async function batchProjectAction(pool:TxPoolV2,owner:number,body:Record<string,
  const projects=batchProjects(body?.projects),action=body?.action;
  const title=typeof body?.title==='string'?body.title.trim():'';
  const target=typeof body?.targetPackId==='string'?body.targetPackId.toLowerCase():'';
- if(!projects||!['create','add','publish','delete'].includes(action as string)||
+ if(!projects||!['create','add','publish','delete','hide-home','show-home'].includes(action as string)||
+  ((action==='hide-home'||action==='show-home')&&projects.some(p=>p.kind!=='beat'))||
   (action==='create'&&(!title||title.length>180))||
   (action==='add'&&(!uuid.test(target)||projects.some(p=>p.kind==='pack'&&p.id===target))))
   return result(400,{error:'Invalid project selection or action'});
  return transaction(pool,owner,async c=>{
   for(const project of projects)if(!await ownerProject(c,project.kind,project.id,owner))return result(404,{error:'A selected project is unavailable'});
+  if(action==='hide-home'||action==='show-home'){
+   const ids=projects.map(p=>p.id);
+   // Check every beat before writing anything. A hidden beat must retain
+   // at least one active, owner-scoped pack; existing audio is never copied.
+   if(action==='hide-home'){
+    const eligible=await c.query(`SELECT b.id FROM library_beats b
+     WHERE b.user_id=$1 AND b.id=ANY($2::uuid[]) AND b.deleted_at IS NULL
+       AND EXISTS(SELECT 1 FROM library_pack_beats pb JOIN library_packs p ON p.id=pb.pack_id
+        WHERE pb.beat_id=b.id AND p.user_id=b.user_id AND p.deleted_at IS NULL)`,[owner,ids]);
+    if(eligible.rowCount!==ids.length)return result(409,{error:'Every selected beat must belong to an active pack.'});
+   }
+   const visible=action==='show-home';
+   const changed=await c.query('UPDATE library_beats SET library_visible=$3 WHERE user_id=$1 AND id=ANY($2::uuid[]) AND deleted_at IS NULL RETURNING id',[owner,ids,visible]);
+   if(changed.rowCount!==ids.length)return result(409,{error:'A selected beat changed. Try again.'});
+   return result(200,{updated:ids.length,library_visible:visible});
+  }
   if(action==='publish'){
    for(const p of projects)await c.query('INSERT INTO v2_public_projects(user_id,kind,project_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[owner,p.kind,p.id]);
    return result(200,{published:projects.length});

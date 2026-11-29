@@ -878,3 +878,10 @@ PRs #142–#145 introduced and iterated on an alternate Samply-inspired pack lay
 - Frontend only. Keep touch selection, existing project drag, player, batch API and media unchanged. Tests cover both scroll directions, offscreen hit geometry and cancellation wiring; authenticated browser validation remains necessary.
 
 - Selection visual refinement (same candidate PR): replace the hard outline flush against the card with a rounded, padded, low-opacity graphite highlight rendered behind artwork and text. The highlight is decorative and does not affect layout or hit-testing. The marquee uses a thin neutral border, 6px rounded corners and an extremely light translucent fill without backdrop blur. Disable card hover zoom only during active marquee selection, so hit bounds stay stable. No menu, player, API or project geometry changes.
+
+
+### Home visibility, Trash selection and pack fallback (candidate)
+
+- Home context menus expose Remove from Home only for owned standalone beats in active packs (group action requires every selected item eligible). Add to Home is available on hidden beats inside owned packs. The existing batch endpoint handles hide-home/show-home under the account transaction, checks each owner and active membership before hiding, updates only library_visible, and leaves files, membership, publication and playback intact. Pack track reads include the visibility bit.
+- Trash supports individual checkboxes, Select all recoverable listed items (up to 300), and atomic Restore selection with existing 30-day eligibility and owner lock. Explicit beats restore before packs, automatic cascade recovery is shared with single restore, and orphaned explicit recovered beats become visible. Public/share edges remain revoked. Empty Trash confirmation and R2 outbox unchanged.
+- Shared cover fallback uses the original /1ce-logo.png centered at 50% of the square cover only for explicitly identified pack covers; the existing full-size beat disc logo, other beat thumbnails and custom covers are preserved. No schema change. Verify CI and authenticated browser behavior before release.

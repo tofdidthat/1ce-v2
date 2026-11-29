@@ -25,10 +25,10 @@ export async function handlePrivateLibraryMetadataRead(
   // tracks. Missing, deleted and other-owner packs yield no rows (same 404).
   // This single PostgreSQL snapshot avoids a check-then-read ownership race.
   const q=await pool.query(`SELECT p.id AS pack_id,
-    tracks.id,tracks.title,tracks.audio_file_id,tracks.cover_file_id,tracks.stems_file_id
+    tracks.id,tracks.title,tracks.audio_file_id,tracks.cover_file_id,tracks.stems_file_id,tracks.library_visible
    FROM library_packs p
    LEFT JOIN LATERAL (
-    SELECT b.id,b.title,b.audio_file_id,
+    SELECT b.id,b.title,b.audio_file_id,b.library_visible,
       cover.id AS cover_file_id,stems.id AS stems_file_id,pb.position
     FROM library_pack_beats pb
     JOIN library_beats b ON b.id=pb.beat_id AND b.user_id=p.user_id AND b.deleted_at IS NULL
@@ -45,7 +45,8 @@ export async function handlePrivateLibraryMetadataRead(
   if(!q.rows.length){send(res,404,{error:'Pack not found'});return true;}
   const beats=q.rows.filter(row=>row.id!=null).map(row=>({
    id:row.id,title:row.title,audio_file_id:row.audio_file_id,
-   cover_file_id:row.cover_file_id,stems_file_id:row.stems_file_id
+   cover_file_id:row.cover_file_id,stems_file_id:row.stems_file_id,
+   library_visible:row.library_visible
   }));
   send(res,200,{beats});return true;
  }

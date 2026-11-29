@@ -8,7 +8,7 @@ const second='5fd06bbc-c6a7-43f6-9205-bac180ba9273';
 const pack='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
 const pack2='36a40238-f0d5-47d5-8193-36b9309c53b7';
 
-function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],otherActivePack=false,hiddenBeat=true,cascadedBeats=[],stemsFileId=null}={}){
+function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],homeEligible=true,otherActivePack=false,hiddenBeat=true,cascadedBeats=[],stemsFileId=null}={}){
  const calls=[];
  const rows={
   beat:{id:beat,title:'Original',cover_file_id:15},
@@ -34,6 +34,8 @@ function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missi
     const i=members.findIndex(row=>String(row.beat_id)===String(args[1]));
     return i<0?{rowCount:0,rows:[]}:{rowCount:1,rows:[members.splice(i,1)[0]]};
    }
+   if(sql.startsWith('SELECT b.id FROM library_beats b')&&sql.includes('AND EXISTS'))return {rowCount:homeEligible?args[1].length:0,rows:homeEligible?args[1].map(id=>({id})):[]};
+   if(sql.startsWith('UPDATE library_beats SET library_visible=$3'))return {rowCount:args[1].length,rows:args[1].map(id=>({id}))};
    if(sql.startsWith('UPDATE library_beats b SET library_visible=TRUE'))
     return {rowCount:!otherActivePack&&hiddenBeat?1:0,rows:!otherActivePack&&hiddenBeat?[{id:beat}]:[]};
    if(sql.startsWith('SELECT beat_id,position FROM library_pack_beats'))return {rowCount:members.length,rows:members};
@@ -369,4 +371,20 @@ test('batch add respects existing memberships; publish is idempotent; trash uses
  assert.equal((await invoke(db,'POST','batch',{action:'delete',projects})).status,200);
  assert.equal(db.calls.filter(x=>x.sql.includes('SET deleted_at=now()')).length,2);
  assert.equal(db.calls.some(x=>x.sql.startsWith('DELETE FROM library_files')),false);
+});
+
+test('Home visibility only changes standalone display for owned beats with a live pack',async()=>{
+ const projects=[{kind:'beat',id:beat},{kind:'beat',id:second}];
+ const db=fixture();
+ assert.equal((await invoke(db,'POST','batch',{action:'hide-home',projects})).status,200);
+ const change=db.calls.find(x=>x.sql.startsWith('UPDATE library_beats SET library_visible=$3'));
+ assert.deepEqual(change.args,[1,[beat,second],false]);
+ assert.match(db.calls.find(x=>x.sql.startsWith('SELECT b.id FROM library_beats b')).sql,/p.user_id=b.user_id AND p.deleted_at IS NULL/);
+ assert.equal(db.calls.some(x=>/^(DELETE|INSERT) /.test(x.sql)),false);
+ assert.equal((await invoke(db,'POST','batch',{action:'show-home',projects})).status,200);
+ const noPack=fixture({homeEligible:false});
+ assert.equal((await invoke(noPack,'POST','batch',{action:'hide-home',projects})).status,409);
+ assert.equal(noPack.calls.some(x=>x.sql.startsWith('UPDATE')),false);
+ assert.equal(noPack.calls.at(-2).sql,'ROLLBACK');
+ assert.equal((await invoke(db,'POST','batch',{action:'hide-home',projects:[{kind:'pack',id:pack}]})).status,400);
 });

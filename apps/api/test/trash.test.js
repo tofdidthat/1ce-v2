@@ -9,13 +9,13 @@ const key='users/42/assets/audio/verified/10000000-0000-4000-8000-000000000011.m
 
 async function invoke({pool,method='GET',path='/api/library/trash',body,identity={id:42},storageFactory}){
  const req=Readable.from(body===undefined?[]:[Buffer.from(JSON.stringify(body))]);
- req.method=method;
+ req.method=method;req.headers={'content-type':'application/json'};
  const res={status:0,body:null,writeHead(status){this.status=status;},end(raw){this.body=raw?JSON.parse(raw):null;}};
  const handled=await handleTrash(req,res,path,pool,async()=>identity,{storageFactory});
  assert.equal(handled,true);
  return res;
 }
-function poolFixture(){
+function poolFixture({missing=false}={}){
  const calls=[];
  const pool={
   calls,async query(sql,args=[]){
@@ -23,7 +23,8 @@ function poolFixture(){
    if(sql.startsWith('SELECT b.id,b.title,b.deleted_at FROM library_beats b'))return {rows:[{id:beat,title:'Test',deleted_at:'2026-11-03T00:00:00Z'}],rowCount:1};
    if(sql.startsWith('SELECT id,title,deleted_at FROM library_packs'))return {rows:[],rowCount:0};
    if(sql.startsWith('SELECT count(*)::int AS pending FROM v2_r2_delete_jobs'))return {rows:[{pending:0}],rowCount:1};
-   if(sql.startsWith('SELECT id FROM library_packs WHERE user_id=$1')&&sql.includes('FOR UPDATE'))return {rows:[{id:beat}],rowCount:1};
+   if((sql.startsWith('SELECT id FROM library_packs WHERE user_id=$1')||sql.startsWith('SELECT id FROM library_beats WHERE user_id=$1'))&&sql.includes('FOR UPDATE'))return missing&&sql.includes('library_packs')?{rows:[],rowCount:0}:{rows:[{id:args[1]}],rowCount:1};
+   if(sql.startsWith('UPDATE library_beats b SET library_visible=TRUE'))return {rows:[],rowCount:0};
    if(sql.startsWith('UPDATE library_beats b SET deleted_at=NULL'))return {rows:[{id:beat}],rowCount:1};
    if(sql.startsWith('UPDATE library_packs SET deleted_at=NULL'))return {rows:[{id:beat}],rowCount:1};
    if(sql.startsWith('UPDATE library_beats SET deleted_at=NULL'))return {rowCount:1,rows:[{id:beat}]};
@@ -156,4 +157,24 @@ test('completed outbox work remains fenced to the original owner and claim token
  assert.equal(completed.args[1],owner);
  assert.equal(completed.args[2],acquire.args[1]);
  assert.match(completed.sql,/claim_token=\$3::uuid/);
+});
+
+test('batch Restore validates all owner tombstones first, restores beats before packs, never calls storage',async()=>{
+ const pack='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
+ const projects=[{kind:'pack',id:pack},{kind:'beat',id:beat}];
+ const storageFactory=()=>{throw Error('Restore cannot touch storage')};
+ const pool=poolFixture();
+ const result=await invoke({pool,method:'POST',path:'/api/library/trash/restore',body:{projects},storageFactory});
+ assert.equal(result.status,200);assert.equal(result.body.restored,2);
+ const calls=pool.calls.map(c=>c.sql);
+ const firstWrite=calls.findIndex(x=>x.startsWith('UPDATE'));
+ assert.equal(calls.slice(0,firstWrite).filter(x=>x.includes('FOR UPDATE')).length,2);
+ assert.match(calls[firstWrite],/^UPDATE library_beats SET deleted_at=NULL/);
+ assert.ok(calls.some(x=>x.startsWith('UPDATE library_packs SET deleted_at=NULL')));
+ assert.ok(calls.some(x=>x.includes('SET library_visible=TRUE')));
+ assert.equal(calls.at(-1),'COMMIT');
+ const denied=poolFixture({missing:true});
+ assert.equal((await invoke({pool:denied,method:'POST',path:'/api/library/trash/restore',body:{projects},storageFactory})).status,404);
+ assert.equal(denied.calls.some(c=>c.sql.startsWith('UPDATE')),false);
+ assert.equal((await invoke({pool,method:'POST',path:'/api/library/trash/restore',body:{projects:[projects[0],projects[0]]}})).status,400);
 });

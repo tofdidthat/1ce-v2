@@ -4,7 +4,7 @@ import type {ContextProject,ProjectAction} from './project-action-dialog-v2';
 import './project-context-menu-v2.css';
 import CopyLinkIconV2 from './copy-link-icon-v2';
 import {useOwnedStemsV2} from './use-owned-stems-v2';
-export default function ProjectContextMenuV2({project,x,y,owner,published,saved,onPublish,onSave,onShare,onQueue,onDownload,onRemoveFromPack,onAction}:{project:ContextProject;x?:number;y?:number;owner:boolean;published:boolean;saved:boolean;onPublish?:()=>void;onSave?:()=>void;onShare?:()=>void;onQueue?:()=>void;onDownload?:()=>void;onRemoveFromPack?:()=>void;onAction:(action:ProjectAction)=>void}){
+export default function ProjectContextMenuV2({project,x,y,owner,published,saved,onPublish,onSave,onShare,onQueue,onDownload,onRemoveFromPack,onHomeVisibility,homeVisible,onAction}:{project:ContextProject;x?:number;y?:number;owner:boolean;published:boolean;saved:boolean;onPublish?:()=>void;onSave?:()=>void;onShare?:()=>void;onQueue?:()=>void;onDownload?:()=>void;onRemoveFromPack?:()=>void;onHomeVisibility?:()=>void;homeVisible?:boolean;onAction:(action:ProjectAction)=>void}){
  const inline=x===undefined||y===undefined;
  const ownsBeat=owner&&project.kind==='beat';
  const {state:stems,refresh}=useOwnedStemsV2(ownsBeat?project.id:undefined);
@@ -28,6 +28,7 @@ export default function ProjectContextMenuV2({project,x,y,owner,published,saved,
      :item('Checking stems…',<Layers size={17}/>,undefined,true))}
    {ownsBeat&&onRemoveFromPack&&item('Remove from pack',<FolderMinus size={17}/>,onRemoveFromPack)}
    <div className="v2-context-separator"/>
+   {ownsBeat&&onHomeVisibility&&item(homeVisible===false?'Add to Home':'Remove from Home',homeVisible===false?<Eye size={17}/>:<EyeOff size={17}/>,onHomeVisibility)}
    {item('Delete',<Trash2 size={17}/>,()=>onAction('delete'),false,true)}</>}
  </div>;
 }

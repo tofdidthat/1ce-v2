@@ -150,7 +150,7 @@ export default function ProjectActionDialogV2({
      </>:<>
       <button className="v2-project-dialog-new" type="button" disabled={busy} onClick={()=>{setDestination('new');setTargetPackId('')}}><Plus size={17}/> New pack</button>
       <div className="v2-glass-pack-list">{existing.map(pack=><button type="button" key={pack.id} disabled={busy} aria-pressed={targetPackId===pack.id} onClick={()=>{setDestination('existing');setTargetPackId(pack.id)}}>
-       <ProjectCoverV2 ownerId={userId} fileId={pack.cover_file_id} title={pack.title} className="v2-glass-pack-cover"/>
+       <ProjectCoverV2 ownerId={userId} fileId={pack.cover_file_id} title={pack.title} className="v2-glass-pack-cover" fallbackPackLogo/>
        <span className="v2-glass-pack-meta"><strong>{pack.title}</strong><small>{pack.track_count} {pack.track_count===1?'track':'tracks'}</small></span>
        {targetPackId===pack.id&&<Check size={16}/>}
       </button>)}</div>

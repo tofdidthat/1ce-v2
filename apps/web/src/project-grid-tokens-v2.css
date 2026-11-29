@@ -133,3 +133,7 @@
  .v2-pack-sleeve.is-current .v2-pack-sleeve-vinyl{transform:none}
 }
 
+
+/* Square pack fallback only; do not resize beat disc artwork or custom images. */
+.is-cover-fallback.v2-pack-logo-fallback{position:relative}
+.is-cover-fallback.v2-pack-logo-fallback>.v2-brand-pack-fallback-logo{position:absolute;inset:0;display:block;width:50%;height:50%;object-fit:contain;margin:auto;filter:none}

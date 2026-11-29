@@ -122,6 +122,46 @@ export async function processPendingTrashJobs(pool:QueryableV2,{owner,s3,bucket,
  return {deletedMedia,failedMedia,pendingMedia:Number(pending.rows[0]?.pending||0)};
 }
 
+// Shared restore semantics: revive only automatic pack cascades, not public grants.
+async function restoreProjectV2(db:QueryableV2,owner:number,kind:ProjectKindV2,id:string):Promise<boolean>{
+   if(kind==='pack'){
+    // First verify that the parent is eligible. The cascade-marker comparison
+    // must happen before the parent tombstone is cleared.
+    const parent=await db.query("SELECT id FROM library_packs WHERE user_id=$1 AND id=$2 AND deleted_at>=now()-interval '30 days' FOR UPDATE",[owner,id]);
+    if(!parent.rowCount)return false;
+    // Restoring any pack revives only hidden beats automatically trashed when
+    // their last live pack was deleted, never individually deleted beats.
+    // This also handles a beat originally shared by two now-trashed packs.
+    await db.query(`UPDATE library_beats b SET deleted_at=NULL
+     WHERE b.user_id=$1 AND b.deleted_at IS NOT NULL AND b.library_visible=FALSE
+       AND EXISTS(SELECT 1 FROM library_pack_beats pb WHERE pb.pack_id=$2 AND pb.beat_id=b.id)
+       AND EXISTS(
+        SELECT 1 FROM library_pack_beats source_pb
+        JOIN library_packs source_p ON source_p.id=source_pb.pack_id AND source_p.user_id=$1
+        WHERE source_pb.beat_id=b.id AND source_p.deleted_at=b.deleted_at
+       )`,[owner,id]);
+   }
+   const q=await db.query('UPDATE '+tableFor(kind)+" SET deleted_at=NULL WHERE user_id=$1 AND id=$2 AND deleted_at>=now()-interval '30 days' RETURNING id",[owner,id]);
+   return (q.rowCount??0)>0;
+}
+type RestoreItemV2={kind:ProjectKindV2;id:string};
+async function parseRestoreSelectionV2(req:IncomingMessage):Promise<RestoreItemV2[]|null>{
+ let raw='';
+ for await(const chunk of req){raw+=chunk;if(raw.length>24576)return null;}
+ try{
+  const payload=JSON.parse(raw);
+  if(!Array.isArray(payload?.projects)||payload.projects.length<1||payload.projects.length>300)return null;
+  const items:RestoreItemV2[]=[],seen=new Set<string>();
+  for(const p of payload.projects){
+   if(!p||!tableFor(p.kind)||typeof p.id!=='string'||!uuid.test(p.id))return null;
+   const id=p.id.toLowerCase(),key=p.kind+':'+id;
+   if(seen.has(key))return null;
+   seen.add(key);items.push({kind:p.kind,id});
+  }
+  return items;
+ }catch{return null;}
+}
+
 export async function handleTrash(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2,{storageFactory=storage}:{storageFactory?:()=>StorageV2|null}={}):Promise<boolean>{
  if(!pathname.startsWith('/api/library/trash'))return false;
  if(!['GET','POST'].includes(req.method||'')){respond(res,405,{error:'Method not allowed'});return true;}
@@ -150,27 +190,38 @@ export async function handleTrash(req:IncomingMessage,res:ServerResponse,pathnam
   const kind=parts[3] as ProjectKindV2,id=parts[4];
   const found=await tx(pool,async db=>{
    await db.query('SELECT pg_advisory_xact_lock($1::bigint)',[owner]);
-   if(kind==='pack'){
-    // First verify that the parent is eligible. The cascade-marker comparison
-    // must happen before the parent tombstone is cleared.
-    const parent=await db.query("SELECT id FROM library_packs WHERE user_id=$1 AND id=$2 AND deleted_at>=now()-interval '30 days' FOR UPDATE",[owner,id]);
-    if(!parent.rowCount)return false;
-    // Restoring any pack revives only hidden beats automatically trashed when
-    // their last live pack was deleted, never individually deleted beats.
-    // This also handles a beat originally shared by two now-trashed packs.
-    await db.query(`UPDATE library_beats b SET deleted_at=NULL
-     WHERE b.user_id=$1 AND b.deleted_at IS NOT NULL AND b.library_visible=FALSE
-       AND EXISTS(SELECT 1 FROM library_pack_beats pb WHERE pb.pack_id=$2 AND pb.beat_id=b.id)
-       AND EXISTS(
-        SELECT 1 FROM library_pack_beats source_pb
-        JOIN library_packs source_p ON source_p.id=source_pb.pack_id AND source_p.user_id=$1
-        WHERE source_pb.beat_id=b.id AND source_p.deleted_at=b.deleted_at
-       )`,[owner,id]);
-   }
-   const q=await db.query('UPDATE '+tableFor(kind)+" SET deleted_at=NULL WHERE user_id=$1 AND id=$2 AND deleted_at>=now()-interval '30 days' RETURNING id",[owner,id]);
-   return (q.rowCount??0)>0;
+   return restoreProjectV2(db,owner,kind,id);
   });
   respond(res,found?200:404,found?{restored:true,id,kind}:{error:'Project not found or recovery period ended'});return true;
+ }
+ if(req.method==='POST'&&parts.length===4&&parts[3]==='restore'){
+  if(req.headers?.['content-type']?.split(';')[0]!=='application/json'){respond(res,415,{error:'Expected application/json'});return true;}
+  const items=await parseRestoreSelectionV2(req);
+  if(!items){respond(res,400,{error:'Select 1–300 distinct projects'});return true;}
+  try{
+   const restored=await tx(pool,async db=>{
+    await db.query('SELECT pg_advisory_xact_lock($1::bigint)',[owner]);
+    // Check every requested tombstone before writing. The account lock also
+    // serializes restore against Trash purge and project mutations.
+    for(const p of items){
+     const q=await db.query('SELECT id FROM '+tableFor(p.kind)+" WHERE user_id=$1 AND id=$2 AND deleted_at>=now()-interval '30 days' FOR UPDATE",[owner,p.id]);
+     if(!q.rowCount)return false;
+    }
+    // Explicit beats first: a pack may also revive a cascade automatically.
+    for(const p of [...items].sort((a,b)=>Number(a.kind==='pack')-Number(b.kind==='pack'))){
+     if(!await restoreProjectV2(db,owner,p.kind,p.id))throw new Error('RESTORE_SELECTION_CHANGED');
+    }
+    // An explicitly recovered hidden beat whose packs remain in Trash must
+    // still be accessible. Do not modify visibility of beats in live packs.
+    const beatIds=items.filter(p=>p.kind==='beat').map(p=>p.id);
+    if(beatIds.length)await db.query(`UPDATE library_beats b SET library_visible=TRUE
+     WHERE b.user_id=$1 AND b.id=ANY($2::uuid[]) AND b.deleted_at IS NULL AND b.library_visible=FALSE
+      AND NOT EXISTS(SELECT 1 FROM library_pack_beats pb JOIN library_packs p ON p.id=pb.pack_id
+       WHERE pb.beat_id=b.id AND p.user_id=b.user_id AND p.deleted_at IS NULL)`,[owner,beatIds]);
+    return true;
+   });
+   respond(res,restored?200:404,restored?{restored:items.length}:{error:'A selected project is unavailable or its recovery period ended'});return true;
+  }catch(err){if(err instanceof Error&&err.message==='RESTORE_SELECTION_CHANGED'){respond(res,409,{error:'The selection changed. Reload Trash and retry.'});return true;}throw err;}
  }
  if(req.method==='POST'&&parts.length===4&&parts[3]==='empty'){
   let data;
