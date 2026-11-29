@@ -1,0 +1,136 @@
+/* Pack layout modes share the same mounted cover, metadata, and track list.
+   Only geometry changes; the FLIP animation is handled by LibraryItemsV2.
+   No change to the global header or bottom audio player. */
+.onece-v2-library .v2-pack-detail .v2-pack-right>.v2-pack-track-body{
+ display:flex;flex-direction:column;flex:0 0 auto;
+ width:100%;min-width:0;min-height:0;
+}
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{
+ color:#aaa4b2;transition:color 180ms ease;
+}
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle[aria-pressed="true"]{
+ color:#a78bfa;
+}
+.onece-v2-library .v2-pack-detail .v2-pack-layout-play-label{display:none}
+
+/* Samply-inspired compact cover/header, full-width track list below. */
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout{
+ max-width:790px;
+ grid-template-columns:minmax(0,180px) minmax(0,1fr);
+ column-gap:30px;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.library-pack-cover{
+ grid-column:1;grid-row:1;align-self:start;justify-self:start;
+ width:180px;max-width:100%;z-index:2;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.v2-pack-right{
+ grid-column:1/-1;grid-row:1;align-self:stretch;
+ display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);
+ grid-template-rows:180px minmax(0,1fr);
+ column-gap:30px;row-gap:0;
+ width:100%;height:100%;min-height:0;margin:0;padding:0;
+ overflow:visible;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
+ grid-column:2;grid-row:1;
+ align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;
+ grid-template-rows:auto 44px;column-gap:10px;row-gap:14px;
+ width:100%;min-width:0;margin:0;padding:0;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-row{display:contents}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block{
+ grid-column:1/-1;grid-row:1;min-width:0;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{
+ font-size:clamp(22px,2.5vw,30px);line-height:1.13;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{
+ grid-column:1;grid-row:2;justify-self:start;
+ gap:10px;min-width:0;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-play{
+ width:auto;min-width:88px;height:42px;padding:0 15px;border-radius:22px;
+ display:flex;gap:8px;align-items:center;justify-content:center;
+ background:#f5f3ff;color:#17131b;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-layout-play-label{
+ display:inline;font-weight:650;font-size:13px;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{
+ grid-column:2;grid-row:2;justify-self:end;
+ width:auto;height:42px;min-height:42px;margin:0;padding:0 13px;
+ border-radius:21px;white-space:nowrap;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.v2-pack-track-body{
+ grid-column:1/-1;grid-row:2;
+ width:100%;min-height:0;height:100%;
+ margin:0;padding:22px 0 0;box-sizing:border-box;
+ overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+ scrollbar-width:none;-ms-overflow-style:none;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-track-body::-webkit-scrollbar{
+ width:0;height:0;display:none;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-track-body>.beat-track-list{
+ width:100%;margin:0;padding:0;
+}
+/* Samply's track list spans the entire composition; title controls stay above it. */
+.onece-v2-library .v2-pack-detail.is-samply-layout .beat-track-list li{border-bottom-color:#ffffff08}
+.onece-v2-library .v2-pack-detail.is-samply-layout .beat-track-list li:nth-child(even){
+ border-radius:8px;background:rgba(255,255,255,.025);
+}
+@media(max-width:760px){
+ .onece-v2-library .v2-pack-detail.is-samply-layout{
+  grid-template-columns:minmax(0,140px) minmax(0,1fr);
+  grid-template-rows:auto;column-gap:18px;row-gap:0;
+  max-width:720px;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout,
+ .onece-pack-scroll-contained.onece-pack-player-visible .onece-v2-library .v2-pack-detail.is-samply-layout{
+  grid-template-columns:minmax(0,140px) minmax(0,1fr);
+  grid-template-rows:auto;height:auto;max-height:none;column-gap:18px;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.library-pack-cover{
+  grid-column:1;grid-row:1;max-width:140px;justify-self:start;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.v2-pack-right{
+  grid-column:1/-1;grid-row:1;
+  grid-template-columns:minmax(0,140px) minmax(0,1fr);
+  grid-template-rows:minmax(140px,auto) auto;column-gap:18px;
+  height:auto;margin:0;padding:0;overflow:visible;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
+  grid-column:2;grid-row:1;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.v2-pack-track-body{
+  grid-column:1/-1;grid-row:2;height:auto;padding-top:22px;
+  overflow:visible;
+ }
+ .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{font-size:clamp(18px,3.4vw,26px)}
+}
+@media(max-width:520px){
+ .onece-v2-library .v2-pack-detail.is-samply-layout,
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout{
+  grid-template-columns:minmax(0,110px) minmax(0,1fr);column-gap:14px;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.library-pack-cover{
+  max-width:110px;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.v2-pack-right{
+  grid-template-columns:minmax(0,110px) minmax(0,1fr);
+  grid-template-rows:minmax(150px,auto) auto;column-gap:14px;
+ }
+ .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{font-size:19px}
+ .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;row-gap:6px;
+ }
+ .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{grid-column:1;grid-row:2}
+ .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{
+  grid-column:1;grid-row:3;justify-self:start;margin:0;height:32px;min-height:32px;
+  padding:0 10px;
+ }
+ .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-play{min-width:76px;height:38px}
+}
+@media(prefers-reduced-motion:reduce){
+ .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{transition:none}
+}

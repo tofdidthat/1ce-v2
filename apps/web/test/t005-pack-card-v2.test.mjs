@@ -20,7 +20,7 @@ test('Home header hides only while its pack page is visible',()=>{
  assert.match(workspace,/view==='library'&&!homePackVisible\?' onece-library-view':''/);
 });
 test('original Back control closes the pack and preserves its origin',()=>{
- assert.match(details,/const packDetail=openedPack\?<div className=\{["\x27]library-pack-detail v2-pack-detail/);
+ assert.match(details,/const packDetail=openedPack\?<div ref=\{packLayoutRoot\} className=\{["\x27]library-pack-detail v2-pack-detail/);
  assert.match(details,/<button[^>]*className="library-pack-back"[^>]*onClick=\{closeProjectDetails\}/);
  assert.match(details,/detailOrigin==='profile'\?'Back to Profile':'Back to Home'/);
  assert.match(details,/setOpenedBeat\(null\);setOpenedPack\(null\);setOpenedTracks\(\[\]\)/);
@@ -33,7 +33,7 @@ test('pack copy stays on the Back row at the opposite page edge',()=>{
  assert.match(detailCss,/@media\(max-width:600px\)\{\.onece-v2-library \.v2-pack-detail\{--v2-pack-header-top:20px;--v2-pack-header-inset:16px\}\}/);
 });
 test('pack actions and global player are preserved',()=>{
- assert.match(details,/aria-label="Shuffle pack"/);
+ assert.match(details,/aria-label=\{packLayout==='classic'\?'Switch to Samply-style layout':'Switch to classic layout'\}/);
  assert.match(details,/onClick=\{\(\)=>playPack\(openedPack\)\}/);
  assert.match(details,/import PlayerDockV2 from '\.\/player-dock-v2'/);
  assert.doesNotMatch(details,/new Audio\(/);

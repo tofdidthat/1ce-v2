@@ -1,8 +1,9 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,LayoutGrid,Columns2,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2} from 'lucide-react';
 import './library-items-v2.css';
+import './pack-layout-toggle-v2.css';
 import PlayerDockV2 from './player-dock-v2';
 import {PlayerPreviewV2} from './player-preview-v2';
 import {loadWaveform,useWaveform} from './player-waveform-v2';
@@ -71,6 +72,55 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [packUploadError,setPackUploadError]=useState('');
  const packUploadRef=useRef<AbortController|null>(null);
  const packFileInput=useRef<HTMLInputElement|null>(null);
+ const [packLayout,setPackLayout]=useState<'classic'|'samply'>(()=>{
+  try{return window.localStorage.getItem('onece.pack-detail-layout')==='samply'?'samply':'classic'}
+  catch{return 'classic'}
+ });
+ const packLayoutRoot=useRef<HTMLDivElement|null>(null);
+ const packLayoutBefore=useRef<{rects:Map<string,DOMRect>;scrollTop:number}|null>(null);
+ const packLayoutAnimations=useRef<Animation[]>([]);
+ const togglePackLayout=()=>{
+  const root=packLayoutRoot.current;
+  if(!root)return;
+  const rects=new Map<string,DOMRect>();
+  for(const selector of ['.library-pack-cover','.library-pack-info','.v2-pack-track-body']){
+   const element=root.querySelector<HTMLElement>(selector);
+   if(element)rects.set(selector,element.getBoundingClientRect());
+  }
+  const scrollHost=root.querySelector<HTMLElement>(packLayout==='classic'?'.v2-pack-right':'.v2-pack-track-body');
+  packLayoutBefore.current={rects,scrollTop:scrollHost?.scrollTop??0};
+  const next=packLayout==='classic'?'samply':'classic';
+  try{window.localStorage.setItem('onece.pack-detail-layout',next)}catch{/* private storage */}
+  setPackLayout(next);
+ };
+ useLayoutEffect(()=>{
+  const root=packLayoutRoot.current;
+  const before=packLayoutBefore.current;
+  packLayoutBefore.current=null;
+  if(!root||!before)return;
+  packLayoutAnimations.current.forEach(animation=>animation.cancel());
+  packLayoutAnimations.current=[];
+  const scrollHost=root.querySelector<HTMLElement>(packLayout==='classic'?'.v2-pack-right':'.v2-pack-track-body');
+  if(scrollHost)scrollHost.scrollTop=before.scrollTop;
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  for(const [selector,start] of before.rects){
+   const element=root.querySelector<HTMLElement>(selector);
+   if(!element||!element.animate)continue;
+   const end=element.getBoundingClientRect();
+   if(!end.width||!end.height)continue;
+   const dx=start.left-end.left,dy=start.top-end.top;
+   const sx=start.width/end.width,sy=start.height/end.height;
+   if(Math.abs(dx)<.5&&Math.abs(dy)<.5&&Math.abs(sx-1)<.005&&Math.abs(sy-1)<.005)continue;
+   const base=window.getComputedStyle(element).transform;
+   const from='translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'+(base==='none'?'':' '+base);
+   const to=base==='none'?'none':base;
+   packLayoutAnimations.current.push(element.animate(
+    [{transform:from,transformOrigin:'top left'},{transform:to,transformOrigin:'top left'}],
+    {duration:560,easing:'cubic-bezier(.22,1,.36,1)'}
+   ));
+  }
+ },[packLayout]);
+ useEffect(()=>()=>packLayoutAnimations.current.forEach(animation=>animation.cancel()),[]);
  useEffect(()=>()=>packUploadRef.current?.abort(),[userId]);
  useEffect(()=>()=>packRequest.current?.abort(),[]);
  const [openedBeat,setOpenedBeat]=useState<BeatItem|null>(null);
@@ -635,7 +685,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onEdit={action=>{
    if(beat.owner_id===userId)showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
- const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
+ const packDetail=openedPack?<div ref={packLayoutRoot} className={"library-pack-detail v2-pack-detail"+(packLayout==='samply'?" is-samply-layout":"")+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
   onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setPackDragging(false)}}
@@ -651,7 +701,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         {canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit" aria-label={'Change pack cover: '+openedPack.title} title="Change pack cover" onClick={()=>showProjectAction('cover',{...openedPack,kind:'pack'})}/>}
        </div>
        <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
-       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
+       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-layout-toggle" aria-label={packLayout==='classic'?'Switch to Samply-style layout':'Switch to classic layout'} title={packLayout==='classic'?'Samply-style layout':'Classic layout'} aria-pressed={packLayout==='samply'} onClick={togglePackLayout}>{packLayout==='classic'?<LayoutGrid size={19}/>:<Columns2 size={19}/>}</button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}<span className="v2-pack-layout-play-label">{activePackId===openedPack.id&&playing?'Pause':'Play'}</span></button></div></div><button type="button" className="library-pack-add" aria-label="Add tracks to pack" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
         {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
         {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
         {packRemoveError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packRemoveError.message}</p>}
@@ -661,6 +711,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         {visibleImport?.retry&&<button type="button" className="library-pack-add" disabled={Boolean(packBusy)} onClick={visibleImport.retry}>Retry failed beats</button>}
        </header>
        {canEditOpenedPack&&<input ref={packFileInput} type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple hidden onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';void addPackFiles(files)}}/>}
+       <div className="v2-pack-track-body" tabIndex={packLayout==='samply'?0:-1}>
        {packDragging&&canEditOpenedPack&&<div className="v2-pack-drop-hint" role="status">Drop MP3 or WAV files to add tracks</div>}
        {packUploading&&<p className="v2-library-status" role="status">{packUploadProgress||'Adding tracks…'}</p>}
        {packUploadError&&<p className="v2-library-status" role="alert">{packUploadError}</p>}
@@ -668,6 +719,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         <PackTrackListV2 key={openedPack.id} tracks={openedTracks} current={current} playing={playing}
          reorderDisabled={Boolean(packBusy)} onReorder={canEditOpenedPack?reorderOpenedPack:undefined}
          onPlay={beat=>choose(beat,openedTracks,openedPack.id)} onOpen={setOpenedBeat} onMenu={(event,beat)=>showBeatMenu(event,beat,openedPack.id)}/>}
+       </div>
        </div>
       </div>:null;
  const profilePackPage=Boolean(profileRouteKey!==null&&detailOrigin==='profile'&&((openRequest?.kind==='pack'&&(detailPending||detailError))||openedPack));

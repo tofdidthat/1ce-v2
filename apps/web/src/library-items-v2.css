@@ -725,25 +725,25 @@
  stroke:currentColor;
  stroke-width:1.3;
 }
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle{
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{
  color:#aaa4b2;
  transition:color 180ms ease,background-color 180ms ease;
 }
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle:hover{
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle:hover{
  color:#e7e1ed;
  background:rgba(255,255,255,.035);
  border-radius:12px;
 }
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle:focus-visible{
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle:focus-visible{
  outline:2px solid #a78bfa;
  outline-offset:2px;
 }
 
-/* Pack shuffle: icon only, no button background in any interaction state. */
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle,
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle:hover,
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle:active,
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-shuffle:focus-visible{
+/* Pack layout switch: icon only, no background, matching the original slot. */
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle,
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle:hover,
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle:active,
+.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle:focus-visible{
  background:transparent;
  box-shadow:none;
  border:0;
@@ -1054,7 +1054,7 @@
  flex:0 0 auto;display:flex;flex-direction:column;
  min-width:0;margin:0;padding-right:6px;
 }
-.onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.beat-track-list{
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.v2-pack-track-body>.beat-track-list{
  flex:0 0 auto;width:100%;min-width:0;
  grid-column:auto;grid-row:auto;
  margin:24px 0 0;padding:0 6px 0 0;
@@ -1074,7 +1074,7 @@
   margin-top:0;padding-top:0;height:auto;max-height:none;
   overflow:visible;overscroll-behavior:auto;
  }
- .onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.beat-track-list{
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.v2-pack-track-body>.beat-track-list{
   margin-top:24px;
  }
 }
