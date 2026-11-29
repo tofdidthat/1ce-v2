@@ -19,15 +19,17 @@ test('T094 all four beat/pack combinations map to non-destructive pack operation
  assert.match(drag,/source.kind===target.kind&&source.id===target.id/);
  assert.doesNotMatch(drag,/method:'DELETE'|DELETE FROM|removeProject\(/);
 });
-test('T094 never shows a border or outline on a drag destination',()=>{
- const target=css.match(/\.v2-project-openable\.v2-merge-card\.v2-merge-target\{([^}]*)\}/);
- assert.ok(target);
- assert.match(target[1],/transform:scale\(1\.045\)/);
- assert.doesNotMatch(target[1],/border|outline/);
- assert.match(css,/\.v2-merge-card \.v2-merge-hint/);
- assert.match(drag,/return 'Create pack'/);
- assert.match(drag,/return 'Combine packs'/);
- assert.match(drag,/return 'Add to pack'/);
+test('T095 target artwork blurs with a muted gray Plus, never a border, label or scale',()=>{
+ const overlay=css.match(/\.v2-merge-card :is\(\.beat-pack-art,\.onece-profile-project-art\)>\.v2-merge-overlay\{([^}]*)\}/);
+ assert.ok(overlay);
+ assert.match(overlay[1],/backdrop-filter:blur\(7px\)/);
+ assert.match(overlay[1],/color:#aaa6b1/);
+ assert.match(overlay[1],/pointer-events:none/);
+ assert.doesNotMatch(overlay[1],/border|outline|scale/);
+ assert.match(css,/\.v2-merge-card \.v2-project-disc>\.v2-merge-overlay\{border-radius:50%\}/);
+ assert.match(card,/merge.target&&<span className="v2-merge-overlay" aria-hidden="true"><Plus size=\{31\} strokeWidth=\{2\}\/><\/span>/);
+ assert.doesNotMatch(css,/\.v2-merge-hint|\.v2-merge-target\{[^}]*scale/);
+ assert.doesNotMatch(drag,/mergeLabelV2|hint:isTarget/);
 });
 test('T094 drag uses native ghost and long-press touch preview without blocking scrolling',()=>{
  assert.match(card,/draggable=\{merge.draggable\}/);
