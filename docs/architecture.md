@@ -1,12 +1,28 @@
 # 1CE v2 — Architecture, operations and release guide
 
-> **TikTok publishing:** [TikTok integration](tiktok-integration.md) records the connection flow, the private R2 artifact delivery path, the shared publication worker, and the draft upload release gates.
+> **Canonical technical reference. Read the current checkpoint first.** Historical implementation and operational records below are preserved for context, not instructions to re-run. Dedicated runbooks: [domain](domain-cutover-1ce-lol.md), [Instagram](instagram-integration.md), [TikTok](tiktok-integration.md), [Meta receipts](t061-meta-receipts.md).
 
-> **Instagram connection R1 (PR candidate, 2026-11-15):** `docs/instagram-integration.md` defines new optional Meta Instagram Business Login credentials, encrypted per-account connections, backend OAuth state binding, and Upload connect/disconnect UI. **This does not enable Reel publishing**, public visibility, Meta media upload, or new queue workers. The active YouTube private-by-default workflow is unchanged. Never expose private R2 objects to Meta without a reviewed transfer strategy and per-target explicit public confirmation. Merge/deployment/Meta app configuration are separate steps; see the integration guide and verify CI before release.
+## Current checkpoint — 2026-11-29 UTC
 
-> **Canonical technical reference.** Current-state checkpoint verified on **2026-11-08 UTC** against `main` commit `8b195df98ef062b01a9b6ea10abc9ecf9c8fa20c` (PR #83), before this documentation-only update. Historical plans below retain their original dates. GitHub, Railway and Vercel state may change; recheck them before any new release. Private environment settings, credentials, Cloudflare state and complete browser E2E coverage are not proven by this document. Keep historical notes recoverable through Git/PR history, without creating duplicate Markdown files.
+**Verified release:** main `422d47cfd607ebd396677fba2d6b4a661045fba9`, [PR #146](https://github.com/tofdidthat/1ce-v2/pull/146), seven successful PR checks; Vercel `1ce.lol` confirmed READY serving that commit. API source and CI smoke passed; Railway deployment, production database migrations, provider dashboards and authenticated browser behavior were not independently re-audited in this review. The current official web origin is `https://1ce.lol`; the November domain cutover is recorded in its dedicated runbook, not a pending action.
 
-## 0. Verified current baseline and next work (2026-11-08 UTC)
+| Area | Current source/release status |
+| --- | --- |
+| Library and player | Shared Home/Profile card/detail; one persistent dock; owner-scoped metadata and media; persisted waveform (#93), preview (#113), track order (#120/#122), synchronized CD (#134), safe merge/unlink (#137/#138), active purple dock toggles (#139). |
+| Open pack | Classic only (#146): 375px cover, 40px gap, 880px maximum width, fixed cover, independent right scroller, vinyl reveal only when that pack plays. Original Shuffle and full Add tracks; author · tracks · duration retained. No alternate layout or layout-switch animation. |
+| Publishing | YouTube (#93), Instagram Reels (#98; #105 recovery), TikTok creator inbox draft upload (#108). Flags and real provider permissions remain separate gates; no automatic TikTok Direct Post. |
+| Security / access | Meta independent callbacks (#110), scoped Desktop upload authorization (#111), invited-account web beta (#112); migrations 024–026 in source. Do not infer deployment/migration state or external app approval from merged source. |
+| CI | GitHub Actions seven required checks; test R2/DB against disposable resources. CircleCI pilot files are retained historically; trigger state not checked. |
+
+### Maintenance review — prioritized, not implementation approval
+
+- **P1 — Metadata efficiency:** `pack-detail-metadata-v2.ts` currently probes authorized browser audio metadata one file at a time, with a 12-second timeout per file and a bounded memory cache. Large packs may be slow and preload may transfer bytes. Consider additive, versioned duration metadata tied to immutable audio files, reusing the existing decode/upload pipeline. Backfill safely, preserve authorization, never invent totals or change originals. Avoid introducing a second uncontrolled decoder or redundant media download.
+- **P1 — Frontend ownership and styles:** `library-items-v2.tsx` (~52 KB) and `library-items-v2.css` (~52 KB) remain the largest web files. Extract pack presentation and its style rules only after characterization tests; keep one playback owner. Former overlay selectors `v2-pack-detail-layer`, `v2-pack-detail-overlay`, `v2-pack-detail-card` still appear in the stylesheet, while the current pack renders inline; confirm full-tree references before deleting. Consolidate duplicated pack rules carefully, verifying cascade, Home/Profile, mobile and keyboard interactions. Do not rename v1-suffixed modules or migrate routes merely for cosmetic consistency.
+- **P1 — Validation:** automated checks cover source contracts, TypeScript, disposable PostgreSQL and API smoke, but do not replace authenticated two-account browser acceptance. Verify pack controls, duration, drag/reorder, add/remove, upload, provider recovery and access boundaries. Existing backup/restore and credential-rotation follow-ups require current operator evidence; do not run destructive actions in an audit.
+- **P2 — Shuffle fairness:** restored original Shuffle uses random comparator sorting. Preserve current behavior for this release; a separate tested Fisher–Yates shuffle can make distribution uniform while keeping the queue/player contract.
+- **P2 — PR hygiene:** at this checkpoint eight old PRs were open: #104/#107 documentation (reconcile useful evidence into current guides), #106 TikTok foundation (compare against merged #108), #75 earlier pack detail (compare against current inline behavior), #41 explicitly marked DO NOT MERGE draft, #8/#11/#12 older mobile/profile audit work. Do not blindly merge or delete them; inspect unique changes and close superseded PRs after owner review. Preserve useful tests/evidence. This review did not close PRs or mutate infrastructure.
+
+## 0. Historical baseline and next work (2026-11-08 UTC)
 
 **Source of truth:** Public GitHub repository [`tofdidthat/1ce-v2`](https://github.com/tofdidthat/1ce-v2), current source commit **`8b195df98ef062b01a9b6ea10abc9ecf9c8fa20c`** from [PR #83](https://github.com/tofdidthat/1ce-v2/pull/83). Keep legacy v1 `tofdidthat/1ce` strictly read-only. The v2 API is TypeScript/Node 22 on Railway with v2 PostgreSQL and private Cloudflare R2; the React/TypeScript web app is on Vercel. Frontend: https://1ce-v2-tofdidthat.vercel.app. API: https://1ce-v2-production.up.railway.app.
 
@@ -34,7 +50,7 @@
 
 **Next work (historical 2026-11-08 statement, superseded by 2026-11-15 checkpoint):** Priorizar os gates de migração de `1ce.lol`, observando `docs/domain-cutover-1ce-lol.md`. Experiência offline permanece futura; não confundir fase histórica com estado atual.
 
-## 0A. Roadmap adotado — produto completo e substituição da v1 (2026-11-12)
+## 0A. Roadmap histórico adotado — produto completo e substituição da v1 (2026-11-12)
 
 Registro de planejamento autorizado pelo usuário a partir dos 15 itens fornecidos. Rust fica fora do escopo. Esta seção substitui a orientação anterior de priorizar a investigação offline em **Next work**; a baseline histórica acima permanece datada e não comprova o estado atual dos serviços. Prioridade imediata: waveform, depois sincronização dos domínios e Upload com fila persistente.
 
@@ -148,7 +164,7 @@ Cada tarefa de execução deve receber ID único, um responsável, branch exclus
 
 Antes de concluir um PR de implementação: revisão de código, testes/typecheck/build aplicáveis e os sete checks obrigatórios registrados na baseline (`dependency-audit`, `s2-local-s3-syntax-preflight`, `s2-postgres-migration-smoke`, `api-tests`, `railway-api-smoke`, `web-build (22)`, `web-build (26)`), revalidando as regras então vigentes. Quando houver autenticação, uploads, R2, banco ou player, anexar evidência de comportamento real, incluindo falhas e permissões. Merge e deployment exigem aprovação; este roadmap autoriza somente o registro do plano.
 
-## 0B. Checkpoint de migração 2026-11-15 (read-only, sem alterar produção)
+## 0B. Checkpoint histórico pré-corte 2026-11-15 (read-only, sem alterar produção)
 
 - A `main` está em `1703803` (PR #94, menu de beats públicos e Buy visual desabilitado); PR #93 de waveform persistente + publicação YouTube inicial merged na main `2aa6c89`. Workflow main `43729772922` = 7/7; Vercel `1ce-v2.vercel.app` e `1ce-v2-tofdidthat.vercel.app` associados ao mesmo deployment READY; Railway API v2 release `94eee2e6…` = SUCCESS. Os dados são evidência de CI/deploy, não autenticação real.
 - Usuário confirmou **upload real bem-sucedido no YouTube** e **waveform bem mais rápida** na v2. Ainda faltam matriz owner/segunda conta/anônimo, recuperação de falhas, backup recente e validação do novo hostname.
@@ -172,6 +188,8 @@ Antes de concluir um PR de implementação: revisão de código, testes/typechec
 | Frontend routes and session entry | `apps/web/src/main.tsx` |
 | Workspace, Home, World, upload views | `apps/web/src/workspace-v1.tsx`, `world-v2.tsx`, `library-upload-v1.tsx` |
 | Home UI and persistent playback owner | `apps/web/src/library-items-v2.tsx` |
+| Inline pack list, reorder, metadata and merge drag | `apps/web/src/pack-track-list-v2.tsx`, `pack-track-order-v2.ts`, `pack-detail-metadata-v2.ts`, `project-merge-drag-v2.tsx` |
+| Publishing frontend | `apps/web/src/multi-platform-upload-v2.tsx`, `publishing-api-v2.ts`, `publishing-idempotency-v2.ts` |
 | Source-authorized Home/pack read adapter | `apps/web/src/library-home-api-v2.ts`; normalization in `project-read-v2.ts` |
 | Stateless global player UI | `apps/web/src/player-dock-v2.tsx`; player CSS remains in `library-items-v2.css` |
 | Owner-keyed waveform preload and React hook | `apps/web/src/player-waveform-v2.ts` |
@@ -189,6 +207,8 @@ Antes de concluir um PR de implementação: revisão de código, testes/typechec
 | Trash, restoration and R2 outbox | `apps/api/src/trash.ts` |
 | Public profiles, saves, publications, links | `apps/api/src/public-profiles.ts`, `profile-identity.ts`, `profile-follows.ts` |
 | Access-controlled media and ranges | `apps/api/src/project-media.ts`, `audio-stream.ts` |
+| Publishing and provider workers | `apps/api/src/publishing-api.ts`, `publication-worker.ts`, `instagram-reels-worker.ts`, `tiktok-worker.ts` |
+| Desktop upload grants and beta access | `apps/api/src/desktop-upload-auth.ts`, migrations 025–026 |
 | Quotas and API rate limiting | `apps/api/src/storage-plans.ts`, `api-rate-limits.ts`, `login-admission.ts` |
 | SQL migrations and isolated smokes | `history/database/`, `apps/api/scripts/`, `apps/api/test/`, `apps/web/test/` |
 
