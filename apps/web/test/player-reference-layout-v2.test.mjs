@@ -34,7 +34,7 @@ test('transport and auxiliary buttons are grouped without changing their order/a
  assert.match(controls,/onClick=\{\(\)=>setRepeat\(/);
 });
 test('player remains one accessible portal with responsive waveform and upward vertical volume',()=>{
- assert.match(player,/current&&createPortal\(<div className="onece-player-dock/);
+ assert.match(player,/\(openedBeat\|\|current\)&&createPortal\(<div ref=\{playerSurfaces\}>[\s\S]*?current&&<div className="onece-player-dock/);
  assert.match(player,/current&&createPortal\(<audio ref=\{audioRef\}/);
  assert.match(dock,/aria-label="Playback position"/);
  assert.equal((player.match(/aria-label="Playback position"/g)||[]).length,0);

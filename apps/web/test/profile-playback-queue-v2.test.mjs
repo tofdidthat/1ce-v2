@@ -38,7 +38,7 @@ test('Profile play, queue and the independent player use the same source-backed 
  assert.match(profile,/onPlay=\{onPlayProject\?\(\)=>onPlayProject\(project.owner_id,project.kind,project.id\)/);
  assert.match(player,/const project=await fetchPlayableProjectV2\(ownerId,kind,id,controller.signal\)/);
  assert.match(player,/tracksFromPlayableProjectV2\(project\)/);
- assert.match(player,/createPortal\(<div className="onece-player-dock/);
+ assert.match(player,/createPortal\(<div ref=\{playerSurfaces\}>[\s\S]*?current&&<div className="onece-player-dock/);
  assert.match(player,/createPortal\(<audio ref=\{audioRef\}/);
  assert.match(dock,/upcomingQueueV2\(queue,current\)\.map/);
  assert.doesNotMatch(player,/setQueue\(previous=>\[\.\.\.previous,\.\.\.tracks\]\)/);

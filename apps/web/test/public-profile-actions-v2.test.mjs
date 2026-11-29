@@ -22,7 +22,7 @@ test('queue appends authorized manifest tracks without replacing current audio',
  assert.ok(player.includes('fetchPlayableProjectV2(ownerId,kind,id,controller.signal)'));
  assert.ok(player.includes('setQueue(previous=>appendDistinctQueueV2(previous,tracks))'));
  assert.ok(player.includes('tracksFromPlayableProjectV2(project)'));
- assert.ok(player.includes('createPortal(<div className="onece-player-dock'));
+ assert.match(player,/createPortal\(<div ref=\{playerSurfaces\}>[\s\S]*?current&&<div className="onece-player-dock/);
  assert.doesNotMatch(player,/setQueue\(previous=>\[\.\.\.previous,\.\.\.tracks\]\)/);
  assert.ok(player.includes('if(!currentRef.current)'));
 });
