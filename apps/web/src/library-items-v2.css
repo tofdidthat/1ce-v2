@@ -58,7 +58,13 @@
   box-shadow: 0 16px 44px #0009, 0 4px 12px #0006, inset 0 1px 0 #ffffff08;
 }
 .onece-player-cover { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; border: 1px solid #a78bfa29; background: #121018; color: #a78bfa; box-sizing: border-box; }
-.onece-player-cover img { width: 100%; height: 100%; object-fit: cover; }
+.v2-record-cover{position:relative;width:100%;height:100%;overflow:hidden;border-radius:50%;background:#121018;color:#a78bfa}
+.v2-record-art{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.v2-record-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.v2-record-art svg{width:50%;height:50%}
+.v2-record-cover.is-active .v2-record-art{transform:rotate(var(--v2-record-rotation,0deg))}
+.v2-record-cover::after{content:"";position:absolute;inset:0;margin:auto;width:16%;height:16%;border-radius:50%;background:radial-gradient(circle,#09080e 52%,#25232b 55%);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.v2-record-cover.is-active .v2-record-art{transform:none}}
 .onece-player-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .onece-player-title, .onece-player-author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onece-player-title { font-size: 12px; font-weight: 550; line-height: 1.25; }
@@ -539,11 +545,7 @@
 .v2-beat-widget{position:relative;width:min(420px,100%);max-height:calc(100dvh - var(--v2-detail-card-top) - var(--v2-beat-dock-space));padding:28px 24px 24px;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#101014;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:auto;text-align:initial}
 .v2-beat-widget .beat-player-close{top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.06);font-size:18px;z-index:2}
 .v2-beat-widget .v2-music-card{width:100%;padding:18px;border-radius:20px;background:#111;color:#fff}
-.v2-beat-widget .v2-music-card .mask{width:180px;height:180px;margin:0 auto 18px;border-radius:50%;overflow:hidden;position:relative}
-.v2-beat-widget .v2-music-card .spin{width:100%;height:100%}
-.v2-beat-widget .v2-music-card .spin .v2-item-cover{width:100%;height:100%;border-radius:50%}
-.v2-beat-widget .v2-music-card .hole{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.v2-beat-widget .v2-music-card .hole-inner{width:28px;height:28px;border-radius:50%;background:#000;border:5px solid #1c1b1e;box-sizing:border-box}
+.v2-beat-record{width:180px;height:180px;margin:0 auto 18px;position:relative}
 .v2-beat-widget .v2-music-card .info{text-align:center}
 .v2-beat-widget .v2-music-card .track-info{min-height:64px;margin-bottom:12px}
 .v2-beat-widget .v2-music-card .artist{margin:0;font-size:12px;opacity:.65}
@@ -567,8 +569,6 @@
 .v2-beat-widget .v2-music-card .ctrl{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer}
 .v2-beat-widget .v2-music-card .ctrl-play{width:46px;height:46px;background:#fff;color:#000}
 .v2-beat-widget .v2-music-card .ctrl-toggle.is-active{color:#a78bfa}
-.v2-beat-widget .v2-music-card .mask.is-playing .spin{animation:v2-disc-spin 7s linear infinite}
-@keyframes v2-disc-spin{to{transform:rotate(360deg)}}
 .onece-v2-library .v2-pack-detail{width:100%;max-width:960px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:44px auto minmax(0,1fr);align-items:start;column-gap:48px;row-gap:20px;margin-inline:auto}
 .onece-v2-library .v2-pack-detail{
  --v2-pack-header-top:24px;

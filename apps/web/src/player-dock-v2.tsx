@@ -2,7 +2,8 @@
 // LibraryItemsV2 remains the sole owner of playback, queue and audio lifecycle.
 // Home, Catalog and Saves share the same dock.
 import React from 'react';
-import {Play,Pause,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2} from 'lucide-react';
+import {Play,Pause,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X} from 'lucide-react';
+import RecordCoverV2 from './record-cover-v2';
 import {upcomingQueueV2,queueTrackKeyV2,type PlaybackQueueTrackV2} from './playback-queue-v2';
 
 type RepeatMode='off'|'all'|'one';
@@ -43,7 +44,7 @@ type Props={
 export default function PlayerDockV2({current,coverUrl,waveBars,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon}:Props){
  return <>
   <div className="onece-global-player">
-   <div className="onece-player-cover" aria-hidden="true">{coverUrl?<img src={coverUrl} alt=""/>:<Music2 size={20}/>}</div>
+   <div className="onece-player-cover" aria-hidden="true"><RecordCoverV2 src={coverUrl} active/></div>
    <div className="onece-player-meta"><span className="onece-player-title" title={current.title}>{current.title}</span><span className="onece-player-author">1CE</span></div>
    <div className="onece-player-wave" style={{'--played':(duration?elapsed/duration*100:0)+'%'} as React.CSSProperties}>
     <div className={'onece-wave-bars'+(!waveBars.length?' is-loading':'')} aria-hidden="true">{waveBars.map((height,index)=><span key={index} className={index/waveBars.length*100<=(duration?elapsed/duration*100:0)?'is-played':''} style={{height:Math.max(2,height*34)+'px'}}/>)}</div><span className="onece-wave-cursor" aria-hidden="true"/>

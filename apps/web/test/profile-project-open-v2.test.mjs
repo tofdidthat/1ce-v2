@@ -29,9 +29,10 @@ test('Catalog and Saves open original UUID/owner through the same API-authorized
  assert.match(details,/const profilePackPage=/);
  assert.match(details,/profilePackPage\?\(packDetail\|\|profilePackMessage\)/);
  assert.match(details,/className="library-pack-back"/);
- assert.match(details,/\{openedBeat&&createPortal\(/);
+ assert.match(details,/\{\(openedBeat\|\|current\)&&createPortal\(/);
  assert.match(details,/ownerId=\{openedPack\.owner_id\}/);
- assert.match(singleBeat,/ownerId=\{beat\.owner_id\}/);
+ assert.match(singleBeat,/<RecordCoverV2 src=\{coverUrl\}/);
+ assert.match(details,/useProjectCoverUrlV2\(openedIsCurrent\?null:openedBeat\?\.owner_id/);
  assert.match(details,/renderSingleBeat\(openedBeat\)/);
  assert.match(details,/onSave=\{[^\n]+saveContextBeat\(beat\)/);
  assert.match(details,/toggleSaved\(beat\.owner_id,'beat',beat\.id\)/);
