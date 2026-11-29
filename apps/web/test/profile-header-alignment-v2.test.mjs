@@ -6,6 +6,7 @@ const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const profile=read('public-profile-v2.tsx');
 const follows=read('use-profile-follows-v2.ts');
 const workspace=read('workspace-v1.tsx');
+const workspaceCss=read('workspace-v1.css');
 const profileCss=read('public-profile-v2.css');
 const menu=read('project-context-menu-v2.tsx');
 const copyIcon=read('copy-link-icon-v2.tsx');
@@ -31,10 +32,7 @@ test('profile and all desktop workspaces use the approved shared HeaderV2 placem
  assert.match(workspace,/max\(16px, env\(safe-area-inset-left\)\)/);
  assert.match(workspace,/transform: translateY\(6px\)/);
  assert.match(workspace,/transform: translateY\(4px\)/);
- assert.match(workspace,/background: #ffffff09/);
- assert.match(workspace,/color: #aaa1b6/);
- assert.match(workspace,/width: 44px/);
- assert.match(workspace,/height: 44px/);
+ assert.match(workspaceCss,/:is\(\.onece-workspace-header, \.v2-pack-copy-link\) \.library-settings \{[^}]*width: 44px;[^}]*height: 44px;[^}]*background: #ffffff09;[^}]*color: #aaa1b6;/);
  // Approved desktop alignment is defined once in HeaderV2 (including the
  // profile header), with the old mobile breakpoint unchanged.
  assert.match(workspace,/@media \(min-width: 681px\) \{/);
@@ -59,6 +57,8 @@ test('Back is aligned with right buttons, and Copy link is the exact icon from c
  assert.match(profile,/aria-label="Copy profile link"/);
  assert.match(profile,/onece-profile-nav-copy[^]*?onece-profile-nav-edit/);
  assert.match(profile,/<CopyLinkIconV2 size=\{22\}\/><\/button>/);
+ assert.match(library,/className="library-settings onece-profile-nav-copy" aria-label="Copy pack link".*?><CopyLinkIconV2 size=\{22\}\/><\/button>/);
+ assert.match(library,/className="onece-profile-copy-status" role="status"/);
  assert.doesNotMatch(profile,/<Copy size=/);
  assert.match(profile,/className="onece-workspace-actions onece-profile-nav-actions"/);
  assert.match(profile,/className="onece-workspace-brand onece-profile-header-brand"/);

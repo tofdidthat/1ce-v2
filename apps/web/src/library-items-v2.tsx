@@ -57,7 +57,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [openedPack,setOpenedPack]=useState<PackItem|null>(null);
  const [openedTracks,setOpenedTracks]=useState<BeatItem[]>([]);
  const appliedImport=useRef<PackImportV2|null>(null);
- const [copiedPackId,setCopiedPackId]=useState<string|null>(null);
+ const [packCopyStatus,setPackCopyStatus]=useState<{packId:string;message:string}|null>(null);
  const [packLoading,setPackLoading]=useState(false);
  const [packError,setPackError]=useState('');
  const packRequest=useRef<AbortController|null>(null);
@@ -195,26 +195,28 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   try{await togglePublished(kind,id)}
   catch(error){setActionError(error instanceof Error?error.message:'Unable to update publication')}
  };
- const copyProjectLink=async(kind:'beat'|'pack',id:string)=>{
+ const copyProjectLink=async(kind:'beat'|'pack',id:string,onError=setActionError)=>{
   setContextBeat(null);setContextPack(null);setActionError('');
   try{
    const url=await createProjectShareLinkV2(kind,id);
    await navigator.clipboard.writeText(url);
    return true;
-  }catch(e){setActionError(e instanceof Error?e.message:'Unable to copy link')}
+  }catch(e){onError(e instanceof Error?e.message:'Unable to copy link')}
   return false;
  };
  const copyOpenedPackLink=async(pack:PackItem)=>{
-  setCopiedPackId(null);
+  setPackCopyStatus(null);
+  const showStatus=(message:string)=>setPackCopyStatus({packId:pack.id,message});
+  const showCopyError=()=>showStatus('Could not copy the pack link');
   if(pack.owner_id===userId){
-   if(await copyProjectLink('pack',pack.id))setCopiedPackId(pack.id);
+   if(await copyProjectLink('pack',pack.id,showCopyError))showStatus('Link copied');
    return;
   }
   setActionError('');
   try{
    await navigator.clipboard.writeText(publicProjectLinkV2(window.location.origin,pack.owner_id,'pack',pack.id));
-   setCopiedPackId(pack.id);
-  }catch(e){setActionError(e instanceof Error?e.message:'Unable to copy link')}
+   showStatus('Link copied');
+  }catch{showCopyError()}
  };
  const toggleSavedProject=async(kind:'beat'|'pack',id:string)=>{
   if(!userId){setActionError('Sign in to save public projects');return;}
@@ -408,7 +410,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setOpenedPack(packImport.pack);setOpenedTracks(packImport.tracks);setPackLoading(false);setPackError('');
   if(firstUpdate){setPackUploadError('');setPackDragging(false)}
  },[active,packImport,openedPack?.id,userId]);
- useEffect(()=>setCopiedPackId(null),[openedPack?.id,userId]);
+ useEffect(()=>setPackCopyStatus(null),[openedPack?.id,userId]);
  useEffect(()=>{
   if(!current){onPlaybackChange?.(null);return;}
   onPlaybackChange?.({ownerId:current.owner_id??userId!,kind:activePackId?'pack':'beat',
@@ -485,10 +487,12 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setPackDragging(false)}}
   onDrop={event=>{if(!isAudioFileDrag(event))return;event.preventDefault();setPackDragging(false);if(canEditOpenedPack&&!packBusy)void addPackFiles(Array.from(event.dataTransfer.files))}}>
       <button type="button" className="library-pack-back" aria-label={detailOrigin==='profile'?'Back to Profile':'Back to Home'} onClick={closeProjectDetails}><ChevronLeft size={20}/></button>
-       <button type="button" className="v2-pack-copy-link" onClick={()=>void copyOpenedPackLink(openedPack)}><CopyLinkIconV2/><span>Copy Link</span></button>
+       <div className="v2-pack-copy-link">
+        <button type="button" className="library-settings onece-profile-nav-copy" aria-label="Copy pack link" title="Copy pack link" onClick={()=>void copyOpenedPackLink(openedPack)}><CopyLinkIconV2 size={22}/></button>
+        {packCopyStatus?.packId===openedPack.id&&<span className="onece-profile-copy-status" role="status">{packCopyStatus.message}</span>}
+       </div>
        <div className="library-pack-cover beat-art-0"><ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/></div>
        <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
-        {copiedPackId===openedPack.id&&<p role="status" className="v2-library-status">Link copied</p>}
         {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
         {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
         {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}

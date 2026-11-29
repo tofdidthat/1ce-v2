@@ -210,29 +210,8 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
 .onece-workspace-logo-home { display: flex; align-items: center; justify-content: flex-start; width: 120px; max-width: min(120px, 30vw); height: 48px; padding: 0; margin: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .onece-workspace-logo-home:focus-visible { outline: 2px solid #a78bfa; outline-offset: 4px; border-radius: 4px; }
 .onece-workspace-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 12px; height: 48px; transform: translateY(6px); }
-.onece-workspace-header .library-settings {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  margin: 0;
-  border: 1px solid #ffffff0b;
-  border-radius: 15px;
-  background: #ffffff09;
-  color: #aaa1b6;
-  cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
-}
-.onece-workspace-header .library-settings:hover:not(:disabled) { background: #ffffff13; color: #f5f3ff; }
  .onece-workspace-header .onece-workspace-back { color:#e0dce8; }
  .onece-workspace-header .onece-workspace-back svg { width:19px;height:19px; }
-.onece-workspace-header .library-settings:focus-visible { outline: 2px solid #a78bfa; outline-offset: 4px; }
-.onece-workspace-header .library-settings:disabled { opacity: .35; cursor: default; }
-.onece-workspace-header .library-settings svg { display: block; width: 22px; height: 22px; flex-shrink: 0; }
 .onece-workspace-header .library-profile-trigger > img { display: block; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
 .onece-compact-nav { position: relative; flex: 0 0 44px; width: 44px; height: 44px; }
 .onece-compact-nav.is-open > .onece-nav-trigger { opacity: 0; pointer-events: none; }
@@ -256,7 +235,7 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
   .onece-workspace-brand, .onece-workspace-actions { transform: translateY(4px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .onece-workspace-header .library-settings, .onece-nav-reveal { transition: none; }
+  .onece-nav-reveal { transition: none; }
 }
 `}</style>
  {view==='profile'?null:<header className="onece-workspace-header" aria-label="Workspace header">
