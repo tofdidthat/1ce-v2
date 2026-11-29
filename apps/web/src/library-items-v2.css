@@ -562,13 +562,8 @@
 .onece-v2-library .v2-pack-detail .library-pack-back:hover{background:#ffffff13;color:#f5f3ff}
 .onece-v2-library .v2-pack-detail .library-pack-back:focus-visible{outline:2px solid #a78bfa;outline-offset:4px}
 .onece-v2-library .v2-pack-detail .v2-pack-copy-link{
- grid-column:1/-1;grid-row:1;justify-self:end;
- display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;
- border:1px solid #ffffff0d;border-radius:12px;background:#ffffff0a;color:#f5f3ff;
- font:inherit;font-size:13px;cursor:pointer;
+ position:relative;z-index:1;grid-column:1/-1;grid-row:1;justify-self:end;
 }
-.v2-pack-copy-link:hover{background:#ffffff13}
-.v2-pack-copy-link:focus-visible{outline:2px solid #a78bfa;outline-offset:3px}
 @media(min-width:681px){.onece-v2-library .v2-pack-detail .library-pack-back{top:calc(36px + env(safe-area-inset-top));left:max(80px,env(safe-area-inset-left))}}
 @media(max-width:600px){.onece-v2-library .v2-pack-detail .library-pack-back{top:calc(20px + env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left))}}
 .onece-v2-library .v2-pack-detail .library-pack-cover{grid-column:1;grid-row:2/4;width:100%;height:auto;aspect-ratio:1;margin:0;border-radius:16px}
