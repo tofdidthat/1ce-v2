@@ -138,7 +138,7 @@ test('T087 pack track viewport reaches behind the header as tracks scroll upward
  assert.match(detailCss,/scrollbar-width:none;-ms-overflow-style:none/);
  // Cover remains outside the scrolling region; buttons remain untouched.
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
- assert.match(details,/className="library-pack-cover beat-art-0"/);
+ assert.match(details,/className=\{'library-pack-cover beat-art-0 v2-pack-sleeve'/);
  assert.match(details,/className="v2-pack-right" role="region" aria-label="Pack tracks"/);
  assert.match(details,/aria-label="Copy pack link"/);
  assert.match(details,/onClick=\{closeProjectDetails\}/);
@@ -149,4 +149,15 @@ test('T087 narrow pack pages keep the ordinary document scroller',()=>{
  assert.match(workspaceCss,/\.onece-workspace-shell\.onece-pack-scroll-contained>\.onece-v2-workspace-main\{\s*padding-top:calc\(76px \+ env\(safe-area-inset-top\)\)/);
  assert.match(detailCss,/margin-top:0;padding-top:0;height:auto;max-height:none/);
  assert.match(detailCss,/overflow:visible;overscroll-behavior:auto/);
+});
+
+test('T091 open pack sleeve retains existing fixed cover and right-only scroll',()=>{
+ const tokens=read('project-grid-tokens-v2.css');
+ assert.match(details,/className=\{'library-pack-cover beat-art-0 v2-pack-sleeve'/);
+ assert.match(details,/<span className="v2-pack-sleeve-record" aria-hidden="true"\/><ProjectCoverV2 ownerId=\{openedPack.owner_id\}/);
+ assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve\{\s*overflow:visible/);
+ assert.match(detailCss,/\.onece-pack-scroll-contained \.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(details,/onClick=\{closeProjectDetails\}/);
 });
