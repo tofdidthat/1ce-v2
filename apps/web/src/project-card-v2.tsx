@@ -28,7 +28,7 @@ export default function ProjectCardV2({id,project,ownerId,variant,secondary,play
  const play=onPlay?<button type="button" className={library?'v2-card-play':'v2-card-play onece-profile-project-play'} aria-label={(playing?'Pause ':'Play ')+project.title} title={playing?'Pause':'Play'} onClick={event=>{event.stopPropagation();onPlay()}}>{playing?<PauseIcon/>:<PlayIcon/>}</button>:null;
  return <article id={id} className={(library?'v2-library-card':'onece-profile-project')+(onOpen?' v2-project-openable':'')+(merge.draggable?' v2-merge-card':'')+(merge.source?' v2-merge-source':'')+(merge.target?' v2-merge-target':'')+(className?' '+className:'')}
   draggable={merge.draggable} data-v2-merge-key={merge.mergeKey} data-v2-merge-owner={merge.owner} data-v2-merge-kind={merge.kind} data-v2-merge-title={merge.title}
-  onDragStart={merge.onDragStart} onDragOver={merge.onDragOver} onDrop={merge.onDrop} onDragEnd={merge.onDragEnd} onTouchStart={merge.onTouchStart}
+  onDragStart={merge.onDragStart} onDragOver={merge.onDragOver} onDragLeave={merge.onDragLeave} onDrop={merge.onDrop} onDragEnd={merge.onDragEnd} onTouchStart={merge.onTouchStart}
   onClick={onOpen?event=>{if(merge.suppressClick())return;if(event.target instanceof Element&&!event.target.closest('button,[role=button]'))onOpen()}:undefined}
   onContextMenu={event=>{if(merge.source||merge.suppressClick()){event.preventDefault();return;}onContextMenu?.(event)}} onPointerEnter={onPointerEnter} onFocusCapture={onFocusCapture}>
   {library?
