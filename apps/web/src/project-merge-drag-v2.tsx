@@ -50,6 +50,7 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  const cancelTouch=useCallback(()=>{touchCleanup.current?.();touchCleanup.current=null;resetDrag();},[resetDrag]);
  useEffect(()=>()=>{touchCleanup.current?.();},[]);
  useEffect(()=>{cancelTouch();setPair(null);setMessage(null);},[id,cancelTouch]);
+ useEffect(()=>{const keydown=(event:KeyboardEvent)=>{if(event.key==='Escape'){cancelTouch();if(!busyRef.current)setPair(null);}};window.addEventListener('keydown',keydown);return()=>window.removeEventListener('keydown',keydown);},[cancelTouch]);
  const request=async(path:string,payload:unknown)=>{
   const api=import.meta.env.VITE_API_URL;
   if(!api)throw Error('API is not configured');
@@ -166,8 +167,6 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  };
  const suppressClick=()=>Date.now()<ignoreClickUntil.current;
  const context:MergeContextV2={viewerId:id,active,targetKey,busy,begin,over,drop,end:resetDrag,touchStart,suppressClick};
- const hintTarget=active&&targetKey?Array.from(document?.querySelectorAll?.('[data-v2-merge-key]')||[]).find(()=>false):null;
- void hintTarget;
  return <MergeContext.Provider value={context}>
   {children}
   {touchPreview&&active&&<div className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
