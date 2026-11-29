@@ -60,7 +60,7 @@ test('T094 owner scoping blocks public profiles and Saved projects',()=>{
 test('T094 beat-pair confirmation is atomic and other merges refresh without deleting sources',()=>{
  assert.match(drag,/setPair\(\{source,target\}\)/);
  assert.match(drag,/\/api\/library\/projects\/packs\/pair/);
- assert.match(drag,/\/api\/library\/projects\/pack\/\+'\+plan.targetPackId\+'\/add'/);
+ assert.ok(drag.includes("'/api/library/projects/pack/'+plan.targetPackId+'/add'"));
  assert.match(drag,/notifyV2DataChanged\(\['library','publications','saves'\],id\)/);
  assert.match(drag,/role="dialog" aria-modal="true" aria-label="Create pack"/);
  assert.match(drag,/maxLength=\{180\}/);
