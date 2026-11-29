@@ -1008,7 +1008,8 @@
  grid-template-rows:minmax(0,1fr);
  column-gap:48px;row-gap:0;
  height:calc(100% - 24px);max-height:100%;
- overflow:hidden;
+ /* Clipping here stopped the track scroller before it reached the header. */
+ overflow:visible;
 }
 .onece-pack-scroll-contained.onece-pack-player-visible .onece-v2-library .v2-pack-detail{
  height:calc(100% - 94px);
@@ -1017,9 +1018,14 @@
  grid-column:1;grid-row:1;align-self:start;
 }
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail>.v2-pack-right{
- grid-column:2;grid-row:1;align-self:stretch;
+ grid-column:2;grid-row:1;align-self:start;
  box-sizing:border-box;display:flex;flex-direction:column;
- min-width:0;min-height:0;height:100%;max-height:100%;
+ min-width:0;min-height:0;
+ /* The scroll viewport rises behind the header, while padding keeps title
+    and buttons at their original initial position when scrollTop is zero. */
+ margin-top:calc(-1 * var(--v2-pack-scroll-under-header));
+ padding-top:var(--v2-pack-scroll-under-header);
+ height:calc(100% + var(--v2-pack-scroll-under-header));max-height:none;
  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
  /* Keep independent scrolling, hide only its visual scrollbar. */
  scrollbar-width:none;-ms-overflow-style:none;
@@ -1050,7 +1056,8 @@
   grid-column:1;grid-row:1;max-width:360px;justify-self:center;
  }
  .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail>.v2-pack-right{
-  grid-column:1;grid-row:2;align-self:start;height:auto;max-height:none;
+  grid-column:1;grid-row:2;align-self:start;
+  margin-top:0;padding-top:0;height:auto;max-height:none;
   overflow:visible;overscroll-behavior:auto;
  }
  .onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.beat-track-list{
