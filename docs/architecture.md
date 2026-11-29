@@ -848,3 +848,11 @@ PRs #142–#145 introduced and iterated on an alternate Samply-inspired pack lay
 - Remove the alternate layout CSS, DOM wrapper, state, browser preference reads/writes, FLIP animation, and obsolete alternate-layout tests. Any old saved browser value is ignored.
 - Retain the independent T100 metadata improvement: author · track/tracks count · total duration below the title. The signed-in owner's name comes from workspace account data; other owners resolve through the authorized profile endpoint. A cancellable sequential metadata probe reads actual audio duration, with bounded in-memory cache cleared on viewer change. Incomplete totals display a placeholder, not a fabricated sum. Persisted duration remains a possible backend optimization.
 - No changes to the header, bottom player, audio queue semantics, API, database, or stored media. Regression tests verify the original Shuffle action, direct list, metadata, and absence of alternate-layout code.
+
+
+### T104 — A2 Glass shared project dialogs (candidate, 2026-11-29)
+
+- Approved direction: dark translucent graphite, 24px backdrop blur, 20px surface radius, compact typography using the existing font, monochrome pill actions, neutral focus outlines, subtle 150ms entry animation with reduced-motion support. Red is reserved for destructive actions and errors.
+- Share the dialog surface, overlay and file selection UI across drag-to-create pack, rename, cover, delete beat/pack, add to/new pack, upload/download stems, public pack MP3 selection and Post to profile. Keep the existing Edit profile drawer and single-beat details unchanged.
+- Existing request functions, authorization, upload checks, Trash retention and deletion consequences, publication toggles and player remain unchanged. The file drop zone uses the same validation and upload path as browsing. Existing pack selection uses authorized cover references. No API, R2, schema or deployment configuration changes.
+- Validate typecheck/build and required CI before merge; authenticated browser acceptance still required for keyboard, mobile, upload/download, destructive confirmations and uninterrupted playback. This candidate does not claim those checks have passed.

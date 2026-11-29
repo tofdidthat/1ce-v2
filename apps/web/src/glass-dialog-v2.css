@@ -1,0 +1,43 @@
+/* A2 Glass: shared surface for project actions, pack creation and pickers.
+   Existing per-dialog z-indexes and business logic stay local. */
+[data-glass-overlay]{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:#0008}
+[data-glass-dialog]{box-sizing:border-box;width:min(360px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px;color:#f4f4f5;font:inherit;font-size:13px;border:1px solid #ffffff29;border-radius:20px;background:linear-gradient(145deg,#353537,#1b1b1e);box-shadow:0 18px 55px #0008;animation:v2-glass-enter 150ms ease-out both}
+@supports ((backdrop-filter:blur(24px)) or (-webkit-backdrop-filter:blur(24px))){
+ [data-glass-dialog]{background:linear-gradient(145deg,#353537db,#1b1b1ee8);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+}
+[data-glass-dialog]>header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:24px;margin:0}
+[data-glass-dialog] h2{margin:0;font-size:16px;font-weight:500;line-height:1.3}
+[data-glass-dialog]>header button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#b4b4ba;font:inherit;font-size:21px;line-height:1;cursor:pointer}
+[data-glass-dialog]>header button:hover:not(:disabled){color:#fff;background:transparent}
+[data-glass-dialog] p{margin:0;overflow-wrap:anywhere}
+[data-glass-dialog] form{display:flex;flex-direction:column;gap:12px}
+[data-glass-dialog] label{font-size:13px}
+[data-glass-dialog] input:not([type=radio]):not([type=checkbox]):not([type=file]),[data-glass-dialog] select{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:0 11px;border:1px solid #ffffff24;border-radius:10px;background:#10101299;color:#f4f4f5;font:inherit;outline:none}
+[data-glass-dialog] input:focus-visible,[data-glass-dialog] select:focus-visible,[data-glass-dialog] button:focus-visible,[data-glass-dialog] .v2-glass-file:focus-within{outline:2px solid #bdbdc5;outline-offset:2px}
+[data-glass-dialog] input[type=radio],[data-glass-dialog] input[type=checkbox]{accent-color:#e8e8eb}
+[data-glass-dialog] footer{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:2px 0 0}
+[data-glass-dialog] footer button,[data-glass-dialog] .onece-edit-picker-done{min-height:34px;padding:0 15px;border:0;border-radius:999px;background:#ffffff10;color:#f4f4f5;font:inherit;font-weight:500;cursor:pointer}
+[data-glass-dialog] footer button:first-child{background:transparent;color:#b4b4ba}
+[data-glass-dialog] footer button[type=submit],[data-glass-dialog] footer button[data-primary],[data-glass-dialog] .onece-edit-picker-done{background:#efeff0;color:#171719;font-weight:600}
+[data-glass-dialog] footer button.danger{background:#54292d;color:#ffb2b2}
+[data-glass-dialog] button:disabled,[data-glass-dialog] input:disabled{opacity:.5;cursor:not-allowed}
+[data-glass-dialog] footer button:hover:not(:disabled){filter:brightness(1.12)}
+[data-glass-dialog] .v2-glass-file{position:relative;display:grid;border:1px dashed #ffffff32;border-radius:12px;background:#10101266;min-height:108px;color:#b4b4ba}
+[data-glass-dialog] .v2-glass-file.is-dragging{border-color:#efeff0;background:#ffffff12}
+[data-glass-dialog] .v2-glass-file[aria-disabled=true]{opacity:.5;pointer-events:none}
+[data-glass-dialog] .v2-glass-file input{position:absolute;width:1px;height:1px;opacity:0}
+[data-glass-dialog] .v2-glass-file label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:14px;cursor:pointer;text-align:center}
+[data-glass-dialog] .v2-glass-file img{width:52px;height:52px;object-fit:cover;border-radius:7px}
+[data-glass-dialog] .v2-glass-file strong{font-size:12px;font-weight:500;color:#f4f4f5;overflow-wrap:anywhere;max-width:100%}
+[data-glass-dialog] .v2-glass-file small{font-size:11px;color:#a1a1a6}
+[data-glass-dialog] .v2-glass-pack-list{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto}
+[data-glass-dialog] .v2-glass-pack-list button{display:flex;align-items:center;gap:10px;padding:6px;border:0;border-radius:9px;background:transparent;color:#f4f4f5;text-align:left;font:inherit;cursor:pointer}
+[data-glass-dialog] .v2-glass-pack-list button:hover:not(:disabled),[data-glass-dialog] .v2-glass-pack-list button[aria-pressed=true]{background:#ffffff12}
+.v2-glass-pack-cover{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:#ffffff10;color:#b4b4ba}
+.v2-glass-pack-cover img{width:100%;height:100%;object-fit:cover}
+.v2-glass-pack-meta{display:flex;flex:1;flex-direction:column;min-width:0;gap:2px}
+.v2-glass-pack-meta strong{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2-glass-pack-meta small{font-size:11px;color:#a1a1a6}
+@keyframes v2-glass-enter{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){[data-glass-dialog]{animation:none}}
+@media(max-width:480px){[data-glass-overlay]{padding:12px}[data-glass-dialog]{max-height:calc(100dvh - 24px);padding:16px}[data-glass-dialog] input:not([type=radio]):not([type=checkbox]):not([type=file]),[data-glass-dialog] select{font-size:16px}[data-glass-dialog] footer button{min-height:40px}}

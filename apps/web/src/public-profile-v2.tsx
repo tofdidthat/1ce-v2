@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {Bookmark,Users,UserRoundPlus,UserRoundCheck,ChevronLeft,Eye,EyeOff,Link2,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Play,Pause} from 'lucide-react';
 import './public-profile-v2.css';
+import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 import CopyLinkIconV2 from './copy-link-icon-v2';
 import ProjectContextMenuV2 from './project-context-menu-v2';
 import ProjectCardV2 from './project-card-v2';
@@ -298,8 +299,8 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
    onQueue={onQueueProject?()=>{const project=menu.project;setMenu(null);onQueueProject(project.owner_id,project.kind,project.id)}:undefined}
    onDownload={downloadBusy?undefined:()=>void beginDownload(menu.project)}
    onAction={action=>showProjectAction(action,menu.project)}/>}
-  {downloadPicker&&<div className="onece-profile-download-overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!downloadBusy)setDownloadPicker(null);}}>
-   <section className="onece-profile-download-dialog" role="dialog" aria-modal="true" aria-label="Choose MP3 from pack">
+  {downloadPicker&&<GlassDialogOverlayV2 className="onece-profile-download-overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!downloadBusy)setDownloadPicker(null);}}>
+   <GlassDialogSurfaceV2 className="onece-profile-download-dialog" busy={downloadBusy} onDismiss={()=>setDownloadPicker(null)} role="dialog" aria-modal="true" aria-label="Choose MP3 from pack">
     <header><h2>Download MP3</h2><button type="button" aria-label="Close MP3 picker" disabled={downloadBusy} onClick={()=>setDownloadPicker(null)}>×</button></header>
     <p>Choose a track from {downloadPicker.project.title}</p>
     <div className="onece-profile-download-tracks">{downloadPicker.tracks.map(track=>
@@ -308,8 +309,8 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
      </button>)}</div>
     {downloadPicker.error&&<p role="alert" className="onece-profile-download-error">{downloadPicker.error}</p>}
     {downloadPicker.busy&&<p role="status">Downloading MP3…</p>}
-   </section>
-  </div>}
+   </GlassDialogSurfaceV2>
+  </GlassDialogOverlayV2>}
   {actionDialog&&<ProjectActionDialogV2 key={actionDialog.action+':'+actionDialog.project.id} project={actionDialog.project} action={actionDialog.action} packs={ownerPacks} userId={user?.id} onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>}
   {editorOpen&&isOwner&&user&&<EditProfilePanelV2 key={String(user.id)} user={user} profile={visibleProfileUser||user} catalog={visibleProjects.catalog}
     onClose={()=>setEditorOpen(false)} onIdentityUpdated={onIdentityUpdated} onProfileUpdated={()=>setRefreshRevision(v=>v+1)}/>}
