@@ -48,7 +48,7 @@ test('shared grid tokens and menu CSS have one authoritative owner without drift
  assert.match(card,/import '\.\/project-grid-tokens-v2.css'/);
  assert.match(menu,/import '\.\/project-context-menu-v2.css'/);
  assert.doesNotMatch(menu,/import '\.\/library-items-v2.css'/);
- for(const [key,value] of [['card-size','216px'],['grid-gap','32px'],['mobile-gap','20px 14px'],['grid-max-width','960px'],['cover-radius','14px'],['title-size','14px']])
+ for(const [key,value] of [['card-size','216px'],['grid-gap','32px'],['mobile-gap','20px 14px'],['grid-max-width','1208px'],['cover-radius','14px'],['title-size','14px']])
   assert.ok(tokens.includes('--onece-project-'+key+':'+value),key);
  assert.match(tokens,/--onece-project-mobile-card-size:min\(216px,calc\(\(100% - 14px\)\/2\)\)/);
  assert.match(menuCss,/\.v2-context-menu\{/);
