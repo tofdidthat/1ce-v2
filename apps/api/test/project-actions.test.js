@@ -8,7 +8,7 @@ const second='5fd06bbc-c6a7-43f6-9205-bac180ba9273';
 const pack='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
 const pack2='36a40238-f0d5-47d5-8193-36b9309c53b7';
 
-function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],cascadedBeats=[],stemsFileId=null}={}){
+function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missingAudio=false,missingStems=false,existingAudio=false,trashedAudio=false,members=[],otherActivePack=false,hiddenBeat=true,cascadedBeats=[],stemsFileId=null}={}){
  const calls=[];
  const rows={
   beat:{id:beat,title:'Original',cover_file_id:15},
@@ -30,6 +30,12 @@ function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missi
    if(sql.startsWith('SELECT id,deleted_at FROM library_beats'))return {rowCount:existingAudio?1:0,rows:existingAudio?[{id:beat,deleted_at:trashedAudio?'2026-11-18':null}]:[]};
    if(sql.startsWith('SELECT id FROM library_beats')){const unavailable=missing||(missingSecond&&args[0]===second);return {rowCount:unavailable?0:1,rows:unavailable?[]:[{id:args[0]}]};}
    if(sql.includes('SELECT b.id FROM library_packs'))return {rowCount:missing?0:2,rows:missing?[]:[{id:beat},{id:second}]};
+   if(sql.startsWith('DELETE FROM library_pack_beats')){
+    const i=members.findIndex(row=>String(row.beat_id)===String(args[1]));
+    return i<0?{rowCount:0,rows:[]}:{rowCount:1,rows:[members.splice(i,1)[0]]};
+   }
+   if(sql.startsWith('UPDATE library_beats b SET library_visible=TRUE'))
+    return {rowCount:!otherActivePack&&hiddenBeat?1:0,rows:!otherActivePack&&hiddenBeat?[{id:beat}]:[]};
    if(sql.startsWith('SELECT beat_id,position FROM library_pack_beats'))return {rowCount:members.length,rows:members};
    if(sql.startsWith('SELECT beat_id FROM library_pack_beats'))return {rowCount:members.length,rows:members};
    if(sql.startsWith('UPDATE library_beats b SET deleted_at=p.deleted_at'))return {rowCount:cascadedBeats.length,rows:cascadedBeats.map(id=>({id}))};
@@ -123,6 +129,43 @@ test('pair creation refuses duplicates and foreign/missing beats without leaving
  assert.equal(out.status,404);
  assert.equal(missing.calls.some(c=>c.sql.startsWith('INSERT INTO library_packs')),false);
  assert.equal(missing.calls.at(-2).sql,'ROLLBACK');
+});
+test('remove from pack unlinks membership without deleting media and exposes a last-pack-only beat in Home',async()=>{
+ const db=fixture({members:[{beat_id:beat,position:0}]});
+ const out=await invoke(db,'DELETE','pack/'+pack+'/beat/'+beat);
+ assert.equal(out.status,200);assert.deepEqual(out.body,{removed:true,madeStandalone:true});
+ const removal=db.calls.find(x=>x.sql.startsWith('DELETE FROM library_pack_beats'));
+ assert.deepEqual(removal.args,[pack,beat]);
+ const visible=db.calls.find(x=>x.sql.startsWith('UPDATE library_beats b SET library_visible=TRUE'));
+ assert.deepEqual(visible.args,[beat,1]);
+ assert.match(visible.sql,/NOT EXISTS/);
+ assert.match(visible.sql,/p.deleted_at IS NULL/);
+ assert.equal(db.calls.at(-2).sql,'COMMIT');
+ for(const table of ['library_beats','library_files','library_packs'])
+  assert.equal(db.calls.some(x=>x.sql.startsWith('DELETE FROM '+table)),false,table);
+ assert.equal(db.calls.some(x=>x.sql.startsWith('UPDATE library_beats b SET deleted_at')),false);
+});
+test('removing beat from one of several packs preserves other memberships and standalone visibility state',async()=>{
+ const shared=fixture({members:[{beat_id:beat,position:0}],otherActivePack:true});
+ const result=await invoke(shared,'DELETE','pack/'+pack+'/beat/'+beat);
+ assert.equal(result.status,200);assert.equal(result.body.madeStandalone,false);
+ const alreadyVisible=fixture({members:[{beat_id:beat,position:1}],hiddenBeat:false});
+ const next=await invoke(alreadyVisible,'DELETE','pack/'+pack+'/beat/'+beat);
+ assert.equal(next.status,200);assert.equal(next.body.madeStandalone,false);
+ assert.equal(alreadyVisible.calls.filter(x=>x.sql.startsWith('DELETE FROM library_pack_beats')).length,1);
+});
+test('remove from pack requires both projects to be owned and existing membership',async()=>{
+ const none=fixture();
+ const absent=await invoke(none,'DELETE','pack/'+pack+'/beat/'+beat);
+ assert.equal(absent.status,404);
+ assert.equal(none.calls.some(x=>x.sql.startsWith('UPDATE library_beats b SET library_visible=TRUE')),false);
+ assert.equal(none.calls.at(-2).sql,'ROLLBACK');
+ const other=fixture({members:[{beat_id:beat,position:0}]});
+ assert.equal((await invoke(other,'DELETE','pack/'+pack+'/beat/'+beat,undefined,{id:2})).status,404);
+ assert.equal(other.calls.some(x=>x.sql.startsWith('DELETE FROM library_pack_beats')),false);
+ const invalid=await invoke(other,'DELETE','pack/'+pack+'/beat/invalid');
+ assert.equal(invalid.status,404);
+ assert.equal(other.calls.some(x=>x.sql.startsWith('DELETE FROM library_files')),false);
 });
 test('new project creates a pack with references even from a single beat',async()=>{
  const db=fixture();

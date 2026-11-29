@@ -1,4 +1,5 @@
 import React from 'react';
+import {Plus} from 'lucide-react';
 import ProjectCoverV2 from './project-cover-v2';
 import {useProjectMergeCardV2} from './project-merge-drag-v2';
 import './project-grid-tokens-v2.css';
@@ -34,10 +35,10 @@ export default function ProjectCardV2({id,project,ownerId,variant,secondary,play
   {library?
    <div className={'beat-pack-art beat-art-'+tone+(disc?' v2-project-disc':' v2-pack-sleeve')+(discSpinning||sleevePlaying?' is-spinning':'')+(sleevePlaying?' is-playing':'')+(sleeveCurrent?' is-current':'')+' v2-art-openable'} role="button" tabIndex={0}
     onClick={onOpen?()=>{if(!merge.suppressClick())onOpen()}:undefined} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}
-    aria-label={'Open '+project.kind+' '+project.title}>{merge.hint&&<span className="v2-merge-hint" aria-hidden="true">{merge.hint}</span>}{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>
+    aria-label={'Open '+project.kind+' '+project.title}>{merge.target&&<span className="v2-merge-overlay" aria-hidden="true"><Plus size={31} strokeWidth={2}/></span>}{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>
    :<div className={'onece-profile-project-art'+(disc?' v2-project-disc':' v2-pack-sleeve')+(discSpinning?' is-spinning':'')+(sleevePlaying?' is-playing':'')+(sleeveCurrent?' is-current':'')+(onOpen?' v2-art-openable':'')} role={onOpen?'button':undefined}
     tabIndex={onOpen?0:undefined} aria-label={onOpen?'Open '+project.kind+' '+project.title:undefined}
-    onClick={onOpen?()=>{if(!merge.suppressClick())onOpen()}:undefined} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}>{merge.hint&&<span className="v2-merge-hint" aria-hidden="true">{merge.hint}</span>}{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>}
+    onClick={onOpen?()=>{if(!merge.suppressClick())onOpen()}:undefined} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}>{merge.target&&<span className="v2-merge-overlay" aria-hidden="true"><Plus size={31} strokeWidth={2}/></span>}{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>}
   {library?<><div className="beat-pack-caption"><span className="v2-card-name">{project.title}</span></div><p>{secondary}</p></>
    :<div className="onece-profile-project-info"><strong>{project.title}</strong><span>{secondary}</span></div>}
  </article>;

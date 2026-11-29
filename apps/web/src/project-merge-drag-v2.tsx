@@ -17,11 +17,6 @@ export function planProjectMergeV2(source:MergeProjectV2,target:MergeProjectV2):
  // Dropping a pack onto a beat adds the beat to the dragged pack.
  return {type:'add',targetPackId:source.id,sourceKind:'beat',sourceId:target.id};
 }
-function mergeLabelV2(source:MergeProjectV2,target:MergeProjectV2){
- if(source.kind==='beat'&&target.kind==='beat')return 'Create pack';
- if(source.kind==='pack'&&target.kind==='pack')return 'Combine packs';
- return 'Add to pack';
-}
 type MergeContextV2={
  viewerId:number|null;active:MergeProjectV2|null;targetKey:string|null;busy:boolean;
  begin:(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>void;
@@ -206,7 +201,6 @@ export function useProjectMergeCardV2(project:MergeProjectV2,enabled:boolean){
   kind:canDrag?project.kind:undefined,
   title:canDrag?project.title:undefined,
   target:isTarget,source:!!canDrag&&context?.active?.id===project.id&&context.active.kind===project.kind,
-  hint:isTarget&&context?.active?mergeLabelV2(context.active,project):null,
   onDragStart:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.begin(project,event);},
   onDragOver:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.over(project,event);},
   onDragLeave:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.leave(project,event);},

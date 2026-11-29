@@ -54,10 +54,10 @@ test('right click binds each actual beat and stops propagation instead of select
  const show=new Function('setContextPack','setContextBeat',handlerCode+';return showBeatMenu;')(()=>{cleared=true},value=>{selected=value});
  for(const owner_id of [1,2])for(const id of ['track-a','track-b']){
   let prevented=false,stopped=false;const beat={owner_id,id,title:id};
-  show({clientX:44,clientY:55,preventDefault(){prevented=true},stopPropagation(){stopped=true}},beat);
-  assert.equal(selected.beat,beat);assert.equal(selected.x,44);assert.ok(prevented&&stopped&&cleared);
+  show({clientX:44,clientY:55,preventDefault(){prevented=true},stopPropagation(){stopped=true}},beat,'opened-pack-id');
+  assert.equal(selected.beat,beat);assert.equal(selected.x,44);assert.equal(selected.packId,'opened-pack-id');assert.ok(prevented&&stopped&&cleared);
  }
- assert.match(library,/onMenu=\{showBeatMenu\}/);
+ assert.match(library,/onMenu=\{\(event,beat\)=>showBeatMenu\(event,beat,openedPack\.id\)\}/);
  assert.match(read('pack-track-list-v2.tsx'),/onContextMenu=\{event=>onMenu\(event,beat\)\}/);
  assert.match(library,/renderBeatActions\(contextBeat.beat,contextBeat\)/);
  assert.match(library,/owner=\{beat.owner_id===userId\}/);

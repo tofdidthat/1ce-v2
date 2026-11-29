@@ -1,5 +1,5 @@
 import React from 'react';
-import {Bookmark,Download,Eye,EyeOff,FolderPlus,ListPlus,ShoppingBag,X} from 'lucide-react';
+import {Bookmark,Download,Eye,EyeOff,FolderPlus,FolderMinus,ListPlus,ShoppingBag,X} from 'lucide-react';
 import CopyLinkIconV2 from './copy-link-icon-v2';
 import RecordCoverV2 from './record-cover-v2';
 import {queueTrackKeyV2} from './playback-queue-v2';
@@ -19,10 +19,11 @@ type Props={
  onShare:()=>void;
  onQueue:()=>void;
  onDownload?:()=>void;
+ onRemoveFromPack?:()=>void;
  onEdit:(action:'add'|'rename'|'cover')=>void;
 };
 
-export default function SingleBeatDetailV2({beat,owner,published,saved,coverUrl,activeRecord,error,onClose,onPublish,onSave,onShare,onQueue,onDownload,onEdit}:Props){
+export default function SingleBeatDetailV2({beat,owner,published,saved,coverUrl,activeRecord,error,onClose,onPublish,onSave,onShare,onQueue,onDownload,onRemoveFromPack,onEdit}:Props){
  const coverNode=React.useRef<HTMLDivElement|null>(null);
  const coverIdentity=queueTrackKeyV2(beat)+':'+coverUrl;
  const previousCover=React.useRef(coverIdentity);
@@ -56,6 +57,7 @@ export default function SingleBeatDetailV2({beat,owner,published,saved,coverUrl,
       {action('Copy Link',<CopyLinkIconV2/>,onShare)}
       {action('Add to Queue',<ListPlus/>,onQueue)}
       {owner&&action('Add To',<FolderPlus/>,()=>onEdit('add'))}
+      {owner&&onRemoveFromPack&&action('Remove from pack',<FolderMinus/>,onRemoveFromPack)}
       {action(owner?'Download':'Download MP3',<Download/>,onDownload)}
      </div>
      {error&&<p className="v2-library-status" role="alert">{error}</p>}

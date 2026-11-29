@@ -181,6 +181,26 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
  if(req.method!=='DELETE'){
   try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
  }
+ // DELETE /api/library/projects/pack/:packId/beat/:beatId
+ // Unlink a member, never delete its audio/cover/stems or alter its other packs.
+ // A formerly pack-only beat becomes visible in Home if this was its last live pack.
+ if(req.method==='DELETE'&&parts.length===7&&parts[3]==='pack'&&uuid.test(parts[4])&&parts[5]==='beat'&&uuid.test(parts[6])){
+  const response=await transaction(pool,owner,async c=>{
+   if(!await ownerProject(c,'pack',parts[4],owner)||!await ownerProject(c,'beat',parts[6],owner))
+    return result(404,{error:'Pack or beat not found'});
+   const removed=await c.query('DELETE FROM library_pack_beats WHERE pack_id=$1 AND beat_id=$2 RETURNING beat_id',[parts[4],parts[6]]);
+   if(removed.rowCount!==1)return result(404,{error:'Beat is not in this pack'});
+   const madeStandalone=await c.query(`UPDATE library_beats b SET library_visible=TRUE
+    WHERE b.id=$1 AND b.user_id=$2 AND b.deleted_at IS NULL AND b.library_visible=FALSE
+      AND NOT EXISTS (
+       SELECT 1 FROM library_pack_beats pb
+       JOIN library_packs p ON p.id=pb.pack_id AND p.user_id=b.user_id AND p.deleted_at IS NULL
+       WHERE pb.beat_id=b.id
+      ) RETURNING b.id`,[parts[6],owner]);
+   return result(200,{removed:true,madeStandalone:madeStandalone.rowCount===1});
+  });
+  send(res,response.status,response.data);return true;
+ }
  // PATCH /api/library/projects/pack/:id/order {previousBeatIds,beatIds}
  if(req.method==='PATCH'&&parts.length===6&&parts[3]==='pack'&&uuid.test(parts[4])&&parts[5]==='order'){
   const previousIds=orderedBeatIds(body?.previousBeatIds);
