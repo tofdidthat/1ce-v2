@@ -91,6 +91,6 @@ test('playback changes replace the open beat, while changes to the card alone ne
  assert.equal(aborted,1);
  run(current,null);
  assert.deepEqual(updates,[next]);
- assert.match(source,/coverNode\.current\?\.animate\(\[\{opacity:\.35\},\{opacity:1\}\],\{duration:180/);
+ assert.match(source,/coverNode\.current\?\.animate\(\[\{opacity:\.35,transform:'translateX\(18px\) rotate\(-6deg\) scale\(\.94\)'\},\{opacity:1,transform:'none'\}\],\{duration:240,easing:'cubic-bezier\(\.22,1,\.36,1\)'\}\)/);
  assert.match(source,/prefers-reduced-motion: reduce/);
 });
