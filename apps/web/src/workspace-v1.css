@@ -65,6 +65,10 @@
 /* Desktop pack detail owns the scroll area; the fixed dock remains untouched. */
 .onece-pack-scroll-contained{
  --v2-pack-scroll-under-header:calc(80px + env(safe-area-inset-top) + 12px);
+ /* Match the reference: cover and track header begin together, ~40px lower.
+    The right scroll viewport still extends behind the fixed header. */
+ --v2-pack-reference-top-offset:40px;
+ --v2-pack-content-top:calc(var(--v2-pack-scroll-under-header) + var(--v2-pack-reference-top-offset));
  height:100dvh;min-height:0;overflow:hidden;
 }
 /* Let the right scrollport start at the top of the viewport, behind the
@@ -74,7 +78,7 @@
  box-sizing:border-box;height:100dvh;min-height:0;padding-bottom:0;
 }
 .onece-pack-scroll-contained .onece-v2-workspace-main>.beat-profile.library-page.onece-v2-library{
- box-sizing:border-box;height:100%;min-height:0;overflow:hidden;padding:var(--v2-pack-scroll-under-header) 24px 0;
+ box-sizing:border-box;height:100%;min-height:0;overflow:hidden;padding:var(--v2-pack-content-top) 24px 0;
 }
 .onece-pack-scroll-contained .onece-v2-library .beat-profile-content,
 .onece-pack-scroll-contained .onece-v2-library .library-items{

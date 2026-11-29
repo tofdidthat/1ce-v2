@@ -127,10 +127,10 @@ test('T087 pack track viewport reaches behind the header as tracks scroll upward
  // from ever painting behind the fixed header, despite overflow-y:auto.
  assert.match(workspaceCss,/--v2-pack-scroll-under-header:calc\(80px \+ env\(safe-area-inset-top\) \+ 12px\)/);
  assert.match(workspaceCss,/\.onece-workspace-shell\.onece-pack-scroll-contained>\.onece-v2-workspace-main\{padding-top:0\}/);
- assert.match(workspaceCss,/overflow:hidden;padding:var\(--v2-pack-scroll-under-header\) 24px 0;/);
- assert.match(detailCss,/margin-top:calc\(-1 \* var\(--v2-pack-scroll-under-header\)\)/);
- assert.match(detailCss,/padding-top:var\(--v2-pack-scroll-under-header\)/);
- assert.match(detailCss,/height:calc\(100% \+ var\(--v2-pack-scroll-under-header\)\);max-height:none/);
+ assert.match(workspaceCss,/overflow:hidden;padding:var\(--v2-pack-content-top\) 24px 0;/);
+ assert.match(detailCss,/margin-top:calc\(-1 \* var\(--v2-pack-content-top\)\)/);
+ assert.match(detailCss,/padding-top:var\(--v2-pack-content-top\)/);
+ assert.match(detailCss,/height:calc\(100% \+ var\(--v2-pack-content-top\)\);max-height:none/);
  assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
  assert.match(detailCss,/Clipping here stopped the track scroller before it reached the header/);
  assert.match(detailCss,/overflow:visible/);
@@ -181,7 +181,7 @@ test('T093 opened pack cover and title reuse owner-only cover/rename project dia
 });
 test('T093 open pack hover matches card scale without disturbing track scroll or Back/Copy',()=>{
  const tokens=read('project-grid-tokens-v2.css');
- assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve\{\s*transition:transform 160ms ease-out/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve\{\s*transition:transform 240ms cubic-bezier/);
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve:hover\{\s*transform:scale\(1.025\)/);
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.v2-pack-cover-edit\{\s*position:absolute;inset:0;z-index:2/);
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.v2-pack-title-edit\{/);
@@ -211,4 +211,36 @@ test('T095 Remove from pack is owner-only, scoped to an opened pack track, and n
  assert.doesNotMatch(removeBody,/audioRef\.current|setCurrent\(|setPlaying\(|setQueue\(|setActivePackId\(/);
  assert.match(details,/reorderDisabled=\{Boolean\(packBusy\)\}/);
  assert.match(details,/role="alert">\{packRemoveError\.message\}/);
+});
+
+
+test('T097 reference positions align cover and right column 40px lower without moving header or scroll viewport',()=>{
+ assert.match(workspaceCss,/--v2-pack-reference-top-offset:40px/);
+ assert.match(workspaceCss,/--v2-pack-content-top:calc\(var\(--v2-pack-scroll-under-header\) \+ var\(--v2-pack-reference-top-offset\)\)/);
+ assert.match(workspaceCss,/overflow:hidden;padding:var\(--v2-pack-content-top\) 24px 0/);
+ assert.match(detailCss,/grid-template-columns:minmax\(0,400px\) minmax\(0,1fr\)/);
+ assert.match(detailCss,/column-gap:48px/);
+ assert.match(detailCss,/margin-top:calc\(-1 \* var\(--v2-pack-content-top\)\)/);
+ assert.match(detailCss,/padding-top:var\(--v2-pack-content-top\)/);
+ assert.match(detailCss,/height:calc\(100% \+ var\(--v2-pack-content-top\)\)/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(detailCss,/margin-top:0;padding-top:0;height:auto;max-height:none/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve.is-playing\{\s*transform:translateX\(-20px\)/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve.is-playing:hover\{\s*transform:translateX\(-20px\) scale\(1\.025\)/);
+ assert.match(detailCss,/@media\(max-width:760px\)\{\s*\/\* Keep the album centered/);
+});
+test('T097 opened pack record is completely hidden at rest/hover/pause and revealed only during its own playback',()=>{
+ const tokens=read('project-grid-tokens-v2.css');
+ const rest=tokens.match(/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve>\.v2-pack-sleeve-record\{([^}]*)\}/);
+ const active=tokens.match(/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{([^}]*)\}/);
+ assert.ok(rest&&active);
+ assert.match(rest[1],/opacity:0;visibility:hidden;transform:translateX\(0\)/);
+ assert.match(active[1],/opacity:1;visibility:visible;transform:translateX\(clamp\(40px,2\.9vw,53px\)\)/);
+ assert.doesNotMatch(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve:hover>\.v2-pack-sleeve-record/);
+ assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{\s*transform:translateX\(30px\)/);
+ assert.match(details,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
+ assert.match(tokens,/\.v2-pack-sleeve\.is-current \.v2-pack-sleeve-vinyl\{\s*transform:rotate\(var\(--v2-record-rotation,0deg\)\)/);
+ assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{transition:none\}/);
+ assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack\.title\}/);
+ assert.match(details,/aria-label=\{'Rename pack: '\+openedPack\.title\}/);
 });
