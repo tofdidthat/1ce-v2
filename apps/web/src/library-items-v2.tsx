@@ -79,7 +79,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const detailRequest=useRef<AbortController|null>(null);
  const [detailPending,setDetailPending]=useState(false);
  const [detailError,setDetailError]=useState('');
- const [contextBeat,setContextBeat]=useState<{beat:BeatItem;x:number;y:number}|null>(null);
+ const [contextBeat,setContextBeat]=useState<{beat:BeatItem;x:number;y:number;packId?:string}|null>(null);
  const [contextPack,setContextPack]=useState<{pack:PackItem;x:number;y:number}|null>(null);
  const [actionDialog,setActionDialog]=useState<{project:ContextProject;action:ProjectAction}|null>(null);
  // A hidden, persistent Library must not retain another viewer's open metadata panels.
@@ -131,10 +131,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }
   setActionDialog(null);
  };
- const showBeatMenu=(event:React.MouseEvent,beat:BeatItem)=>{
+ const showBeatMenu=(event:React.MouseEvent,beat:BeatItem,packId?:string)=>{
   event.preventDefault();event.stopPropagation();
   setContextPack(null);
-  setContextBeat({beat,x:event.clientX,y:event.clientY});
+  setContextBeat({beat,x:event.clientX,y:event.clientY,packId});
  };
  const showPackMenu=(event:React.MouseEvent,pack:PackItem)=>{
   event.preventDefault();event.stopPropagation();
