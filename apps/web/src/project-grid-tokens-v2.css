@@ -5,7 +5,7 @@
  --onece-project-grid-gap:32px;
  --onece-project-mobile-gap:20px 14px;
  --onece-project-mobile-card-size:min(216px,calc((100% - 14px)/2));
- --onece-project-grid-max-width:960px;
+ --onece-project-grid-max-width:1208px;
  --onece-project-cover-radius:14px;
  --onece-project-title-size:14px;
 }

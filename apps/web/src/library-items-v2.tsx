@@ -602,6 +602,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         {packCopyStatus?.packId===openedPack.id&&<span className="onece-profile-copy-status" role="status">{packCopyStatus.message}</span>}
        </div>
        <div className="library-pack-cover beat-art-0"><ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/></div>
+       <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
        <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
         {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
         {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
@@ -618,6 +619,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         <PackTrackListV2 key={openedPack.id} tracks={openedTracks} current={current} playing={playing}
          reorderDisabled={Boolean(packBusy)} onReorder={canEditOpenedPack?reorderOpenedPack:undefined}
          onPlay={beat=>choose(beat,openedTracks,openedPack.id)} onOpen={setOpenedBeat} onMenu={showBeatMenu}/>}
+       </div>
       </div>:null;
  const profilePackPage=Boolean(profileRouteKey!==null&&detailOrigin==='profile'&&((openRequest?.kind==='pack'&&(detailPending||detailError))||openedPack));
  useEffect(()=>{onProfilePackVisibility?.(profilePackPage);return()=>onProfilePackVisibility?.(false)},[profilePackPage,onProfilePackVisibility]);

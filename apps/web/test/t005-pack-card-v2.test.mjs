@@ -5,6 +5,7 @@ const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const details=read('library-items-v2.tsx');
 const detailCss=read('library-items-v2.css');
 const workspace=read('workspace-v1.tsx');
+const workspaceCss=read('workspace-v1.css');
 
 test('Home and Profile use the original inline pack page',()=>{
  assert.match(details,/openedPack&&detailOrigin==='home'\?packDetail/);
@@ -54,4 +55,45 @@ test('pack drop uploads audio only and attaches with owner-checked atomic endpoi
  assert.match(upload,/\+'\/audio'/);
  assert.doesNotMatch(upload,/\/api\/library\/files\/beats/);
  assert.match(upload,/signal\.aborted/);
+});
+
+test('T083 retains the exact pack Back and Copy actions over the normal Home header surface',()=>{
+ assert.match(details,/className="library-pack-back"[^>]*onClick=\{closeProjectDetails\}/);
+ assert.match(details,/className="v2-pack-copy-link"/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(workspace,/const packDetailVisible=\(view==='library'&&homePackVisible\)\|\|\(view==='profile'&&profilePackVisible\)/);
+ assert.match(workspace,/<div className="v2-pack-header-surface" aria-hidden="true"\/>/);
+ assert.match(workspaceCss,/:is\(\.onece-workspace-header,\.v2-pack-header-surface\)\{/);
+ assert.match(workspaceCss,/\.v2-pack-header-surface::before\{/);
+ assert.match(workspaceCss,/background:rgba\(9,8,14,\.94\)/);
+ assert.match(workspaceCss,/border-bottom:1px solid rgba\(255,255,255,\.07\)/);
+});
+test('T083 traps desktop pack scrolling in the right column, keeping cover fixed',()=>{
+ assert.match(details,/className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex=\{0\}/);
+ assert.match(details,/<PackTrackListV2 key=\{openedPack\.id\}/);
+ assert.match(workspace,/onece-pack-scroll-contained/);
+ assert.match(detailCss,/\.onece-pack-scroll-contained \.onece-v2-library \.v2-pack-detail>\.v2-pack-right\{/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
+ assert.match(detailCss,/grid-template-rows:minmax\(0,1fr\)/);
+ assert.match(workspaceCss,/\.onece-pack-scroll-contained\{height:100dvh;min-height:0;overflow:hidden\}/);
+ assert.match(detailCss,/@media\(max-width:760px\)\{/);
+ assert.match(detailCss,/height:auto;max-height:none;overflow:visible;gap:24px/);
+ assert.match(workspaceCss,/@media\(max-width:760px\)\{/);
+ assert.match(workspaceCss,/\.onece-pack-scroll-contained\{height:auto;min-height:100vh;overflow:visible\}/);
+});
+
+test('T083 mobile headers keep navigation but remove background and blur',()=>{
+ assert.match(workspaceCss,/@media\(max-width:680px\)\{/);
+ assert.match(workspaceCss,/\.onece-workspace-shell :is\(\.onece-workspace-header,\.v2-pack-header-surface\)\{/);
+ assert.match(workspaceCss,/\.onece-workspace-shell :is\(\.onece-workspace-header,\.v2-pack-header-surface\)::before\{/);
+ assert.match(workspaceCss,/content:none;/);
+ assert.match(workspaceCss,/background:transparent;\s*border-bottom:0;/);
+ assert.match(workspaceCss,/-webkit-backdrop-filter:none;/);
+ assert.match(workspaceCss,/backdrop-filter:none;/);
+ assert.match(workspaceCss,/-webkit-mask-image:none;/);
+ assert.match(workspaceCss,/mask-image:none;/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(details,/onClick=\{closeProjectDetails\}/);
+ assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\}/);
 });
