@@ -91,3 +91,24 @@
 @media(max-width:600px){
  .v2-pack-header-surface{height:calc(76px + env(safe-area-inset-top))}
 }
+
+/* Mobile: Home, Profile and an opened pack have fully transparent headers.
+   Keep all existing navigation buttons and hit targets; remove only the
+   header background layer, blur/mask and bottom separator below 681px. */
+@media(max-width:680px){
+ .onece-workspace-shell :is(.onece-workspace-header,.v2-pack-header-surface){
+  background:transparent;
+  border-bottom:0;
+  box-shadow:none;
+ }
+ .onece-workspace-shell :is(.onece-workspace-header,.v2-pack-header-surface)::before{
+  content:none;
+  display:none;
+  background:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  -webkit-mask-image:none;
+  mask-image:none;
+ }
+}
+
