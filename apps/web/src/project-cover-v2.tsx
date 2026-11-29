@@ -1,4 +1,4 @@
-import React,{createContext,useContext,useEffect,useMemo,useState} from 'react';
+import React,{createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ProjectCoverCacheV2} from './project-cover-cache-v2';
 import {subscribeV2DataChanges} from './data-refresh-v2';
 
@@ -57,9 +57,58 @@ export function useProjectCoverUrlV2(ownerId?:number|null,fileId?:number|null):s
  return url||'';
 }
 
+// Sample only the already authorized, loaded cover image (its URL is a
+// viewer-scoped Blob URL). This never makes a second request or persists pixels.
+function dominantPackCoverColorV2(image:HTMLImageElement):string|null{
+ try{
+  const canvas=document.createElement('canvas');
+  canvas.width=36;canvas.height=36;
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)return null;
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+  const buckets=new Map<number,{weight:number,count:number,r:number,g:number,b:number}>();
+  for(let i=0;i<pixels.length;i+=4){
+   const alpha=pixels[i+3]/255;
+   if(alpha<.4)continue;
+   const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+   const max=Math.max(r,g,b),min=Math.min(r,g,b);
+   const saturation=max?((max-min)/max):0;
+   // Group similar colors rather than taking a flat average. Slightly favor
+   // visible chromatic areas over black artwork borders or highlights.
+   const weight=alpha*(.8+1.2*saturation)*(max<24?.65:1);
+   const key=((r>>5)<<6)|((g>>5)<<3)|(b>>5);
+   const bucket=buckets.get(key)||{weight:0,count:0,r:0,g:0,b:0};
+   bucket.weight+=weight;bucket.count++;bucket.r+=r;bucket.g+=g;bucket.b+=b;
+   buckets.set(key,bucket);
+  }
+  let winner:{weight:number;count:number;r:number;g:number;b:number}|null=null;
+  for(const bucket of buckets.values())if(!winner||bucket.weight>winner.weight)winner=bucket;
+  if(!winner)return null;
+  const r=winner.r/winner.count,g=winner.g/winner.count,b=winner.b/winner.count;
+  // Keep very dark covers visible as a disc without changing their hue.
+  const peak=Math.max(r,g,b);
+  const lift=peak<64?64/Math.max(1,peak):1;
+  return 'rgb('+[r,g,b].map(channel=>Math.min(255,Math.round(channel*lift))).join(',')+')';
+ }catch{return null;} // Unsupported canvas or tainted image: neutral disc.
+}
+
 // One cover component across Library, Catalog, Saves and pack/beat details.
 // A missing or unauthorized image has the same fallback in every view.
 export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;fallbackLogo?:boolean}){
  const src=useProjectCoverUrlV2(ownerId,fileId);
- return <div className={className+(!src?' is-cover-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
+ const root=useRef<HTMLDivElement|null>(null);
+ // Never carry the previous cover's palette across account, pack, or asset changes.
+ useLayoutEffect(()=>{
+  const sleeve=root.current?.closest<HTMLElement>('.v2-pack-sleeve');
+  sleeve?.style.removeProperty('--v2-pack-disc-color');
+  return()=>sleeve?.style.removeProperty('--v2-pack-disc-color');
+ },[src,ownerId,fileId]);
+ const onCoverLoad=(event:React.SyntheticEvent<HTMLImageElement>)=>{
+  const sleeve=root.current?.closest<HTMLElement>('.v2-pack-sleeve');
+  if(!sleeve)return;
+  const color=dominantPackCoverColorV2(event.currentTarget);
+  if(color)sleeve.style.setProperty('--v2-pack-disc-color',color);
+ };
+ return <div ref={root} className={className+(!src?' is-cover-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
 }
