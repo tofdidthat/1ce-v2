@@ -8,9 +8,6 @@
 .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{
  color:#aaa4b2;transition:color 180ms ease;
 }
-.onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle[aria-pressed="true"]{
- color:#a78bfa;
-}
 
 
 /* Samply-inspired compact cover/header, full-width track list below. */
@@ -33,7 +30,7 @@
 }
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
  grid-column:2;grid-row:1;
- align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr) auto;
+ align-self:stretch;display:grid;grid-template-columns:minmax(44px,1fr) auto auto;
  grid-template-rows:minmax(0,1fr) 44px;column-gap:12px;row-gap:8px;
  width:100%;min-width:0;margin:0;padding:0;
 }
@@ -44,14 +41,19 @@
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{
  font-size:clamp(22px,2.5vw,30px);line-height:1.13;
 }
-/* Keep the Classic Play and layout button styles. Only position the group
-   on the cover's bottom edge, and turn the upload action into a bare +. */
+/* Keep the Classic buttons mounted and styled identically. In Samply the
+   dark Play occupies the reference's left slot, with Layout and + at right. */
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{
- grid-column:1;grid-row:2;justify-self:end;align-self:end;
- align-items:flex-end;min-width:0;
+ display:contents;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-play{
+ grid-column:1;grid-row:2;justify-self:start;align-self:end;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-layout-toggle{
+ grid-column:2;grid-row:2;justify-self:end;align-self:end;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add[aria-label="Add tracks to pack"]{
- grid-column:2;grid-row:2;align-self:end;justify-self:end;
+ grid-column:3;grid-row:2;align-self:end;justify-self:end;
  box-sizing:border-box;width:42px;min-width:42px;height:42px;min-height:42px;padding:0;margin:0;
  display:grid;place-items:center;border:0;border-radius:12px;
  background:transparent;color:#aaa4b2;box-shadow:none;
@@ -126,9 +128,8 @@
  }
  .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{font-size:19px}
  .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
-  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(min-content,1fr) 44px;row-gap:4px;column-gap:6px;
+  grid-template-columns:minmax(44px,1fr) auto auto;grid-template-rows:minmax(min-content,1fr) 44px;row-gap:4px;column-gap:6px;
  }
- .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{grid-column:1;grid-row:2;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){
  .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{transition:none}
