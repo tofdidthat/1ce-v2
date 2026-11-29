@@ -101,17 +101,22 @@
 .v2-pack-sleeve:focus-within>.v2-pack-sleeve-record{
  transform:translateX(clamp(12px,1.4vw,21px));
 }
-/* The open pack shows the record peeking from its sleeve even at rest. */
+/* Unlike library/profile cards, an opened pack hides the vinyl completely
+   until audio from that exact pack is playing. Hover/edit focus never reveals it. */
 .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve{
  overflow:visible;
 }
 .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve>.v2-pack-sleeve-record{
- transform:translateX(clamp(18px,2vw,28px));
+ opacity:0;visibility:hidden;transform:translateX(0);
+ transition:transform 420ms cubic-bezier(.2,.85,.2,1),opacity 180ms ease,visibility 0s linear 180ms;
 }
-@media(hover:hover) and (pointer:fine){
- .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:hover>.v2-pack-sleeve-record,
- .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:focus-within>.v2-pack-sleeve-record{
-  transform:translateX(clamp(22px,2.1vw,31px));
+.onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve.is-playing>.v2-pack-sleeve-record{
+ opacity:1;visibility:visible;transform:translateX(clamp(40px,2.9vw,53px));
+ transition:transform 420ms cubic-bezier(.2,.85,.2,1),opacity 180ms ease,visibility 0s;
+}
+@media(max-width:760px){
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve.is-playing>.v2-pack-sleeve-record{
+  transform:translateX(30px);
  }
 }
 @media(max-width:600px){
@@ -119,9 +124,6 @@
  .v2-pack-sleeve:hover>.v2-pack-sleeve-record,
  .v2-pack-sleeve:focus-within>.v2-pack-sleeve-record{
   transform:translateX(15px);
- }
- .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve>.v2-pack-sleeve-record{
-  transform:translateX(20px);
  }
 }
 @media(prefers-reduced-motion:reduce){
