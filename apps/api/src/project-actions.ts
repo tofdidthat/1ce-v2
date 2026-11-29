@@ -189,6 +189,28 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
   const response=await reorderPackTracks(pool,owner,parts[4],previousIds,beatIds);
   send(res,response.status,response.data);return true;
  }
+ // POST /api/library/projects/packs/pair {firstBeatId,secondBeatId,title}
+ // Create the pack and both references atomically: neither beat is copied,
+ // hidden or moved out of its original library entry.
+ if(req.method==='POST'&&parts.length===5&&parts[3]==='packs'&&parts[4]==='pair'){
+  const {firstBeatId,secondBeatId}=body||{};
+  const title=typeof body?.title==='string'?body.title.trim():'';
+  if(typeof firstBeatId!=='string'||!uuid.test(firstBeatId)||
+   typeof secondBeatId!=='string'||!uuid.test(secondBeatId)||
+   firstBeatId.toLowerCase()===secondBeatId.toLowerCase()||!title||title.length>180){
+   send(res,400,{error:'Choose two distinct beats and a valid pack name'});return true;
+  }
+  const response=await transaction(pool,owner,async c=>{
+   const first=await sourceBeats(c,'beat',firstBeatId,owner);
+   const second=await sourceBeats(c,'beat',secondBeatId,owner);
+   if(first.length!==1||second.length!==1)return result(404,{error:'One or both beats are unavailable'});
+   const id=randomUUID();
+   await c.query('INSERT INTO library_packs(id,user_id,title,cover_file_id) VALUES($1,$2,$3,NULL)',[id,owner,title]);
+   await attach(c,id,[first[0],second[0]]);
+   return result(201,{id,title,track_count:2});
+  });
+  send(res,response.status,response.data);return true;
+ }
  // POST /api/library/projects/packs/from  {sourceKind,sourceId,title}
  if(req.method==='POST'&&parts.length===5&&parts[3]==='packs'&&parts[4]==='from'){
   const {sourceKind,sourceId}=body||{};
