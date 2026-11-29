@@ -32,7 +32,7 @@ const recordTurnSeconds=75;
 type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
-export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean}|null)=>void;userId?:number;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
+export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -469,7 +469,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{
   if(!current){onPlaybackChange?.(null);return;}
   onPlaybackChange?.({ownerId:current.owner_id??userId!,kind:activePackId?'pack':'beat',
-   id:activePackId||current.id,playing});
+   id:activePackId||current.id,playing,trackOwnerId:current.owner_id??userId!,trackId:current.id});
  },[current?.owner_id,current?.id,activePackId,playing,onPlaybackChange,userId]);
  const [error,setError]=useState('');
  useEffect(()=>{
@@ -637,7 +637,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
     <div className="beat-pack-grid">
      {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} playing={activePackId===p.id&&playing}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
-     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className="beat-single-card" project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} playing={current?.id===b.id&&playing}
+     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className="beat-single-card" project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} playing={current?.id===b.id&&playing} spinning={playing&&current?.id===b.id&&(current?.owner_id??userId)===(b.owner_id??userId)}
        onContextMenu={e=>showBeatMenu(e,b)} onOpen={()=>{setDetailOrigin('home');setOpenedPack(null);setOpenedBeat(b)}} onPlay={()=>choose(b,[b])}
        onPointerEnter={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}
        onFocusCapture={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}/>)}
