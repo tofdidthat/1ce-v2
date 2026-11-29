@@ -33,6 +33,7 @@ test('T094 drag uses native ghost and long-press touch preview without blocking 
  assert.match(card,/draggable=\{merge.draggable\}/);
  assert.match(card,/onDragStart=\{merge.onDragStart\}/);
  assert.match(card,/onDragOver=\{merge.onDragOver\}/);
+ assert.match(card,/onDragLeave=\{merge.onDragLeave\}/);
  assert.match(card,/onDrop=\{merge.onDrop\}/);
  assert.match(card,/onDragEnd=\{merge.onDragEnd\}/);
  assert.match(card,/onTouchStart=\{merge.onTouchStart\}/);
