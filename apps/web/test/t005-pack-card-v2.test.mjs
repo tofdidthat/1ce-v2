@@ -97,3 +97,12 @@ test('T083 mobile headers keep navigation but remove background and blur',()=>{
  assert.match(details,/onClick=\{closeProjectDetails\}/);
  assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\}/);
 });
+
+test('T085 hides only the pack right-column scrollbar without disabling scroll',()=>{
+ assert.match(detailCss,/\.onece-pack-scroll-contained \.onece-v2-library \.v2-pack-detail>\.v2-pack-right\{/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(detailCss,/scrollbar-width:none;-ms-overflow-style:none/);
+ assert.match(detailCss,/\.v2-pack-detail>\.v2-pack-right::\-webkit-scrollbar\{/);
+ assert.match(detailCss,/width:0;height:0;display:none/);
+ assert.doesNotMatch(detailCss,/scrollbar-width:thin;scrollbar-color:#605a6c transparent/);
+});

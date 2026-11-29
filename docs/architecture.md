@@ -739,3 +739,7 @@ A green TypeScript build, a passing source-pattern test and a visually correct s
 ### T084 — Remove unintended desktop header divider (after PR #126)
 
 - The thin horizontal separator introduced by the shared `:is(.onece-workspace-header,.v2-pack-header-surface)` border rule was not part of the approved design; remove that rule entirely. Keep desktop opacity/fade/blur, mobile header transparency, fixed Back/Copy buttons, scrolling and layout unchanged. The mobile `border-bottom:0` rule stays as a defensive override.
+
+### T085 — Hide the pack track scrollbar (after PR #127)
+
+- The right column in an open pack continues scrolling with mouse wheel, trackpad, touch and keyboard, but its scrollbar is visually hidden using `scrollbar-width:none`, `-ms-overflow-style:none` and the scoped `::-webkit-scrollbar` rule. Do not change `overflow-y:auto`, the fixed cover, track ordering, mobile fallback, header, dock, or any backend permissions.
