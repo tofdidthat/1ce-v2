@@ -64,7 +64,7 @@ test('T083 retains the exact pack Back and Copy actions over the normal Home hea
  assert.match(workspace,/const packDetailVisible=\(view==='library'&&homePackVisible\)\|\|\(view==='profile'&&profilePackVisible\)/);
  assert.match(workspace,/<div className="v2-pack-header-surface" aria-hidden="true"\/>/);
  assert.match(workspaceCss,/\.v2-pack-header-surface::before\{/);
- assert.match(workspaceCss,/background:rgba\(9,8,14,\.94\)/);
+ assert.match(workspaceCss,/background:rgba\(9,8,14,\.26\)/);
  assert.doesNotMatch(workspaceCss,/:is\(\.onece-workspace-header,\.v2-pack-header-surface\)\s*\{[^}]*border-bottom:1px/);
  assert.doesNotMatch(workspaceCss,/border-bottom:1px solid rgba\(255,255,255,\.07\)/);
 });
@@ -105,4 +105,18 @@ test('T085 hides only the pack right-column scrollbar without disabling scroll',
  assert.match(detailCss,/\.v2-pack-detail>\.v2-pack-right::\-webkit-scrollbar\{/);
  assert.match(detailCss,/width:0;height:0;display:none/);
  assert.doesNotMatch(detailCss,/scrollbar-width:thin;scrollbar-color:#605a6c transparent/);
+});
+
+test('T086 pack header stays lightly translucent without the former dark tint',()=>{
+ assert.match(workspaceCss,/\.v2-pack-header-surface::before\{/);
+ assert.match(workspaceCss,/background:rgba\(9,8,14,\.26\)/);
+ assert.match(workspaceCss,/background:linear-gradient\(to bottom,rgba\(9,8,14,\.24\) 0%,rgba\(9,8,14,\.08\)/);
+ assert.doesNotMatch(workspaceCss,/background:rgba\(9,8,14,\.94\)/);
+ assert.doesNotMatch(workspaceCss,/background:linear-gradient\(to bottom,rgba\(9,8,14,\.92\)/);
+ assert.match(workspaceCss,/-webkit-backdrop-filter:blur\(10px\)/);
+ assert.match(workspaceCss,/backdrop-filter:blur\(10px\)/);
+ assert.match(workspaceCss,/@media\(max-width:680px\)\{/);
+ assert.match(workspaceCss,/\.onece-workspace-shell :is\(\.onece-workspace-header,\.v2-pack-header-surface\)::before\{/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(details,/onClick=\{closeProjectDetails\}/);
 });
