@@ -1,5 +1,5 @@
 // 1CE v2 private library. Never requests v1 data.
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2} from 'lucide-react';
 import './library-items-v2.css';
@@ -271,9 +271,24 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [preview,setPreview]=useState(false);
  const [previewClock]=useState(()=>new PlayerPreviewV2());
  const coverUrl=useProjectCoverUrlV2(current?.owner_id??userId??null,current?.cover_file_id??null);
+ const openedIsCurrent=Boolean(openedBeat&&current&&queueTrackKeyV2(openedBeat)===queueTrackKeyV2(current));
+ const openedCoverUrl=useProjectCoverUrlV2(openedIsCurrent?null:openedBeat?.owner_id,openedIsCurrent?null:openedBeat?.cover_file_id);
  useEffect(()=>{if(audioRef.current){audioRef.current.volume=volume;audioRef.current.muted=muted}},[volume,muted,current?.id]);
  useEffect(()=>{if(!popup)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setPopup(null)};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[popup]);
  const audioRef=useRef<HTMLAudioElement|null>(null);
+ const playerSurfaces=useRef<HTMLDivElement|null>(null);
+ useLayoutEffect(()=>{
+  const audio=audioRef.current;
+  const surfaces=playerSurfaces.current;
+  if(!audio||!surfaces)return;
+  let frame=0;
+  const paint=()=>surfaces.style.setProperty('--v2-record-rotation',((audio.currentTime%7)*360/7)+'deg');
+  const tick=()=>{paint();frame=requestAnimationFrame(tick);};
+  paint();
+  if(playing)frame=requestAnimationFrame(tick);
+  audio.addEventListener('timeupdate',paint);
+  return()=>{cancelAnimationFrame(frame);audio.removeEventListener('timeupdate',paint);};
+ },[current?.owner_id,current?.id,current?.audio_file_id,playing]);
  const preparedTrack=useRef<string|null>(null);
  useEffect(()=>{onPlayerVisibility?.(Boolean(current));return ()=>onPlayerVisibility?.(false)},[Boolean(current),onPlayerVisibility]);
  useEffect(()=>{
@@ -508,7 +523,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }}/>;
  const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
-  playing={playing&&current?.id===beat.id&&current?.owner_id===beat.owner_id} error={actionError} onClose={()=>setOpenedBeat(null)}
+  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} error={actionError} onClose={()=>setOpenedBeat(null)}
   onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
   onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
   onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
@@ -574,9 +589,11 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}
   project={actionDialog.project} action={actionDialog.action} packs={visibleData.packs} userId={userId}
   onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>}
- {openedBeat&&createPortal(renderSingleBeat(openedBeat),document.body)}
- {current&&createPortal(<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
+ {(openedBeat||current)&&createPortal(<div ref={playerSurfaces}>
+ {openedBeat&&renderSingleBeat(openedBeat)}
+ {current&&<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
   <PlayerDockV2 current={current} coverUrl={coverUrl} waveBars={waveBars} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
+ </div>}
  </div>,document.body)}
  {playerError&&!current&&createPortal(<p className="v2-player-error v2-player-notice" role="alert">{playerError}</p>,document.body)}
  {current&&createPortal(<audio ref={audioRef} crossOrigin="use-credentials" preload="metadata" src={api+'/api/public/audio/'+(current.owner_id??userId)+'/'+current.audio_file_id}

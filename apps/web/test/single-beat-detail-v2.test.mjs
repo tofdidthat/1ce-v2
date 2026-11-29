@@ -8,13 +8,13 @@ const source=read('single-beat-detail-v2.tsx');
 const icons=source.match(/import \{([^}]+)\} from 'lucide-react'/)[1].split(',');
 const code=transformSync(source.replace(/^import .*;\r?\n/gm,'').replace('export default function','function'),{loader:'tsx'}).code;
 const React={createElement:(type,props,...children)=>({type,props,children})};
-const render=new Function('React',...icons,'CopyLinkIconV2','ProjectCoverV2',code+';return SingleBeatDetailV2;')(React,...icons,'CopyLinkIconV2','ProjectCoverV2');
+const render=new Function('React',...icons,'CopyLinkIconV2','RecordCoverV2',code+';return SingleBeatDetailV2;')(React,...icons,'CopyLinkIconV2','RecordCoverV2');
 function nodes(tree){
  if(Array.isArray(tree))return tree.flatMap(nodes);
  return tree&&typeof tree==='object'?[tree,...nodes(tree.children)]:[];
 }
 const props={
- beat:{id:'fixture',owner_id:1,title:'Fixture Beat'},published:false,saved:false,playing:false,error:'',
+ beat:{id:'fixture',owner_id:1,title:'Fixture Beat'},published:false,saved:false,coverUrl:'',activeRecord:false,error:'',
  onClose(){},onPublish(){},onSave(){},onShare(){},onQueue(){},onDownload(){},onEdit(){},
 };
 const row=tree=>nodes(nodes(tree).find(node=>node.props?.className==='v2-single-beat-actions')).filter(node=>node.type==='button');
@@ -58,4 +58,16 @@ test('beat detail has no transport and leaves the single shared dock above the o
  assert.equal([...library.matchAll(/<audio\b/g)].length,1);
  assert.match(library,/if\(!openedBeat\|\|current\)return;[\s\S]*?setCurrent\(track\)/);
  assert.match(library,/if\(preparedTrack\.current===queueTrackKeyV2\(current\)\)return;[\s\S]*?audio\.play\(\)/);
+});
+
+test('the open beat shares the dock artwork only when it is the current beat',()=>{
+ const coverUrl='blob:fixture';
+ const record=nodes(render({...props,owner:true,coverUrl,activeRecord:true})).find(node=>node.type==='RecordCoverV2');
+ assert.equal(record.props.src,coverUrl);
+ assert.equal(record.props.active,true);
+ const library=read('library-items-v2.tsx');
+ assert.match(library,/openedIsCurrent=Boolean\(openedBeat&&current&&queueTrackKeyV2\(openedBeat\)===queueTrackKeyV2\(current\)\)/);
+ assert.match(library,/coverUrl=\{openedIsCurrent\?coverUrl:openedCoverUrl\} activeRecord=\{openedIsCurrent\}/);
+ assert.match(read('player-dock-v2.tsx'),/<RecordCoverV2 src=\{coverUrl\} active\/>/);
+ assert.match(read('library-items-v2.css'),/\.v2-record-art img\{[^}]*width:100%;height:100%;object-fit:cover;object-position:center\}/);
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import {Bookmark,Download,Eye,EyeOff,FolderPlus,ListPlus,ShoppingBag,X} from 'lucide-react';
 import CopyLinkIconV2 from './copy-link-icon-v2';
-import ProjectCoverV2 from './project-cover-v2';
+import RecordCoverV2 from './record-cover-v2';
 import type {LibraryBeatV2} from './project-read-v2';
 
 type Props={
@@ -9,7 +9,8 @@ type Props={
  owner:boolean;
  published:boolean;
  saved:boolean;
- playing:boolean;
+ coverUrl:string;
+ activeRecord:boolean;
  error:string;
  onClose:()=>void;
  onPublish?:()=>void;
@@ -20,13 +21,12 @@ type Props={
  onEdit:(action:'add'|'rename'|'cover')=>void;
 };
 
-export default function SingleBeatDetailV2({beat,owner,published,saved,playing,error,onClose,onPublish,onSave,onShare,onQueue,onDownload,onEdit}:Props){
+export default function SingleBeatDetailV2({beat,owner,published,saved,coverUrl,activeRecord,error,onClose,onPublish,onSave,onShare,onQueue,onDownload,onEdit}:Props){
  const action=(label:string,icon:React.ReactNode,click?:()=>void)=>(
   <button type="button" aria-label={label} title={label} onClick={click} disabled={!click}>{icon}</button>
  );
- const cover=<div className={'mask'+(playing?' is-playing':'')}>
-  <div className="spin"><ProjectCoverV2 ownerId={beat.owner_id} fileId={beat.cover_file_id} title={beat.title} className="v2-item-cover"/></div>
-  <div className="hole"><div className="hole-inner"/></div>
+ const cover=<div className="v2-beat-record">
+  <RecordCoverV2 src={coverUrl} alt={beat.title+' cover'} active={activeRecord}/>
   {owner&&<button type="button" className="v2-beat-cover-edit" aria-label="Change beat cover" title="Change beat cover" onClick={()=>onEdit('cover')}/>}
  </div>;
  return <div className="beat-player-overlay v2-beat-overlay" onClick={onClose}>
