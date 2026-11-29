@@ -7,6 +7,7 @@ const card=read('project-card-v2.tsx');
 const profile=read('public-profile-v2.tsx');
 const workspace=read('workspace-v1.tsx');
 const details=read('library-items-v2.tsx');
+const singleBeat=read('single-beat-detail-v2.tsx');
 const api=read('public-project-actions-v2.ts');
 const readModel=read('project-read-v2.ts');
 
@@ -30,8 +31,8 @@ test('Catalog and Saves open original UUID/owner through the same API-authorized
  assert.match(details,/className="library-pack-back"/);
  assert.match(details,/\{openedBeat&&createPortal\(/);
  assert.match(details,/ownerId=\{openedPack\.owner_id\}/);
- assert.match(details,/ownerId=\{openedBeat\.owner_id\}/);
- assert.match(details,/renderBeatActions\(openedBeat\)/);
+ assert.match(singleBeat,/ownerId=\{beat\.owner_id\}/);
+ assert.match(details,/renderSingleBeat\(openedBeat\)/);
  assert.match(details,/onSave=\{[^\n]+saveContextBeat\(beat\)/);
  assert.match(details,/toggleSaved\(beat\.owner_id,'beat',beat\.id\)/);
  assert.match(details,/playPack=async\(p:PackItem\)[^\n]*fetchPlayableProjectV2\(p\.owner_id,'pack',p\.id\)/);

@@ -530,8 +530,8 @@
 
 /* Scope v1 modal dimensions and cover-disc layout to v2, overriding the earlier prototype. */
 .v2-beat-overlay,.v2-pack-detail-layer{--v2-detail-card-top:clamp(96px,20vh,260px)}
-.v2-beat-overlay{z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:var(--v2-detail-card-top) 24px 24px;background:rgba(0,0,0,.72);backdrop-filter:blur(8px)}
-.v2-beat-widget{position:relative;width:min(420px,100%);max-height:calc(100vh - var(--v2-detail-card-top) - 48px);padding:28px 24px 24px;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#101014;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:auto;text-align:initial}
+.v2-beat-overlay{--v2-beat-dock-space:calc(124px + env(safe-area-inset-bottom));z-index:79;display:flex;align-items:flex-start;justify-content:center;padding:var(--v2-detail-card-top) 14px var(--v2-beat-dock-space);background:rgba(0,0,0,.72)}
+.v2-beat-widget{position:relative;width:min(420px,100%);max-height:calc(100dvh - var(--v2-detail-card-top) - var(--v2-beat-dock-space));padding:28px 24px 24px;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#101014;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:auto;text-align:initial}
 .v2-beat-widget .beat-player-close{top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.06);font-size:18px;z-index:2}
 .v2-beat-widget .v2-music-card{width:100%;padding:18px;border-radius:20px;background:#111;color:#fff}
 .v2-beat-widget .v2-music-card .mask{width:180px;height:180px;margin:0 auto 18px;border-radius:50%;overflow:hidden;position:relative}
@@ -543,6 +543,18 @@
 .v2-beat-widget .v2-music-card .track-info{min-height:64px;margin-bottom:12px}
 .v2-beat-widget .v2-music-card .artist{margin:0;font-size:12px;opacity:.65}
 .v2-beat-widget .v2-music-card .track{margin:4px 0 0;font-size:18px}
+.v2-single-beat-actions{display:flex;justify-content:center;gap:4px}
+.v2-single-beat-actions button{display:grid;place-items:center;flex:0 0 34px;height:36px;padding:0;border:0;border-radius:9px;background:transparent;color:#ddd8e5;cursor:pointer}
+.v2-single-beat-actions button svg{width:18px;height:18px}
+.v2-single-beat-actions button:hover:not(:disabled){background:#ffffff12;color:#fff}
+.v2-single-beat-actions button:disabled{opacity:.38;cursor:default}
+.v2-beat-widget .v2-beat-cover-edit,.v2-beat-widget .v2-beat-title-edit{padding:0;border:0;border-radius:0;background:transparent;color:inherit;cursor:pointer}
+.v2-beat-widget .v2-beat-cover-edit{position:absolute;inset:0;border-radius:50%}
+.v2-beat-widget .v2-beat-cover-edit:hover{background:#0003}
+.v2-beat-widget .v2-beat-title-edit{font:inherit;overflow-wrap:anywhere}
+.v2-beat-widget .v2-beat-title-edit:hover{text-decoration:underline}
+.v2-single-beat-actions button:focus-visible,.v2-beat-widget .v2-beat-title-edit:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+.v2-beat-widget .v2-beat-cover-edit:focus-visible{outline:2px solid #a78bfa;outline-offset:-3px}
 .v2-beat-widget .v2-music-card .bar{height:5px;margin:14px 0 6px;border-radius:999px;background:#ffffff2e;cursor:pointer}
 .v2-beat-widget .v2-music-card .bar-fill{height:100%;border-radius:inherit;background:#fff}
 .v2-beat-widget .v2-music-card .time{display:flex;justify-content:space-between;font-size:11px;opacity:.7}
