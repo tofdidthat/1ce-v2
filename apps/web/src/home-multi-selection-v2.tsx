@@ -19,6 +19,32 @@ export function selectionRangeV2(keys:readonly string[],anchor:string|null,targe
  return b<0?[]:a<0?[target]:keys.slice(Math.min(a,b),Math.max(a,b)+1);
 }
 export const rectIntersectsV2=(a:Rect,b:Rect)=>a.left<b.left+b.width&&a.left+a.width>b.left&&a.top<b.top+b.height&&a.top+a.height>b.top;
+// Keep the gesture's origin in content coordinates, not the moving viewport.
+export function marqueeAreaV2(origin:Point,gridBounds:Pick<Rect,'left'|'top'>,pointer:Point,viewport:{top:number;bottom:number}):Rect{
+ return rect({x:origin.x+gridBounds.left,y:origin.y+gridBounds.top},{x:pointer.x,y:Math.max(viewport.top,Math.min(viewport.bottom,pointer.y))});
+}
+export function marqueeScrollSpeedV2(y:number,top:number,bottom:number):number{
+ const edge=Math.min(84,Math.max(0,(bottom-top)/3));
+ if(!edge)return 0;
+ const penetration=y<top+edge?-Math.min(1,(top+edge-y)/edge):y>bottom-edge?Math.min(1,(y-bottom+edge)/edge):0;
+ return Math.sign(penetration)*1100*penetration*penetration;
+}
+function marqueeScrollRoot(element:HTMLElement):HTMLElement{
+ for(let node=element.parentElement;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
+  if(/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight)return node;
+ }
+ return (document.scrollingElement||document.documentElement) as HTMLElement;
+}
+function marqueeViewport(root:HTMLElement){
+ const documentRoot=root===document.scrollingElement||root===document.documentElement||root===document.body;
+ const bounds=root.getBoundingClientRect();
+ let top=documentRoot?0:Math.max(0,bounds.top+root.clientTop),bottom=documentRoot?window.innerHeight:Math.min(window.innerHeight,bounds.top+root.clientTop+root.clientHeight);
+ const header=document.querySelector<HTMLElement>('.onece-workspace-header');
+ const dock=document.querySelector<HTMLElement>('.onece-player-dock.v2-active-player');
+ if(header&&header.getClientRects().length){const box=header.getBoundingClientRect();if(box.top<=top+1&&box.bottom<bottom)top=Math.max(top,box.bottom);}
+ if(dock&&dock.getClientRects().length){const box=dock.getBoundingClientRect();if(box.top>top&&box.top<bottom)bottom=box.top;}
+ return {top,bottom:Math.max(top,bottom)};
+}
 const isControl=(target:EventTarget|null)=>target instanceof Element&&!!target.closest('input,textarea,select,button,a,[contenteditable=true]');
 const cardKey=(target:EventTarget|null)=>target instanceof Element?target.closest<HTMLElement>('[data-v2-home-project]')?.dataset.v2HomeProject:undefined;
 
@@ -128,19 +154,62 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
    return;
   }
   if(event.button!==0||event.pointerType==='touch'||key||event.target instanceof Element&&event.target.closest('[role=dialog]'))return;
+  const content=grid.current;
+  if(!content)return;
+  pointerCleanup.current?.();
   const start={x:event.clientX,y:event.clientY},pid=event.pointerId;
+  const bounds=content.getBoundingClientRect();
+  const origin={x:start.x-bounds.left,y:start.y-bounds.top};
+  const root=marqueeScrollRoot(content);
   const initial=event.ctrlKey||event.metaKey?chosen:[];
-  let moved=false;
-  const clean=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);pointerCleanup.current=null;setMarquee(null)};
+  let moved=false,frame=0,lastTime=0,latest=start,lastSelection=initial,scrollRemainder=0;
+  const refresh=()=>{
+   const viewport=marqueeViewport(root);
+   const area=marqueeAreaV2(origin,content.getBoundingClientRect(),latest,viewport);
+   // Hit-test the full rectangle, including offscreen rows. Only the
+   // visual overlay is clipped to the unobstructed scroll viewport.
+   const top=Math.max(viewport.top,area.top),bottom=Math.min(viewport.bottom,area.top+area.height);
+   setMarquee({...area,top,height:Math.max(0,bottom-top)});
+   const hits=Array.from(content.querySelectorAll<HTMLElement>('[data-v2-home-project]')).filter(el=>rectIntersectsV2(area,el.getBoundingClientRect())).map(el=>el.dataset.v2HomeProject!);
+   const next=[...new Set([...initial,...hits])];
+   if(next.length!==lastSelection.length||next.some((key,index)=>key!==lastSelection[index])){
+    lastSelection=next;setSelected(next);
+   }
+   anchor.current=hits[0]??null;
+  };
+  const tick=(time:number)=>{
+   const elapsed=lastTime?Math.min(32,time-lastTime):16;lastTime=time;
+   const viewport=marqueeViewport(root);
+   const speed=marqueeScrollSpeedV2(latest.y,viewport.top,viewport.bottom);
+   // Fractional steps accumulate so shallow edge penetration still scrolls.
+   if(!speed||Math.sign(scrollRemainder)!==Math.sign(speed))scrollRemainder=0;
+   scrollRemainder+=speed*elapsed/1000;
+   const step=Math.trunc(scrollRemainder);scrollRemainder-=step;
+   if(step)root.scrollTo({top:root.scrollTop+step,behavior:'instant'});
+   refresh();
+   frame=requestAnimationFrame(tick);
+  };
+  const clean=()=>{
+   cancelAnimationFrame(frame);
+   window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
+   window.removeEventListener('blur',cancel);window.removeEventListener('keydown',escape,true);
+   content.classList.remove('v2-multi-selecting');
+   pointerCleanup.current=null;setMarquee(null);
+  };
   const move=(e:PointerEvent)=>{
    if(e.pointerId!==pid)return;
-   if(!moved&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5)return;
-   moved=true;e.preventDefault();const area=rect(start,{x:e.clientX,y:e.clientY});setMarquee(area);
-   const hits=Array.from(grid.current?.querySelectorAll<HTMLElement>('[data-v2-home-project]')||[]).filter(el=>rectIntersectsV2(area,el.getBoundingClientRect())).map(el=>el.dataset.v2HomeProject!);
-   setSelected([...new Set([...initial,...hits])]);anchor.current=hits[0]??null;
+   latest={x:e.clientX,y:e.clientY};
+   if(!moved&&Math.hypot(latest.x-start.x,latest.y-start.y)<5)return;
+   e.preventDefault();
+   if(!moved){moved=true;content.classList.add('v2-multi-selecting');frame=requestAnimationFrame(tick);}
+   refresh();
   };
-  const end=(e:PointerEvent)=>{if(e.pointerId!==pid)return;if(moved)ignoreClick.current=Date.now()+250;else if(!initial.length)clear();clean()};
-  pointerCleanup.current?.();window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);pointerCleanup.current=clean;
+  const cancel=()=>{if(moved)ignoreClick.current=Date.now()+250;clean()};
+  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();cancel();clear()}};
+  const end=(e:PointerEvent)=>{if(e.pointerId!==pid)return;if(moved){ignoreClick.current=Date.now()+250;}else if(!initial.length)clear();clean()};
+  window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+  window.addEventListener('blur',cancel);window.addEventListener('keydown',escape,true);pointerCleanup.current=clean;
+
  };
  const onDragStartCapture=(event:React.DragEvent)=>{
   if(!enabled)return;

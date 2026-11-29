@@ -1,6 +1,8 @@
 .v2-library-card.v2-multi-selected{outline:1px solid #ffffff65;outline-offset:4px;border-radius:12px;background:#ffffff0b}
 .v2-library-card.v2-multi-drop-target .beat-pack-art{outline:2px solid #bdbdc5;outline-offset:4px}
-.v2-multi-count{font-size:12px;color:#a1a1a6;margin:0 0 12px;text-align:right}
+.onece-v2-library .v2-library-contents{position:relative}
+.v2-multi-count{position:absolute;top:10px;right:24px;font-size:12px;color:#a1a1a6;margin:0;pointer-events:none;text-align:right}
+.v2-multi-selecting,.v2-multi-selecting *{user-select:none!important}
 .v2-multi-marquee{position:fixed;z-index:12005;background:#ffffff12;border:1px solid #ffffff66;pointer-events:none}
 .v2-multi-menu{position:fixed;z-index:12030;box-sizing:border-box;width:min(240px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:7px;border:1px solid #ffffff24;border-radius:13px;background:#29292cf2;color:#ededee;box-shadow:0 14px 40px #0009;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);font:inherit;font-size:13px}
 .v2-multi-menu-summary{display:flex;align-items:center;gap:10px;padding:7px 8px}
