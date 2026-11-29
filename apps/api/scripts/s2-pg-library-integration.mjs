@@ -7,6 +7,7 @@ import {Readable} from 'node:stream';
 import pg from 'pg';
 import {handleLibraryFiles} from '../dist/library-files.js';
 import {handleProjectActions} from '../dist/project-actions.js';
+import {resolvePlayableProject} from '../dist/project-media.js';
 
 const connectionString=process.env.S2_TEST_DATABASE_URL;
 const address=connectionString?new URL(connectionString):null;
@@ -290,5 +291,33 @@ try{
  assert.equal(existing.status,200);
  assert.deepEqual(existing.body,{id:String(audioA),reused:true});
  assert.equal(signed.length,11,'Reused READY asset must never issue a signed PUT');
+ // Reorder real membership rows, leave a trashed beat's slot intact, and use
+ // the saved sequence in both the owner reload and authorized playback read.
+ const audioA3=await ready(a,'audio','audio-reorder-third.mp3');
+ const audioA4=await ready(a,'audio','audio-reorder-hidden.mp3');
+ const third=await invoke(beatEndpoint,{title:'Third',audioFileId:audioA3},a);
+ const hidden=await invoke(beatEndpoint,{title:'Hidden',audioFileId:audioA4},a);
+ assert.equal(third.status,201);
+ assert.equal(hidden.status,201);
+ const initial=[beatOne.body.id,beatTwo.body.id,third.body.id];
+ const reordered=[third.body.id,beatOne.body.id,beatTwo.body.id];
+ const target=await invoke(packEndpoint,{title:'Order fixture',beatIds:[initial[0],hidden.body.id,...initial.slice(1)]},a);
+ assert.equal(target.status,201);
+ const packId=target.body.id;
+ await db.query('UPDATE library_beats SET deleted_at=now() WHERE id=$1',[hidden.body.id]);
+ const orderPath='pack/'+packId+'/order';
+ const order={previousBeatIds:initial,beatIds:reordered};
+ assert.equal((await patchProject(orderPath,order,null)).status,401);
+ assert.equal((await patchProject(orderPath,order,b)).status,404);
+ assert.equal((await patchProject(orderPath,{...order,beatIds:[initial[0],initial[0],initial[2]]},a)).status,400);
+ assert.equal((await patchProject(orderPath,{...order,beatIds:[initial[0],initial[1],beatOther.body.id]},a)).status,409);
+ assert.equal((await patchProject(orderPath,{...order,previousBeatIds:reordered},a)).status,409);
+ assert.deepEqual((await readPack(packId,a)).body.beats.map(row=>row.id),initial);
+ assert.deepEqual((await patchProject(orderPath,order,a)).body,{beatIds:reordered});
+ assert.deepEqual((await patchProject(orderPath,order,a)).body,{beatIds:reordered},'Retry cannot reorder again');
+ assert.deepEqual((await readPack(packId,a)).body.beats.map(row=>row.id),reordered);
+ const played=await resolvePlayableProject(db,{ownerId:Number(a),viewerId:Number(a),kind:'pack',projectId:packId});
+ assert.deepEqual(played?.tracks.map(row=>row.id),reordered);
+ assert.equal((await db.query('SELECT position FROM library_pack_beats WHERE pack_id=$1 AND beat_id=$2',[packId,hidden.body.id])).rows[0].position,1);
  console.log('Phase 4C + PR57 + pack owner and GET contracts disposable PostgreSQL PASS: concurrent quota locks, READY dedup, per-owner grants, pack membership, stems owner-only attach/replace/unlink persistence, foreign and anonymous access denied; R2 intentionally not used');
 }finally{await db.end();}

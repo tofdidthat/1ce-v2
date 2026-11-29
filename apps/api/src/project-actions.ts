@@ -97,6 +97,36 @@ async function attach(c:QueryableV2,targetId:string,beatIds:string[]):Promise<nu
  }
  return added;
 }
+function orderedBeatIds(value:unknown):string[]|null{
+ if(!Array.isArray(value)||value.length<2||value.length>100||!value.every(id=>typeof id==='string'&&uuid.test(id)))return null;
+ const ids=value.map(id=>id.toLowerCase());
+ return new Set(ids).size===ids.length?ids:null;
+}
+async function reorderPackTracks(pool:TxPoolV2,owner:number,packId:string,previousIds:string[],beatIds:string[]){
+ return transaction(pool,owner,async c=>{
+  if(!await ownerProject(c,'pack',packId,owner))return result(404,{error:'Target pack not found'});
+  const {rows}=await c.query(`SELECT pb.beat_id,pb.position FROM library_pack_beats pb
+   JOIN library_beats b ON b.id=pb.beat_id AND b.user_id=$2 AND b.deleted_at IS NULL
+   JOIN library_files audio ON audio.id=b.audio_file_id AND audio.user_id=$2 AND audio.kind='audio' AND audio.status='ready'
+   WHERE pb.pack_id=$1 ORDER BY pb.position`,[packId,owner]);
+  const currentIds=rows.map(row=>String(row.beat_id));
+  const members=new Set(currentIds);
+  const conflict=()=>result(409,{error:'The pack changed. Reload its tracks and try again.'});
+  if(beatIds.length!==currentIds.length||!beatIds.every(id=>members.has(id)))return conflict();
+  if(beatIds.every((id,index)=>id===currentIds[index]))return result(200,{beatIds});
+  if(previousIds.length!==currentIds.length||!previousIds.every((id,index)=>id===currentIds[index]))return conflict();
+  // Move active beats above all occupied positions before writing their final
+  // slots. This avoids unique-key collisions and leaves hidden beats in place.
+  const staged=await c.query(`UPDATE library_pack_beats SET position=position+(
+   SELECT max(position)+1 FROM library_pack_beats WHERE pack_id=$1
+  ) WHERE pack_id=$1 AND beat_id=ANY($2::uuid[])`,[packId,beatIds]);
+  if(staged.rowCount!==beatIds.length)return conflict();
+  const updated=await c.query(`UPDATE library_pack_beats pb SET position=next.position
+   FROM unnest($2::uuid[],$3::int[]) AS next(beat_id,position)
+   WHERE pb.pack_id=$1 AND pb.beat_id=next.beat_id`,[packId,beatIds,rows.map(row=>Number(row.position))]);
+  return updated.rowCount===beatIds.length?result(200,{beatIds}):conflict();
+ });
+}
 export async function handleProjectActions(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2):Promise<boolean>{
  if(!pathname.startsWith('/api/library/projects/'))return false;
  const binding=pathname.match(/^\/api\/library\/projects\/beat\/([^/]+)\/stems-binding$/);
@@ -150,6 +180,14 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
  let body:Record<string,unknown>|null|undefined;
  if(req.method!=='DELETE'){
   try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
+ }
+ // PATCH /api/library/projects/pack/:id/order {previousBeatIds,beatIds}
+ if(req.method==='PATCH'&&parts.length===6&&parts[3]==='pack'&&uuid.test(parts[4])&&parts[5]==='order'){
+  const previousIds=orderedBeatIds(body?.previousBeatIds);
+  const beatIds=orderedBeatIds(body?.beatIds);
+  if(!previousIds||!beatIds){send(res,400,{error:'Specify valid, distinct beat IDs for both orders'});return true;}
+  const response=await reorderPackTracks(pool,owner,parts[4],previousIds,beatIds);
+  send(res,response.status,response.data);return true;
  }
  // POST /api/library/projects/packs/from  {sourceKind,sourceId,title}
  if(req.method==='POST'&&parts.length===5&&parts[3]==='packs'&&parts[4]==='from'){
