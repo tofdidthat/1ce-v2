@@ -6,6 +6,7 @@ const css=read('public-profile-v2.css');
 const home=read('library-items-v2.css');
 const profile=read('public-profile-v2.tsx');
 const tokens=read('project-grid-tokens-v2.css');
+const workspaceCss=read('workspace-v1.css');
 const card=read('project-card-v2.tsx');
 const menu=read('project-context-menu-v2.tsx');
 const menuCss=read('project-context-menu-v2.css');
@@ -54,4 +55,15 @@ test('shared grid tokens and menu CSS have one authoritative owner without drift
  assert.match(menuCss,/\.v2-context-menu\{/);
  assert.doesNotMatch(home,/\.v2-context-menu\{/);
  assert.doesNotMatch(css,/\.onece-profile-context-menu\{/);
+});
+
+test('T083 five 216px cards with four 32px gaps fit wide Home and Profile',()=>{
+ assert.equal(5*216+4*32,1208);
+ assert.match(tokens,/--onece-project-card-size:216px/);
+ assert.match(tokens,/--onece-project-grid-gap:32px/);
+ assert.match(tokens,/--onece-project-grid-max-width:1208px/);
+ assert.match(workspaceCss,/\.onece-v2-library \.beat-profile-content,\.onece-v2-library \.library-items\{width:100%;max-width:1320px/);
+ assert.match(css,/\.onece-public-profile\{width:min\(1320px,calc\(100% - 48px\)\)/);
+ assert.match(home,/\.beat-pack-grid\{display:flex;flex-wrap:wrap/);
+ assert.match(css,/\.onece-profile-projects\{display:flex;flex-wrap:wrap/);
 });
