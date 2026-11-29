@@ -1,11 +1,11 @@
 /* Shared geometry for the SAME ProjectCardV2 on Home and Public Profile.
    Changes here affect both views; never silently diverge their grids. */
 :root{
- --onece-project-card-size:216px;
- --onece-project-grid-gap:32px;
+ --onece-project-card-size:192px;
+ --onece-project-grid-gap:48px;
  --onece-project-mobile-gap:20px 14px;
- --onece-project-mobile-card-size:min(216px,calc((100% - 14px)/2));
- --onece-project-grid-max-width:1208px;
+ --onece-project-mobile-card-size:min(192px,calc((100% - 14px)/2));
+ --onece-project-grid-max-width:1152px;
  --onece-project-cover-radius:14px;
  --onece-project-title-size:14px;
 }
@@ -17,4 +17,25 @@
 @media(prefers-reduced-motion:reduce){
  .v2-project-openable{transition:none}
  .v2-project-openable:hover{transform:none}
+}
+
+/* Shared card artwork: a pack is square, a single beat is a vinyl/CD disc.
+   The artwork alone is rounded, leaving the overlapping Play button intact. */
+.onece-v2-library .v2-project-disc .v2-project-disc-media,
+.onece-profile-project-art.v2-project-disc .v2-project-disc-media{
+ position:relative;border-radius:50%;overflow:hidden;isolation:isolate;
+}
+.v2-project-disc .v2-project-disc-media::after{
+ content:"";position:absolute;z-index:1;pointer-events:none;
+ top:50%;left:50%;transform:translate(-50%,-50%);
+ width:32%;aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(circle,#141317 0 36%,#25242b 38% 68%,#101015 70% 100%);
+ box-shadow:0 0 0 1px #0008;
+}
+.v2-project-disc .v2-project-disc-media.is-cover-fallback{
+ background:radial-gradient(circle at 34% 25%,#39245c 0,#20172e 50%,#100e17 100%);
+}
+.v2-project-disc .v2-project-disc-media .v2-brand-fallback-logo{
+ width:68%;height:30%;margin-top:-21%;
+ object-fit:contain;filter:drop-shadow(0 1px 7px #a78bfa45);
 }

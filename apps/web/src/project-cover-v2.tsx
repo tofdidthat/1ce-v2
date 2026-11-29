@@ -59,7 +59,7 @@ export function useProjectCoverUrlV2(ownerId?:number|null,fileId?:number|null):s
 
 // One cover component across Library, Catalog, Saves and pack/beat details.
 // A missing or unauthorized image has the same fallback in every view.
-export default function ProjectCoverV2({ownerId,fileId,title,className,alt}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string}){
+export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;fallbackLogo?:boolean}){
  const src=useProjectCoverUrlV2(ownerId,fileId);
- return <div className={className}>{src?<img src={src} alt={alt??(title+' cover')}/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
+ return <div className={className+(!src?' is-cover-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
 }

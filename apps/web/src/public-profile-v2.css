@@ -53,11 +53,11 @@
 .onece-profile-project-art .v2-card-play.onece-profile-project-play{
  position:absolute;right:-8px;bottom:-8px;z-index:2;
  display:grid;place-items:center;width:44px;height:44px;padding:0;
- border:0;border-radius:15px;background:#292929;color:#fff;
- box-shadow:0 5px 14px #0005;cursor:pointer;
+ border:0;border-radius:14px;background:rgba(39,39,42,.94);color:#fff;
+ box-shadow:0 6px 16px #0005;cursor:pointer;
  transition:background .15s ease,transform .15s ease;
 }
-.onece-profile-project-art .v2-card-play.onece-profile-project-play svg{width:19px;height:19px}
+.onece-profile-project-art .v2-card-play.onece-profile-project-play svg{width:16px;height:16px}
 .onece-profile-project-art .v2-card-play.onece-profile-project-play:hover{background:#3a3a3a;transform:scale(1.04)}
 .onece-profile-project-art .v2-card-play.onece-profile-project-play:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
 

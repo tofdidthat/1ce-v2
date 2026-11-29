@@ -20,7 +20,7 @@ test('avatar moves down while Catalog/Saves/Following move up toward the referen
  assert.match(css,/\.onece-profile-tabs button svg\{width:24px;height:24px/);
  assert.match(css,/\.onece-profile-panel\{width:min\(520px,100%\);[^}]*padding:70px 0 38px/);
  assert.match(css,/\.onece-profile-project\{[^}]*width:var\(--onece-project-card-size\);min-width:0/);
- assert.match(tokens,/--onece-project-card-size:216px/);
+ assert.match(tokens,/--onece-project-card-size:192px/);
 });
 
 test('mobile keeps centered avatar and tabs with the Home two-card wrapping',()=>{
@@ -30,7 +30,7 @@ test('mobile keeps centered avatar and tabs with the Home two-card wrapping',()=
  assert.match(css,/@media\(max-width:600px\)\{/);
  assert.match(css,/\.onece-profile-projects\{gap:var\(--onece-project-mobile-gap\)\}/);
  assert.match(css,/\.onece-profile-projects>\.onece-profile-project\{flex:0 0 var\(--onece-project-mobile-card-size\)/);
- assert.match(tokens,/--onece-project-mobile-card-size:min\(216px,calc\(\(100% - 14px\)\/2\)\)/);
+ assert.match(tokens,/--onece-project-mobile-card-size:min\(192px,calc\(\(100% - 14px\)\/2\)\)/);
  assert.doesNotMatch(css,/\.onece-profile-projects\{display:grid/);
 });
 
