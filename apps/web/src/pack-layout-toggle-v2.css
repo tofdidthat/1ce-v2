@@ -68,6 +68,8 @@
  background:#27242c;color:#c0bac8;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-add-label{display:none}
+.onece-v2-library .v2-pack-detail .v2-pack-metadata{line-height:1.5;overflow-wrap:anywhere}
+.onece-v2-library .v2-pack-detail .v2-pack-metadata>span{white-space:nowrap}
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.v2-pack-track-body{
  grid-column:1/-1;grid-row:2;
  width:100%;min-height:0;height:100%;
