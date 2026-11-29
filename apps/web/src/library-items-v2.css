@@ -1072,3 +1072,42 @@
   margin-top:24px;
  }
 }
+
+/* T093 — The open pack uses the same gentle hover scale as Home/Profile.
+   Editing actions are owner-only and reuse the existing project dialog. */
+.onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve{
+ transition:transform 160ms ease-out;
+ transform-origin:center center;
+}
+.onece-v2-library .v2-pack-detail .v2-pack-cover-edit{
+ position:absolute;inset:0;z-index:2;display:block;
+ width:100%;height:100%;padding:0;margin:0;
+ border:0;border-radius:16px;background:transparent;
+ color:inherit;cursor:pointer;
+}
+.onece-v2-library .v2-pack-detail .v2-pack-cover-edit:focus-visible{
+ outline:2px solid #c4b5fd;outline-offset:4px;
+}
+.onece-v2-library .v2-pack-detail .v2-pack-title-edit{
+ display:inline;margin:0;padding:0;max-width:100%;
+ border:0;border-radius:0;background:transparent;color:inherit;
+ font:inherit;line-height:inherit;text-align:left;
+ overflow-wrap:anywhere;cursor:pointer;
+}
+.onece-v2-library .v2-pack-detail .v2-pack-title-edit:hover{text-decoration:underline}
+.onece-v2-library .v2-pack-detail .v2-pack-title-edit:focus-visible{
+ outline:2px solid #c4b5fd;outline-offset:3px;border-radius:3px;
+}
+@media(hover:hover) and (pointer:fine){
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:hover{
+  transform:scale(1.025);
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve{
+  transition:none;
+ }
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:hover{
+  transform:none;
+ }
+}
