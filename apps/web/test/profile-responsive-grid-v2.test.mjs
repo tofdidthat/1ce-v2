@@ -49,21 +49,50 @@ test('shared grid tokens and menu CSS have one authoritative owner without drift
  assert.match(card,/import '\.\/project-grid-tokens-v2.css'/);
  assert.match(menu,/import '\.\/project-context-menu-v2.css'/);
  assert.doesNotMatch(menu,/import '\.\/library-items-v2.css'/);
- for(const [key,value] of [['card-size','216px'],['grid-gap','32px'],['mobile-gap','20px 14px'],['grid-max-width','1208px'],['cover-radius','14px'],['title-size','14px']])
+ for(const [key,value] of [['card-size','192px'],['grid-gap','48px'],['mobile-gap','20px 14px'],['grid-max-width','1152px'],['cover-radius','14px'],['title-size','14px']])
   assert.ok(tokens.includes('--onece-project-'+key+':'+value),key);
- assert.match(tokens,/--onece-project-mobile-card-size:min\(216px,calc\(\(100% - 14px\)\/2\)\)/);
+ assert.match(tokens,/--onece-project-mobile-card-size:min\(192px,calc\(\(100% - 14px\)\/2\)\)/);
  assert.match(menuCss,/\.v2-context-menu\{/);
  assert.doesNotMatch(home,/\.v2-context-menu\{/);
  assert.doesNotMatch(css,/\.onece-profile-context-menu\{/);
 });
 
-test('T083 five 216px cards with four 32px gaps fit wide Home and Profile',()=>{
- assert.equal(5*216+4*32,1208);
- assert.match(tokens,/--onece-project-card-size:216px/);
- assert.match(tokens,/--onece-project-grid-gap:32px/);
- assert.match(tokens,/--onece-project-grid-max-width:1208px/);
+test('T088 five 192px cards with four 48px gaps fit wide Home and Profile',()=>{
+ assert.equal(5*192+4*48,1152);
+ assert.match(tokens,/--onece-project-card-size:192px/);
+ assert.match(tokens,/--onece-project-grid-gap:48px/);
+ assert.match(tokens,/--onece-project-grid-max-width:1152px/);
  assert.match(workspaceCss,/\.onece-v2-library \.beat-profile-content,\.onece-v2-library \.library-items\{width:100%;max-width:1320px/);
  assert.match(css,/\.onece-public-profile\{width:min\(1320px,calc\(100% - 48px\)\)/);
  assert.match(home,/\.beat-pack-grid\{display:flex;flex-wrap:wrap/);
  assert.match(css,/\.onece-profile-projects\{display:flex;flex-wrap:wrap/);
+});
+
+test('T088 shared card shapes keep packs square and render single beats as CD discs',()=>{
+ const covers=read('project-cover-v2.tsx');
+ const record=read('record-cover-v2.tsx');
+ const detail=read('single-beat-detail-v2.tsx');
+ const dock=read('player-dock-v2.tsx');
+ assert.match(card,/const disc=project.kind==='beat'/);
+ assert.match(card,/fallbackLogo=\{disc\}/);
+ assert.match(card,/disc\?' v2-project-disc'/);
+ assert.match(card,/disc\?' v2-project-disc-media'/);
+ assert.match(tokens,/\.v2-project-disc \.v2-project-disc-media::after\{/);
+ assert.match(tokens,/width:32%;aspect-ratio:1;border-radius:50%/);
+ assert.match(tokens,/\.onece-v2-library \.v2-project-disc \.v2-project-disc-media/);
+ assert.match(tokens,/\.onece-profile-project-art\.v2-project-disc \.v2-project-disc-media/);
+ assert.match(covers,/fallbackLogo=false/);
+ assert.match(covers,/fallbackLogo\?<img className="v2-brand-fallback-logo" src="\/1ce-logo\.png"/);
+ assert.match(record,/src="\/1ce-logo\.png" alt="1CE" className="v2-record-brand-logo"/);
+ assert.match(detail,/<RecordCoverV2 src=\{coverUrl\}/);
+ assert.match(dock,/<RecordCoverV2 src=\{coverUrl\}/);
+ assert.match(home,/\.v2-record-art\.is-brand-fallback img\.v2-record-brand-logo/);
+});
+test('T088 both card variants share the 44px rounded Play control',()=>{
+ assert.match(home,/\.beat-pack-art \.v2-card-play\{/);
+ assert.match(css,/\.onece-profile-project-art \.v2-card-play\.onece-profile-project-play\{/);
+ assert.match(home,/width:44px;height:44px;padding:0;\s*border:0;border-radius:14px;background:rgba\(39,39,42,\.94\)/);
+ assert.match(css,/width:44px;height:44px;padding:0;\s*border:0;border-radius:14px;background:rgba\(39,39,42,\.94\)/);
+ assert.match(card,/event\.stopPropagation\(\);onPlay\(\)/);
+ assert.match(card,/playing\?<PauseIcon\/>:<PlayIcon\/>/);
 });
