@@ -21,12 +21,13 @@
 
 /* Shared card artwork: a pack is square, a single beat is a vinyl/CD disc.
    The artwork alone is rounded, leaving the overlapping Play button intact. */
-.v2-project-disc .v2-project-disc-media{
+.onece-v2-library .v2-project-disc .v2-project-disc-media,
+.onece-profile-project-art.v2-project-disc .v2-project-disc-media{
  position:relative;border-radius:50%;overflow:hidden;isolation:isolate;
 }
 .v2-project-disc .v2-project-disc-media::after{
  content:"";position:absolute;z-index:1;pointer-events:none;
- top:50%;left:50%;transform:translate(-50%);
+ top:50%;left:50%;transform:translate(-50%,-50%);
  width:32%;aspect-ratio:1;border-radius:50%;
  background:radial-gradient(circle,#141317 0 36%,#25242b 38% 68%,#101015 70% 100%);
  box-shadow:0 0 0 1px #0008;
