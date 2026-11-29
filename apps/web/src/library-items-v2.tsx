@@ -626,7 +626,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }}/>;
  const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
-  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} error={packRemoveError?.packId===openedPack?.id?packRemoveError.message:actionError} onClose={()=>setOpenedBeat(null)}
+  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} error={packRemoveError&&openedPack&&packRemoveError.packId===openedPack.id?packRemoveError.message:actionError} onClose={()=>setOpenedBeat(null)}
   onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
   onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
   onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
