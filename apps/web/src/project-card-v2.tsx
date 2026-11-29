@@ -1,11 +1,12 @@
 import React from 'react';
 import ProjectCoverV2 from './project-cover-v2';
+import {useProjectMergeCardV2} from './project-merge-drag-v2';
 import './project-grid-tokens-v2.css';
 
 export type ProjectCardModel={id:string;kind:'beat'|'pack';title:string;cover_file_id?:number|null;owner_id?:number|null};
 type Props={
  id?:string;project:ProjectCardModel;ownerId?:number|null;variant:'library'|'profile';
- secondary:string;playing:boolean;spinning?:boolean;packCurrent?:boolean;onPlay?:()=>void;onOpen?:()=>void;
+ secondary:string;playing:boolean;spinning?:boolean;packCurrent?:boolean;mergeEnabled?:boolean;onPlay?:()=>void;onOpen?:()=>void;
  onContextMenu?:(event:React.MouseEvent<HTMLElement>)=>void;
  onPointerEnter?:(event:React.PointerEvent<HTMLElement>)=>void;
  onFocusCapture?:(event:React.FocusEvent<HTMLElement>)=>void;
@@ -16,24 +17,27 @@ function PauseIcon(){return <svg width="16" height="16" viewBox="0 0 24 24" fill
 
 // One behavioral card with two layout variants. Media loading and Play control
 // never belong to the owning view; only project actions/callbacks differ.
-export default function ProjectCardV2({id,project,ownerId,variant,secondary,playing,spinning,packCurrent,onPlay,onOpen,onContextMenu,onPointerEnter,onFocusCapture,tone=0,className=''}:Props){
+export default function ProjectCardV2({id,project,ownerId,variant,secondary,playing,spinning,packCurrent,mergeEnabled=false,onPlay,onOpen,onContextMenu,onPointerEnter,onFocusCapture,tone=0,className=''}:Props){
  const library=variant==='library';
  const disc=project.kind==='beat';
  const discSpinning=disc&&(spinning??playing);
  const sleevePlaying=!disc&&playing;
  const sleeveCurrent=!disc&&(packCurrent??playing);
+ const merge=useProjectMergeCardV2({kind:project.kind,id:project.id,title:project.title,ownerId:ownerId??project.owner_id??0},mergeEnabled);
  const art=<ProjectCoverV2 ownerId={ownerId??project.owner_id} fileId={project.cover_file_id} title={project.title} className={(library?'v2-item-cover':'onece-profile-project-cover')+(disc?' v2-project-disc-media':'')} alt={library?project.title+' cover':''} fallbackLogo={disc}/>;
  const play=onPlay?<button type="button" className={library?'v2-card-play':'v2-card-play onece-profile-project-play'} aria-label={(playing?'Pause ':'Play ')+project.title} title={playing?'Pause':'Play'} onClick={event=>{event.stopPropagation();onPlay()}}>{playing?<PauseIcon/>:<PlayIcon/>}</button>:null;
- return <article id={id} className={(library?'v2-library-card':'onece-profile-project')+(onOpen?' v2-project-openable':'')+(className?' '+className:'')}
-  onClick={onOpen?event=>{if(event.target instanceof Element&&!event.target.closest('button,[role=button]'))onOpen()}:undefined}
+ return <article id={id} className={(library?'v2-library-card':'onece-profile-project')+(onOpen?' v2-project-openable':'')+(merge.draggable?' v2-merge-card':'')+(merge.source?' v2-merge-source':'')+(merge.target?' v2-merge-target':'')+(className?' '+className:'')}
+  draggable={merge.draggable} data-v2-merge-key={merge.mergeKey} data-v2-merge-owner={merge.owner} data-v2-merge-kind={merge.kind} data-v2-merge-title={merge.title}
+  onDragStart={merge.onDragStart} onDragOver={merge.onDragOver} onDrop={merge.onDrop} onDragEnd={merge.onDragEnd} onTouchStart={merge.onTouchStart}
+  onClick={onOpen?event=>{if(merge.suppressClick())return;if(event.target instanceof Element&&!event.target.closest('button,[role=button]'))onOpen()}:undefined}
   onContextMenu={onContextMenu} onPointerEnter={onPointerEnter} onFocusCapture={onFocusCapture}>
   {library?
    <div className={'beat-pack-art beat-art-'+tone+(disc?' v2-project-disc':' v2-pack-sleeve')+(discSpinning||sleevePlaying?' is-spinning':'')+(sleevePlaying?' is-playing':'')+(sleeveCurrent?' is-current':'')+' v2-art-openable'} role="button" tabIndex={0}
-    onClick={onOpen} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}
-    aria-label={'Open '+project.kind+' '+project.title}>{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>
+    onClick={onOpen?()=>{if(!merge.suppressClick())onOpen()}:undefined} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}
+    aria-label={'Open '+project.kind+' '+project.title}>{merge.hint&&<span className="v2-merge-hint" aria-hidden="true">{merge.hint}</span>}{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>
    :<div className={'onece-profile-project-art'+(disc?' v2-project-disc':' v2-pack-sleeve')+(discSpinning?' is-spinning':'')+(sleevePlaying?' is-playing':'')+(sleeveCurrent?' is-current':'')+(onOpen?' v2-art-openable':'')} role={onOpen?'button':undefined}
     tabIndex={onOpen?0:undefined} aria-label={onOpen?'Open '+project.kind+' '+project.title:undefined}
-    onClick={onOpen} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}>{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>}
+    onClick={onOpen?()=>{if(!merge.suppressClick())onOpen()}:undefined} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}>{merge.hint&&<span className="v2-merge-hint" aria-hidden="true">{merge.hint}</span>}{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>}{art}{play}</div>}
   {library?<><div className="beat-pack-caption"><span className="v2-card-name">{project.title}</span></div><p>{secondary}</p></>
    :<div className="onece-profile-project-info"><strong>{project.title}</strong><span>{secondary}</span></div>}
  </article>;
