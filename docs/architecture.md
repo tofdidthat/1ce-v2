@@ -748,3 +748,10 @@ A green TypeScript build, a passing source-pattern test and a visually correct s
 
 - The desktop pack header's separate `v2-pack-header-surface::before` was too dark relative to the user's other 1CE pages. Keep the transparent fixed header surface, soft mask and 10px backdrop blur, but reduce only its pack-specific dark gradient/fallback opacity. Do not change the shared `HeaderV2` styling, fixed Back/Copy buttons, mobile <=680px fully-transparent headers, pack cover position, scroll, or player.
 - The web test verifies the reduced opacity and retained header controls/mobile behavior; verify the visual contrast in an authenticated pack after rollout.
+
+### T087 — Pack tracks scroll *beneath* the header (after PR #129)
+
+- Previous `overflow-y:auto` on `v2-pack-right` made the tracks scroll **only below** the header: the workspace main's 80px top padding, section clipping, and the grid's `overflow:hidden` clipped anything moving toward the fixed header before it could appear underneath it. A lighter header alone does not fix this geometry.
+- On desktop, reset the opened-pack main's top padding and put the same inset on its content section; expand the right-hand scrollport upward with a matching negative `margin-top` and positive `padding-top`. The initial title/Add tracks/list alignment remains unchanged at `scrollTop=0`, but scrolling allows tracks to move behind the fixed translucent/blurred header. Keep the cover outside this scrollport, fixed in its normal grid column; retain the invisible scrollbar and safe bottom spacing above the dock.
+- Scope the adjustment to `onece-pack-scroll-contained` only. At <=760px, reset the negative margin/positive padding and return the regular document flow; use the existing desktop/mobile header inset. Do not alter Back/Copy buttons, OAuth, uploads, drag-to-reorder, player, or R2/API flows.
+- Cover this in layout regression tests and verify in-browser by opening a 12+ track pack and scrolling the right-hand list until beat rows visually cross under the blurred header while the cover stays still.
