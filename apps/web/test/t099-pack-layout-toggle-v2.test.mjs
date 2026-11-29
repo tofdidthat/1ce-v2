@@ -71,7 +71,7 @@ test('T099 Samply mode keeps owner editing, track uploads and playback-specific 
  assert.match(page,/const packDetail=openedPack\?<div ref=\{packLayoutRoot\}/);
  assert.match(page,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
  assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.v2-pack-add-label\{display:none\}/);
- assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.library-pack-play-controls button,/);
+ assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.library-pack-play-controls\{/);
  assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.beat-track-list li:nth-child\(even\)/);
 });
 
@@ -94,12 +94,21 @@ test('T100 both layout modes share author, track count and real pack duration in
  assert.match(metadata,/\/api\/public\/profile\//);
  assert.match(workspace,/viewerName=\{account\?\.username/);
 });
-test('T100 Samply has a right-aligned group of equal dark circular icon-only controls',()=>{
- assert.match(layout,/grid-column:1;grid-row:2;justify-self:end/);
- assert.match(layout,/width:36px;min-width:36px;height:36px;min-height:36px/);
- assert.match(layout,/border:0;border-radius:50%;\s*background:#27242c/);
- assert.match(layout,/grid-column:2;grid-row:2;align-self:start;justify-self:end/);
+test('T101 Samply aligns the original Classic controls with the bottom of the cover',()=>{
+ const info=layout.match(/\.v2-pack-detail\.is-samply-layout \.v2-pack-right>\.library-pack-info\{([^}]*)\}/)?.[1];
+ assert.ok(info);
+ assert.match(info,/align-self:stretch/);
+ assert.match(info,/grid-template-rows:minmax\(0,1fr\) 44px/);
+ assert.match(layout,/grid-column:1;grid-row:2;justify-self:end;align-self:end/);
+ assert.match(layout,/align-items:flex-end/);
+ assert.match(layout,/grid-column:2;grid-row:2;align-self:end;justify-self:end/);
+ assert.match(original,/\.library-pack-play-controls \.library-pack-play\{\s*width:44px;height:44px;[\s\S]*?border:0;border-radius:15px;\s*background:#292929/);
+ assert.doesNotMatch(layout,/\.is-samply-layout \.library-pack-play-controls (?:button|\.library-pack-play)\s*[{,:]/);
+ assert.match(layout,/\.library-pack-add\[aria-label="Add tracks to pack"\]\{[\s\S]*?width:42px;min-width:42px;height:42px;[\s\S]*?border:0;[\s\S]*?background:transparent;color:#aaa4b2/);
  assert.match(layout,/\.v2-pack-add-label\{display:none\}/);
- assert.doesNotMatch(layout,/background:#f5f3ff|v2-pack-layout-play-label/);
+ assert.doesNotMatch(layout,/background:#f5f3ff|background:#27242c|v2-pack-layout-play-label/);
  assert.doesNotMatch(page,/v2-pack-layout-play-label/);
+ assert.match(page,/\{packLayout==='classic'&&packHeaderFeedback\}/);
+ assert.match(page,/\{packLayout==='samply'&&packHeaderFeedback\}/);
+ assert.match(layout,/grid-template-rows:minmax\(110px,auto\) auto/);
 });
