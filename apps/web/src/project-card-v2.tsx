@@ -18,16 +18,17 @@ function PauseIcon(){return <svg width="16" height="16" viewBox="0 0 24 24" fill
 // never belong to the owning view; only project actions/callbacks differ.
 export default function ProjectCardV2({id,project,ownerId,variant,secondary,playing,onPlay,onOpen,onContextMenu,onPointerEnter,onFocusCapture,tone=0,className=''}:Props){
  const library=variant==='library';
- const art=<ProjectCoverV2 ownerId={ownerId??project.owner_id} fileId={project.cover_file_id} title={project.title} className={library?'v2-item-cover':'onece-profile-project-cover'} alt={library?project.title+' cover':''}/>;
+ const disc=project.kind==='beat';
+ const art=<ProjectCoverV2 ownerId={ownerId??project.owner_id} fileId={project.cover_file_id} title={project.title} className={(library?'v2-item-cover':'onece-profile-project-cover')+(disc?' v2-project-disc-media':'')} alt={library?project.title+' cover':''} fallbackLogo={disc}/>;
  const play=onPlay?<button type="button" className={library?'v2-card-play':'v2-card-play onece-profile-project-play'} aria-label={(playing?'Pause ':'Play ')+project.title} title={playing?'Pause':'Play'} onClick={event=>{event.stopPropagation();onPlay()}}>{playing?<PauseIcon/>:<PlayIcon/>}</button>:null;
  return <article id={id} className={(library?'v2-library-card':'onece-profile-project')+(onOpen?' v2-project-openable':'')+(className?' '+className:'')}
   onClick={onOpen?event=>{if(event.target instanceof Element&&!event.target.closest('button,[role=button]'))onOpen()}:undefined}
   onContextMenu={onContextMenu} onPointerEnter={onPointerEnter} onFocusCapture={onFocusCapture}>
   {library?
-   <div className={'beat-pack-art beat-art-'+tone+' v2-art-openable'} role="button" tabIndex={0}
+   <div className={'beat-pack-art beat-art-'+tone+(disc?' v2-project-disc':'')+' v2-art-openable'} role="button" tabIndex={0}
     onClick={onOpen} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}
     aria-label={'Open '+project.kind+' '+project.title}>{art}{play}</div>
-   :<div className={'onece-profile-project-art'+(onOpen?' v2-art-openable':'')} role={onOpen?'button':undefined}
+   :<div className={'onece-profile-project-art'+(disc?' v2-project-disc':'')+(onOpen?' v2-art-openable':'')} role={onOpen?'button':undefined}
     tabIndex={onOpen?0:undefined} aria-label={onOpen?'Open '+project.kind+' '+project.title:undefined}
     onClick={onOpen} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}>{art}{play}</div>}
   {library?<><div className="beat-pack-caption"><span className="v2-card-name">{project.title}</span></div><p>{secondary}</p></>
