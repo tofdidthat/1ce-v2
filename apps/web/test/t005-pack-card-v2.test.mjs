@@ -290,7 +290,7 @@ test('T103 Classic retains author, track count and real pack duration in order',
 
 test('T103 only Classic remains, with the original pack Shuffle and direct track list',()=>{
  assert.match(details,/className="library-pack-shuffle" aria-label="Shuffle pack"/);
- assert.match(details,/const mixed=\[\.\.\.openedTracks\]\.sort\(\(\)=>Math\.random\(\)-\.5\);choose\(mixed\[0\],mixed,openedPack\.id\)/);
+ assert.match(details,/const mixed=\[\.\.\.openedTracks\]\.sort\(\(\)=>Math\.random\(\)-\.5\);choose\(mixed\[0\],mixed,openedPack\.id,openedPack\.cover_file_id\)/);
  assert.doesNotMatch(details,/packLayout|togglePackLayout|pack-detail-layout|is-samply-layout|v2-pack-track-body|pack-layout-toggle-v2/);
  assert.doesNotMatch(detailCss,/is-samply-layout|library-pack-layout-toggle|v2-pack-track-body/);
  assert.match(detailCss,/\.v2-pack-right>\.beat-track-list\{/);
