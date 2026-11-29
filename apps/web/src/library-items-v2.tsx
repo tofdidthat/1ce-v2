@@ -9,6 +9,7 @@ import {loadWaveform,useWaveform} from './player-waveform-v2';
 import {subscribeV2DataChanges,subscribeV2Resume} from './data-refresh-v2';
 import useProjectFlagsV2 from './project-flags-v2';
 import ProjectContextMenuV2 from './project-context-menu-v2';
+import SingleBeatDetailV2 from './single-beat-detail-v2';
 import ProjectCoverV2,{useProjectCoverUrlV2} from './project-cover-v2';
 import ProjectCardV2 from './project-card-v2';
 import CopyLinkIconV2 from './copy-link-icon-v2';
@@ -239,7 +240,12 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }catch(e){if(!controller.signal.aborted){setOpenedTracks([]);setPackError(e instanceof Error?e.message:'Unable to load pack')}}
   finally{if(!controller.signal.aborted)setPackLoading(false)}
  };
- useEffect(()=>{if(!openedBeat)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpenedBeat(null)};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close)},[openedBeat]);
+ useEffect(()=>{
+  if(!openedBeat||actionDialog)return;
+  const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpenedBeat(null)};
+  document.addEventListener('keydown',close);
+  return()=>document.removeEventListener('keydown',close);
+ },[openedBeat,actionDialog]);
 
  const waveBars=useWaveform(current?.audio_file_id??null,current?.owner_id??userId??null);
  const [queue,setQueue]=useState<PlaybackQueueTrackV2[]>([]);
@@ -268,15 +274,35 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{if(audioRef.current){audioRef.current.volume=volume;audioRef.current.muted=muted}},[volume,muted,current?.id]);
  useEffect(()=>{if(!popup)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setPopup(null)};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[popup]);
  const audioRef=useRef<HTMLAudioElement|null>(null);
+ const preparedTrack=useRef<string|null>(null);
  useEffect(()=>{onPlayerVisibility?.(Boolean(current));return ()=>onPlayerVisibility?.(false)},[Boolean(current),onPlayerVisibility]);
- useEffect(()=>{previewClock.resetTrack();const audio=audioRef.current;if(!audio||!current)return;audio.load();audio.play().then(()=>setPlaying(true)).catch(()=>{setPlaying(false);setPlayerError('Unable to play audio')})},[current?.owner_id,current?.id,current?.audio_file_id,previewClock]);
+ useEffect(()=>{
+  if(!openedBeat||current)return;
+  const track={...openedBeat,queue_pack_id:null};
+  preparedTrack.current=queueTrackKeyV2(track);
+  setPlayerError('');setQueue([track]);setCurrent(track);
+ },[openedBeat,current]);
+ useEffect(()=>{
+  previewClock.resetTrack();
+  const audio=audioRef.current;
+  if(!audio||!current){preparedTrack.current=null;return;}
+  audio.load();
+  if(preparedTrack.current===queueTrackKeyV2(current))return;
+  preparedTrack.current=null;
+  audio.play().then(()=>setPlaying(true)).catch(()=>{setPlaying(false);setPlayerError('Unable to play audio')});
+ },[current?.owner_id,current?.id,current?.audio_file_id,previewClock]);
  const toggle=()=>{const a=audioRef.current;if(!a)return;if(a.paused)a.play().then(()=>setPlaying(true)).catch(()=>setPlayerError('Unable to play audio'));else{a.pause();setPlaying(false)}};
  const choose=(beat:BeatItem,list:BeatItem[],packId:string|null=null)=>{
   const tracks:PlaybackQueueTrackV2[]=list.map(item=>({...item,queue_pack_id:packId}));
   const selected=tracks.find(item=>item.id===beat.id&&item.owner_id===beat.owner_id)||{...beat,queue_pack_id:packId};
   setPlayerError('');
   if(current?.id===selected.id&&current?.owner_id===selected.owner_id&&activePackId===packId){toggle();return;}
-  setActivePackId(packId);setQueue(appendDistinctQueueV2([],tracks));setElapsed(0);setDuration(0);setCurrent(selected);
+  setActivePackId(packId);setQueue(appendDistinctQueueV2([],tracks));setCurrent(selected);
+  if(preparedTrack.current===queueTrackKeyV2(selected)&&current?.audio_file_id===selected.audio_file_id){
+   if(audioRef.current?.paused)toggle();
+   return;
+  }
+  setElapsed(0);setDuration(0);
  };
  const addToQueue=(beat:BeatItem)=>{
   if(!current){choose(beat,[beat])}
@@ -470,7 +496,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }catch(error){if(!controller.signal.aborted)setPackUploadError(error instanceof Error?error.message:'Unable to add tracks')}
   finally{if(packUploadRef.current===controller){packUploadRef.current=null;setPackUploading(false);setPackUploadProgress('')}}
  };
- const renderBeatActions=(beat:BeatItem,position?:{x:number;y:number})=><ProjectContextMenuV2
+ const renderBeatActions=(beat:BeatItem,position:{x:number;y:number})=><ProjectContextMenuV2
   project={{...beat,kind:'beat'}} {...position} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
   onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
@@ -478,8 +504,16 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
   onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)} onAction={action=>{
    if(beat.owner_id!==userId)return;
-   if(!position)setOpenedBeat(null);
    showProjectAction(action,{...beat,kind:'beat'});
+  }}/>;
+ const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} owner={beat.owner_id===userId}
+  published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
+  playing={playing&&current?.id===beat.id&&current?.owner_id===beat.owner_id} error={actionError} onClose={()=>setOpenedBeat(null)}
+  onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
+  onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
+  onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
+  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)} onEdit={action=>{
+   if(beat.owner_id===userId)showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
@@ -510,7 +544,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{onHomePackVisibility?.(homePackPage);return()=>onHomePackVisibility?.(false)},[homePackPage,onHomePackVisibility]);
  const profilePackMessage=profilePackPage&&!openedPack?<div className="library-pack-detail v2-pack-detail"><button type="button" className="library-pack-back" aria-label="Back to Profile" onClick={closeProjectDetails}><ChevronLeft size={20}/></button>{detailPending?<p role="status">Loading project?</p>:<p role="alert">{detailError}</p>}</div>:null;
  return <section className={"beat-profile library-page onece-v2-library"+(!active&&!profilePackPage?" onece-library-inactive":"")}><div className="beat-profile-content"><div className="library-items">
-  {actionError&&<p role="alert" className="v2-library-status">{actionError}</p>}
+  {actionError&&!openedBeat&&<p role="alert" className="v2-library-status">{actionError}</p>}
   {flagsStatus==='loading'&&active&&<p className="v2-library-status">Loading Save and Publish actions…</p>}
   {flagsStatus==='error'&&active&&<div className="v2-library-status" role="alert">{flagsError}<button type="button" onClick={retryFlags}>Retry</button></div>}
   {error&&<div className="v2-library-status" role="alert">{error}<button type="button" onClick={()=>setLibraryRevision(v=>v+1)}>Retry</button></div>}
@@ -540,18 +574,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}
   project={actionDialog.project} action={actionDialog.action} packs={visibleData.packs} userId={userId}
   onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>}
- {openedBeat&&createPortal(<div className="beat-player-overlay v2-beat-overlay" role="dialog" aria-modal="true" aria-label={openedBeat.title} onClick={()=>setOpenedBeat(null)}>
-  <div className="beat-player-widget v2-beat-widget" onClick={e=>e.stopPropagation()}>
-   <button type="button" className="beat-player-close v2-beat-close" aria-label="Close player" onClick={()=>setOpenedBeat(null)}><X size={16} strokeWidth={1.8}/></button>
-   <div className="card v2-music-card">
-    <div className={'mask'+(playing&&current?.id===openedBeat.id?' is-playing':'')}><div className="spin"><ProjectCoverV2 ownerId={openedBeat.owner_id} fileId={openedBeat.cover_file_id} title={openedBeat.title} className="v2-item-cover"/></div><div className="hole"><div className="hole-inner"/></div></div>
-    <div className="info">
-     <div className="track-info"><p className="artist">1CE</p><h2 className="track">{openedBeat.title}</h2></div>
-     {renderBeatActions(openedBeat)}
-    </div>
-   </div>
-  </div>
- </div>,document.body)}
+ {openedBeat&&createPortal(renderSingleBeat(openedBeat),document.body)}
  {current&&createPortal(<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
   <PlayerDockV2 current={current} coverUrl={coverUrl} waveBars={waveBars} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
  </div>,document.body)}
