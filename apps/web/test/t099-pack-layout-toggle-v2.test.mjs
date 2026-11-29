@@ -70,7 +70,7 @@ test('T099 Samply mode keeps owner editing, track uploads and playback-specific 
  assert.match(page,/aria-label="Add tracks to pack"/);
  assert.match(page,/const packDetail=openedPack\?<div ref=\{packLayoutRoot\}/);
  assert.match(page,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
- assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.v2-pack-layout-play-label\{/);
- assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.library-pack-play-controls \.library-pack-play\{/);
+ assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.v2-pack-add-label\{display:none\}/);
+ assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.library-pack-play-controls button,/);
  assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.beat-track-list li:nth-child\(even\)/);
 });
