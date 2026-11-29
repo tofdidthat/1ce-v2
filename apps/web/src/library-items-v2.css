@@ -999,3 +999,57 @@
 /* Drag-and-drop is visible only while a file is over an editable pack. */
 .v2-pack-detail.v2-pack-dragging{outline:2px dashed #9b75ff;outline-offset:-5px;background:rgba(130,88,220,.07)}
 .v2-pack-drop-hint{margin:12px 0;padding:14px;text-align:center;border:1px dashed #9b75ff;border-radius:12px;color:#c8b5ff;background:rgba(130,88,220,.09);pointer-events:none}
+
+/* T083 — On desktop only the pack's right column scrolls. Back/Copy remain
+   fixed over the common header surface; the cover never participates in scroll. */
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail{
+ box-sizing:border-box;
+ grid-template-columns:minmax(0,400px) minmax(0,1fr);
+ grid-template-rows:minmax(0,1fr);
+ column-gap:48px;row-gap:0;
+ height:calc(100% - 24px);max-height:100%;
+ overflow:hidden;
+}
+.onece-pack-scroll-contained.onece-pack-player-visible .onece-v2-library .v2-pack-detail{
+ height:calc(100% - 94px);
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail .library-pack-cover{
+ grid-column:1;grid-row:1;align-self:start;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail>.v2-pack-right{
+ grid-column:2;grid-row:1;align-self:stretch;
+ box-sizing:border-box;display:flex;flex-direction:column;
+ min-width:0;min-height:0;height:100%;max-height:100%;
+ overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+ scrollbar-width:thin;scrollbar-color:#605a6c transparent;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-right:focus-visible{
+ outline:2px solid #a78bfa;outline-offset:-2px;border-radius:4px;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.library-pack-info{
+ flex:0 0 auto;display:flex;flex-direction:column;
+ min-width:0;margin:0;padding-right:6px;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.beat-track-list{
+ flex:0 0 auto;width:100%;min-width:0;
+ grid-column:auto;grid-row:auto;
+ margin:24px 0 0;padding:0 6px 0 0;
+}
+/* Keep the original stacked page scrolling on touch and narrow screens. */
+@media(max-width:760px){
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail,
+ .onece-pack-scroll-contained.onece-pack-player-visible .onece-v2-library .v2-pack-detail{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;
+  height:auto;max-height:none;overflow:visible;gap:24px;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail .library-pack-cover{
+  grid-column:1;grid-row:1;max-width:360px;justify-self:center;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail>.v2-pack-right{
+  grid-column:1;grid-row:2;align-self:start;height:auto;max-height:none;
+  overflow:visible;overscroll-behavior:auto;
+ }
+ .onece-pack-scroll-contained .onece-v2-library .v2-pack-right>.beat-track-list{
+  margin-top:24px;
+ }
+}
