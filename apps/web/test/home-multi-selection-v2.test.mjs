@@ -56,3 +56,20 @@ test('auto-scroll accelerates at both edges, stops in the center, and clamps out
  assert.ok(source.includes("window.removeEventListener('keydown',escape,true)"));
  assert.match(read('home-multi-selection-v2.css'),/\.v2-multi-count\{position:absolute/);
 });
+
+test('selection chrome is a neutral, non-interactive overlay without changing card geometry',()=>{
+ const css=read('home-multi-selection-v2.css');
+ const card=css.match(/\.v2-library-card\.v2-multi-selected::before\{([^}]+)\}/)?.[1]??'';
+ assert.match(card,/position:absolute/);
+ assert.match(card,/inset:-8px/);
+ assert.match(card,/z-index:-1/);
+ assert.match(card,/pointer-events:none/);
+ assert.match(card,/border:1px solid #ffffff30;border-radius:18px/);
+ assert.doesNotMatch(card,/backdrop-filter|transform:/);
+ assert.match(css,/\.v2-multi-selecting \.v2-library-card\{transform:none;transition:none\}/);
+ const marquee=css.match(/\.v2-multi-marquee\{([^}]+)\}/)?.[1]??'';
+ assert.match(marquee,/box-sizing:border-box;pointer-events:none/);
+ assert.match(marquee,/border:1px solid #ffffff45;border-radius:6px/);
+ assert.match(marquee,/linear-gradient\(150deg,#ffffff0c,#ffffff06\)/);
+ assert.doesNotMatch(marquee,/backdrop-filter/);
+});

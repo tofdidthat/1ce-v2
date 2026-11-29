@@ -1,9 +1,30 @@
-.v2-library-card.v2-multi-selected{outline:1px solid #ffffff65;outline-offset:4px;border-radius:12px;background:#ffffff0b}
+/* Selection chrome floats behind the existing artwork and captions.
+   It never changes the card's box, spacing or hit-test geometry. */
+.onece-v2-library .v2-library-card.v2-multi-selected{isolation:isolate}
+.onece-v2-library .v2-library-card.v2-multi-selected::before{
+ content:"";position:absolute;inset:-8px;z-index:-1;pointer-events:none;
+ border:1px solid #ffffff30;border-radius:18px;
+ background:linear-gradient(155deg,#ffffff12,#ffffff07);
+ box-shadow:inset 0 1px 0 #ffffff09;
+}
+@media(max-width:600px){
+ .onece-v2-library .v2-library-card.v2-multi-selected::before{inset:-5px;border-radius:16px}
+}
+/* Avoid hover zoom shifting the hit-test bounds while the rectangle moves. */
+.onece-v2-library .v2-multi-selecting .v2-library-card{transform:none;transition:none}
+
 .v2-library-card.v2-multi-drop-target .beat-pack-art{outline:2px solid #bdbdc5;outline-offset:4px}
 .onece-v2-library .v2-library-contents{position:relative}
 .v2-multi-count{position:absolute;top:10px;right:24px;font-size:12px;color:#a1a1a6;margin:0;pointer-events:none;text-align:right}
 .v2-multi-selecting,.v2-multi-selecting *{user-select:none!important}
-.v2-multi-marquee{position:fixed;z-index:12005;background:#ffffff12;border:1px solid #ffffff66;pointer-events:none}
+/* Low-opacity glass tint keeps the artwork legible while dragging.
+   No backdrop blur: it would obscure the projects being selected. */
+.v2-multi-marquee{
+ position:fixed;z-index:12005;box-sizing:border-box;pointer-events:none;
+ border:1px solid #ffffff45;border-radius:6px;
+ background:linear-gradient(150deg,#ffffff0c,#ffffff06);
+ box-shadow:inset 0 0 0 1px #ffffff05;
+}
 .v2-multi-menu{position:fixed;z-index:12030;box-sizing:border-box;width:min(240px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:7px;border:1px solid #ffffff24;border-radius:13px;background:#29292cf2;color:#ededee;box-shadow:0 14px 40px #0009;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);font:inherit;font-size:13px}
 .v2-multi-menu-summary{display:flex;align-items:center;gap:10px;padding:7px 8px}
 .v2-multi-menu-summary div{display:flex;flex-direction:column;gap:2px}
