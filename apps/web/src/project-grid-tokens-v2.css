@@ -46,21 +46,64 @@
  object-fit:contain;filter:none;
 }
 
-/* Spin the artwork only, not the card, button or title. Animations remain
-   mounted and paused between plays, preserving the angle when audio pauses. */
-@keyframes v2-playing-beat-disc-spin{
- from{transform:rotate(0deg)}
- to{transform:rotate(360deg)}
-}
+/* The disc uses exactly the angle calculated for RecordCoverV2 from the
+   real audio currentTime. No independent CSS animation, drift or reset on pause. */
 .v2-project-disc .v2-project-disc-media{
- animation:v2-playing-beat-disc-spin 9s linear infinite;
- animation-play-state:paused;
+ transform:rotate(0deg);
  transform-origin:center center;
 }
 .v2-project-disc.is-spinning .v2-project-disc-media{
- animation-play-state:running;
+ transform:rotate(var(--v2-record-rotation,0deg));
 }
 @media(prefers-reduced-motion:reduce){
- .v2-project-disc .v2-project-disc-media{animation:none}
+ .v2-project-disc.is-spinning .v2-project-disc-media{transform:none}
+}
+
+/* Square album sleeve with a partially revealed disc, matching the supplied
+   video reference. Cover art stays in front; play buttons stay clickable. */
+.v2-pack-sleeve{position:relative;isolation:isolate}
+.v2-pack-sleeve>.v2-pack-sleeve-record{
+ position:absolute;z-index:0;inset:0;
+ width:100%;aspect-ratio:1;pointer-events:none;border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#d6d3c9 0%,#b9beb6 50%,#6f7b77 82%,#353b39 100%);
+ box-shadow:inset 0 0 0 1px #e6e5de2c,0 4px 15px #0005;
+ transform:translateX(0);
+ transition:transform 550ms cubic-bezier(.2,.85,.2,1);
+}
+.v2-pack-sleeve>.v2-pack-sleeve-record::before{
+ content:"";position:absolute;inset:2%;border-radius:50%;
+ background:conic-gradient(from 12deg,#ffffff12 0deg,#414b422e 68deg,#fffffa35 145deg,#323c342a 240deg,#fffffa29 360deg);
+ box-shadow:inset 0 0 0 1px #dce2d623,inset 0 0 16px #18232138;
+ transform:rotate(0deg);
+}
+.v2-pack-sleeve.is-playing>.v2-pack-sleeve-record::before{
+ transform:rotate(var(--v2-record-rotation,0deg));
+}
+.v2-pack-sleeve> :is(.v2-item-cover,.onece-profile-project-cover){
+ position:relative;z-index:1;
+}
+.v2-pack-sleeve.is-playing>.v2-pack-sleeve-record,
+.v2-pack-sleeve:hover>.v2-pack-sleeve-record,
+.v2-pack-sleeve:focus-within>.v2-pack-sleeve-record{
+ transform:translateX(clamp(14px,2.6vw,38px));
+}
+/* The open pack shows the record peeking from its sleeve even at rest. */
+.onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve{
+ overflow:visible;
+}
+.onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve>.v2-pack-sleeve-record{
+ transform:translateX(clamp(14px,2.6vw,38px));
+}
+@media(max-width:600px){
+ .v2-pack-sleeve.is-playing>.v2-pack-sleeve-record,
+ .v2-pack-sleeve:hover>.v2-pack-sleeve-record,
+ .v2-pack-sleeve:focus-within>.v2-pack-sleeve-record,
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve>.v2-pack-sleeve-record{
+  transform:translateX(12px);
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .v2-pack-sleeve>.v2-pack-sleeve-record{transition:none}
+ .v2-pack-sleeve.is-playing>.v2-pack-sleeve-record::before{transform:none}
 }
 
