@@ -218,8 +218,8 @@ test('T097 reference positions align cover and right column 40px lower without m
  assert.match(workspaceCss,/--v2-pack-reference-top-offset:40px/);
  assert.match(workspaceCss,/--v2-pack-content-top:calc\(var\(--v2-pack-scroll-under-header\) \+ var\(--v2-pack-reference-top-offset\)\)/);
  assert.match(workspaceCss,/overflow:hidden;padding:var\(--v2-pack-content-top\) 24px 0/);
- assert.match(detailCss,/grid-template-columns:minmax\(0,400px\) minmax\(0,1fr\)/);
- assert.match(detailCss,/column-gap:48px/);
+ assert.match(detailCss,/grid-template-columns:minmax\(0,375px\) minmax\(0,1fr\)/);
+ assert.match(detailCss,/column-gap:40px/);
  assert.match(detailCss,/margin-top:calc\(-1 \* var\(--v2-pack-content-top\)\)/);
  assert.match(detailCss,/padding-top:var\(--v2-pack-content-top\)/);
  assert.match(detailCss,/height:calc\(100% \+ var\(--v2-pack-content-top\)\)/);
@@ -243,4 +243,27 @@ test('T097 opened pack record is completely hidden at rest/hover/pause and revea
  assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{transition:none\}/);
  assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack\.title\}/);
  assert.match(details,/aria-label=\{'Rename pack: '\+openedPack\.title\}/);
+});
+
+
+test('T098 open pack follows the actual reference cover/column proportions in every desktop layout rule',()=>{
+ const base=detailCss.match(/\.library-page \.library-pack-detail \{([^}]*)\}/);
+ const detail=detailCss.match(/\.onece-v2-library \.v2-pack-detail\{([^}]*)\}/);
+ const contained=detailCss.match(/\.onece-pack-scroll-contained \.onece-v2-library \.v2-pack-detail\{([^}]*)\}/);
+ assert.ok(base&&detail&&contained);
+ assert.match(base[1],/grid-template-columns: minmax\(0, 375px\) minmax\(0, 1fr\)/);
+ assert.match(base[1],/column-gap: 40px/);
+ assert.match(base[1],/max-width: 880px/);
+ assert.match(detail[1],/max-width:880px/);
+ assert.match(detail[1],/grid-template-columns:minmax\(0,375px\) minmax\(0,1fr\)/);
+ assert.match(detail[1],/column-gap:40px/);
+ assert.match(contained[1],/grid-template-columns:minmax\(0,375px\) minmax\(0,1fr\)/);
+ assert.match(contained[1],/column-gap:40px/);
+ assert.equal(375+40+465,880);
+ // Do not undo the playback-only sleeve, title/cover editing or scroll behavior.
+ assert.match(detailCss,/margin-top:calc\(-1 \* var\(--v2-pack-content-top\)\)/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(detailCss,/grid-template-columns:minmax\(0,1fr\);grid-template-rows:auto auto/);
+ assert.match(details,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
+ assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack.title\}/);
 });
