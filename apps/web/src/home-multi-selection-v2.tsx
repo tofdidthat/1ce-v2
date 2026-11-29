@@ -77,6 +77,7 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
  const close=()=>{if(!busy){setDialog(null);setError('')}};
  const submit=async()=>{
   if(!dialog||running.current||busy)return;
+  if(['create','add','publish','delete'].includes(dialog.action)&&dialog.projects.length>100){setError('Select up to 100 projects per batch.');return;}
   const controller=new AbortController();running.current=controller;setBusy(true);setError('');setProgress('');
   try{
    await run(dialog.action,dialog.projects,{title,target:dialog.target,signal:controller.signal,progress:value=>{if(!controller.signal.aborted)setProgress(value)}});
@@ -103,6 +104,7 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
  const onContextMenuCapture=(event:React.MouseEvent)=>{
   if(!enabled)return;
   const key=cardKey(event.target);
+  if(touchMode.current&&key){consume(event);return;} // The long-press gesture owns the Home touch context menu.
   if(key&&chosen.includes(key)&&chosen.length>1){consume(event);openMenu(snapshot(chosen),event.clientX,event.clientY);}
   else if(!touchMode.current){clear();}
  };
@@ -113,12 +115,12 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
   if(event.pointerType==='touch'&&key){
    touchCleanup.current?.();
    const start={x:event.clientX,y:event.clientY},pid=event.pointerId;
-   let timer:ReturnType<typeof setTimeout>;
+   let timer:ReturnType<typeof setTimeout>,held=false;
    const clean=()=>{clearTimeout(timer);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);touchCleanup.current=null};
    const move=(e:PointerEvent)=>{if(e.pointerId===pid&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)clean()};
-   const end=(e:PointerEvent)=>{if(e.pointerId===pid)clean()};
+   const end=(e:PointerEvent)=>{if(e.pointerId===pid){if(held)ignoreClick.current=Date.now()+500;clean()}};
    timer=setTimeout(()=>{
-    ignoreClick.current=Date.now()+900;
+    held=true;ignoreClick.current=Date.now()+900;
     if(chosen.includes(key)&&chosen.length>1)openMenu(snapshot(chosen),start.x,start.y);
     else if(!chosen.includes(key))toggle(key);
    },480);

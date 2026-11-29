@@ -22,3 +22,5 @@
 .v2-multi-drag-image .beat-pack-art:nth-child(2){left:9px;top:8px}
 .v2-multi-drag-image .beat-pack-art:nth-child(3){left:18px;top:16px}
 .v2-multi-drag-image>span{position:absolute;right:0;top:0;border-radius:999px;padding:4px 8px;background:#eee;color:#171719;font:600 12px sans-serif}
+
+@media(pointer:coarse){.v2-library-card[data-v2-home-project]{-webkit-touch-callout:none;user-select:none}}
