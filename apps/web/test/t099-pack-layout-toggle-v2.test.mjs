@@ -70,7 +70,36 @@ test('T099 Samply mode keeps owner editing, track uploads and playback-specific 
  assert.match(page,/aria-label="Add tracks to pack"/);
  assert.match(page,/const packDetail=openedPack\?<div ref=\{packLayoutRoot\}/);
  assert.match(page,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
- assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.v2-pack-layout-play-label\{/);
- assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.library-pack-play-controls \.library-pack-play\{/);
+ assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.v2-pack-add-label\{display:none\}/);
+ assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.library-pack-play-controls button,/);
  assert.match(layout,/\.v2-pack-detail\.is-samply-layout \.beat-track-list li:nth-child\(even\)/);
+});
+
+
+test('T100 both layout modes share author, track count and real pack duration in order',()=>{
+ const metadata=read('pack-detail-metadata-v2.ts');
+ const row=page.match(/<p className="v2-pack-metadata">([\s\S]*?)<\/p>/)?.[1];
+ assert.ok(row);
+ assert.ok(row.indexOf('packMetadata.author')<row.indexOf("'track':'tracks'"));
+ assert.ok(row.indexOf("'track':'tracks'")<row.indexOf('packMetadata.duration'));
+ assert.match(row,/packMetadata.duration\?\?'—:—'/);
+ assert.match(metadata,/media.preload='metadata'/);
+ assert.match(metadata,/media.crossOrigin='use-credentials'/);
+ assert.match(metadata,/\/api\/public\/audio\//);
+ assert.match(metadata,/for\(const track of tracks\)/);
+ assert.match(metadata,/total:complete\?total:null/);
+ assert.match(metadata,/return\(\)=>controller.abort\(\)/);
+ assert.match(metadata,/durationCache.current.clear\(\)/);
+ assert.doesNotMatch(metadata,/\.play\(/);
+ assert.match(metadata,/\/api\/public\/profile\//);
+ assert.match(workspace,/viewerName=\{account\?\.username/);
+});
+test('T100 Samply has a right-aligned group of equal dark circular icon-only controls',()=>{
+ assert.match(layout,/grid-column:1;grid-row:2;justify-self:end/);
+ assert.match(layout,/width:36px;min-width:36px;height:36px;min-height:36px/);
+ assert.match(layout,/border:0;border-radius:50%;\s*background:#27242c/);
+ assert.match(layout,/grid-column:2;grid-row:2;align-self:start;justify-self:end/);
+ assert.match(layout,/\.v2-pack-add-label\{display:none\}/);
+ assert.doesNotMatch(layout,/background:#f5f3ff|v2-pack-layout-play-label/);
+ assert.doesNotMatch(page,/v2-pack-layout-play-label/);
 });

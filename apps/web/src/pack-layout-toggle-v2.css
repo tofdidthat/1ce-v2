@@ -11,7 +11,7 @@
 .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle[aria-pressed="true"]{
  color:#a78bfa;
 }
-.onece-v2-library .v2-pack-detail .v2-pack-layout-play-label{display:none}
+
 
 /* Samply-inspired compact cover/header, full-width track list below. */
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout{
@@ -34,7 +34,7 @@
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
  grid-column:2;grid-row:1;
  align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;
- grid-template-rows:auto 44px;column-gap:10px;row-gap:14px;
+ grid-template-rows:auto 36px;column-gap:10px;row-gap:14px;
  width:100%;min-width:0;margin:0;padding:0;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-row{display:contents}
@@ -45,22 +45,31 @@
  font-size:clamp(22px,2.5vw,30px);line-height:1.13;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{
- grid-column:1;grid-row:2;justify-self:start;
+ grid-column:1;grid-row:2;justify-self:end;
  gap:10px;min-width:0;
 }
-.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-play{
- width:auto;min-width:88px;height:42px;padding:0 15px;border-radius:22px;
- display:flex;gap:8px;align-items:center;justify-content:center;
- background:#f5f3ff;color:#17131b;
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls button,
+.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add:not([disabled]){
+ width:36px;min-width:36px;height:36px;min-height:36px;padding:0;margin:0;
+ display:grid;place-items:center;border:0;border-radius:50%;
+ background:#27242c;color:#c0bac8;box-shadow:none;transform:none;
 }
-.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-layout-play-label{
- display:inline;font-weight:650;font-size:13px;
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls button:hover,
+.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add:not([disabled]):hover{
+ background:#37323e;color:#e0dbe6;transform:none;
+}
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-layout-toggle[aria-pressed="true"]{
+ color:#a78bfa;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{
- grid-column:2;grid-row:2;justify-self:end;
- width:auto;height:42px;min-height:42px;margin:0;padding:0 13px;
- border-radius:21px;white-space:nowrap;
+ grid-column:2;grid-row:2;align-self:start;justify-self:end;
+ width:36px;min-width:36px;height:36px;min-height:36px;padding:0;margin:0;
+ display:grid;place-items:center;border:0;border-radius:50%;
+ background:#27242c;color:#c0bac8;
 }
+.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-add-label{display:none}
+.onece-v2-library .v2-pack-detail .v2-pack-metadata{line-height:1.5;overflow-wrap:anywhere}
+.onece-v2-library .v2-pack-detail .v2-pack-metadata>span{white-space:nowrap}
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.v2-pack-track-body{
  grid-column:1/-1;grid-row:2;
  width:100%;min-height:0;height:100%;
@@ -122,14 +131,10 @@
  }
  .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{font-size:19px}
  .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;row-gap:6px;
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 36px;row-gap:8px;column-gap:8px;
  }
- .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{grid-column:1;grid-row:2}
- .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{
-  grid-column:1;grid-row:3;justify-self:start;margin:0;height:32px;min-height:32px;
-  padding:0 10px;
- }
- .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-play{min-width:76px;height:38px}
+ .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{grid-column:1;grid-row:2;gap:8px}
+ .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{grid-column:2;grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){
  .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{transition:none}
