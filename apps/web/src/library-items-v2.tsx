@@ -28,6 +28,7 @@ import PackTrackListV2 from './pack-track-list-v2';
 import {movePackTrackV2,savePackTrackOrderV2,syncPackPlaybackOrderV2} from './pack-track-order-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
 const api=import.meta.env.VITE_API_URL;
+const recordTurnSeconds=75;
 type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
@@ -249,7 +250,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   return()=>document.removeEventListener('keydown',close);
  },[openedBeat,actionDialog]);
 
- const waveBars=useWaveform(current?.audio_file_id??null,current?.owner_id??userId??null);
+ const waveBars=useWaveform(current?.audio_file_id??null,current?.owner_id??userId??null,userId);
  const [queue,setQueue]=useState<PlaybackQueueTrackV2[]>([]);
  const [playing,setPlaying]=useState(false);
  const [activePackId,setActivePackId]=useState<string|null>(null);
@@ -284,7 +285,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   const surfaces=playerSurfaces.current;
   if(!audio||!surfaces)return;
   let frame=0;
-  const paint=()=>surfaces.style.setProperty('--v2-record-rotation',((audio.currentTime%7)*360/7)+'deg');
+  const paint=()=>surfaces.style.setProperty('--v2-record-rotation',((audio.currentTime%recordTurnSeconds)*360/recordTurnSeconds)+'deg');
   const tick=()=>{paint();frame=requestAnimationFrame(tick);};
   paint();
   if(playing)frame=requestAnimationFrame(tick);
@@ -646,7 +647,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  {(openedBeat||current)&&createPortal(<div ref={playerSurfaces}>
  {openedBeat&&renderSingleBeat(openedBeat)}
  {current&&<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
-  <PlayerDockV2 current={current} coverUrl={coverUrl} waveBars={waveBars} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
+  <PlayerDockV2 current={current} coverUrl={coverUrl} waveBars={waveBars} viewerId={userId} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
  </div>}
  </div>,document.body)}
  {playerError&&!current&&createPortal(<p className="v2-player-error v2-player-notice" role="alert">{playerError}</p>,document.body)}

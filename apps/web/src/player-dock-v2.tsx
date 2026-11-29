@@ -4,6 +4,7 @@
 import React from 'react';
 import {Play,Pause,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X} from 'lucide-react';
 import RecordCoverV2 from './record-cover-v2';
+import DockWaveformV2 from './dock-waveform-v2';
 import {upcomingQueueV2,queueTrackKeyV2,type PlaybackQueueTrackV2} from './playback-queue-v2';
 
 type RepeatMode='off'|'all'|'one';
@@ -12,6 +13,7 @@ type Props={
  current:PlaybackQueueTrackV2;
  coverUrl:string;
  waveBars:number[];
+ viewerId?:number;
  elapsed:number;
  duration:number;
  playing:boolean;
@@ -41,13 +43,15 @@ type Props={
  SkipForwardIcon:React.ComponentType;
 };
 
-export default function PlayerDockV2({current,coverUrl,waveBars,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon}:Props){
+export default function PlayerDockV2({current,coverUrl,waveBars,viewerId,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon}:Props){
+ const progress=duration?elapsed/duration*100:0;
  return <>
   <div className="onece-global-player">
    <div className="onece-player-cover" aria-hidden="true"><RecordCoverV2 src={coverUrl} active/></div>
    <div className="onece-player-meta"><span className="onece-player-title" title={current.title}>{current.title}</span><span className="onece-player-author">1CE</span></div>
-   <div className="onece-player-wave" style={{'--played':(duration?elapsed/duration*100:0)+'%'} as React.CSSProperties}>
-    <div className={'onece-wave-bars'+(!waveBars.length?' is-loading':'')} aria-hidden="true">{waveBars.map((height,index)=><span key={index} className={index/waveBars.length*100<=(duration?elapsed/duration*100:0)?'is-played':''} style={{height:Math.max(2,height*34)+'px'}}/>)}</div><span className="onece-wave-cursor" aria-hidden="true"/>
+   <div className="onece-player-wave" style={{'--played':progress+'%'} as React.CSSProperties}>
+    <DockWaveformV2 key={viewerId??'anonymous'} trackKey={queueTrackKeyV2(current)+':'+current.audio_file_id} bars={waveBars} progress={progress}/>
+    <span className="onece-wave-cursor" aria-hidden="true"/>
     <input type="range" min="0" max={duration||1} step="0.1" value={Math.min(elapsed,duration||1)} disabled={!duration} aria-label="Playback position" onChange={e=>{if(audioRef.current)audioRef.current.currentTime=Number(e.target.value)}}/>
    </div>
    <div className="onece-player-time">{formatTime(elapsed)} <span>/</span> {formatTime(duration)}</div>

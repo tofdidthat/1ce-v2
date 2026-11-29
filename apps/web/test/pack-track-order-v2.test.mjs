@@ -26,6 +26,8 @@ test('moves one track in either direction without modifying the input',()=>{
 test('moves the dragged row vertically and shifts only the rows it crosses',()=>{
  const boxes=[{top:100,height:60},{top:160,height:60},{top:220,height:60}];
  assert.deepEqual(packTrackDragPositionV2(boxes,0,24),{offset:24,to:0});
+ assert.deepEqual(packTrackDragPositionV2(boxes,0,31),{offset:31,to:1});
+ assert.deepEqual(packTrackDragPositionV2(boxes,1,-31),{offset:-31,to:0});
  assert.deepEqual(packTrackDragPositionV2(boxes,0,78),{offset:78,to:1});
  assert.deepEqual(packTrackDragPositionV2(boxes,0,999),{offset:120,to:2});
  assert.deepEqual(packTrackDragPositionV2(boxes,2,-999),{offset:-120,to:0});

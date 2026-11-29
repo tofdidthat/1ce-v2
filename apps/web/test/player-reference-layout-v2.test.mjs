@@ -66,3 +66,14 @@ test('one persistent audio owner delegates only dock rendering and owner-scoped 
  assert.match(player,/useWaveform\(current\?\.audio_file_id/);
  assert.match(player,/loadWaveform\(b.audio_file_id,userId\)/);
 });
+
+test('records rotate at the measured pace and waveforms animate for the current track',()=>{
+ assert.match(player,/const recordTurnSeconds=75/);
+ assert.match(player,/audio\.currentTime%recordTurnSeconds/);
+ assert.match(dock,/<DockWaveformV2 key=\{viewerId\?\?'anonymous'\} trackKey=\{queueTrackKeyV2\(current\)\+':'\+current\.audio_file_id\}/);
+ assert.match(css,/@keyframes v2-wave-enter\{from\{clip-path:inset\(0 100% 0 0\)\}to\{clip-path:inset\(0\)\}\}/);
+ assert.match(css,/\.v2-track-following-pointer\{[^}]*opacity:\.82/);
+ const tracks=read('pack-track-list-v2.tsx');
+ assert.match(tracks,/active&&playing\s*\?<span className="v2-track-mini-wave" aria-hidden="true">/);
+ assert.match(css,/v2-track-mini-wave 760ms ease-in-out infinite alternate/);
+});

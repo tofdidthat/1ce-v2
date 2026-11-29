@@ -15,10 +15,13 @@ export type PackTrackBoxV2={top:number;height:number};
 export function packTrackDragPositionV2(boxes:PackTrackBoxV2[],from:number,delta:number){
  const source=boxes[from],last=boxes[boxes.length-1];
  const offset=Math.max(boxes[0].top-source.top,Math.min(delta,last.top+last.height-source.height-source.top));
- const center=source.top+source.height/2+offset;
+ const leadingEdge=source.top+(offset>0?source.height:0)+offset;
  let to=from;
- while(to>0&&center<=boxes[to-1].top+boxes[to-1].height/2)to--;
- while(to<boxes.length-1&&center>=boxes[to+1].top+boxes[to+1].height/2)to++;
+ if(offset<0){
+  while(to>0&&leadingEdge<=boxes[to-1].top+boxes[to-1].height/2)to--;
+ }else if(offset>0){
+  while(to<boxes.length-1&&leadingEdge>=boxes[to+1].top+boxes[to+1].height/2)to++;
+ }
  return {offset,to};
 }
 
