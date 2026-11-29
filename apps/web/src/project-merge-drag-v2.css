@@ -2,7 +2,7 @@
    Only a subtle scale and contextual hint appear during drag. */
 .v2-merge-card[draggable="true"]{cursor:grab}
 .v2-merge-card.v2-merge-source{opacity:.58}
-.v2-merge-card.v2-merge-target{
+.v2-project-openable.v2-merge-card.v2-merge-target{
  transform:scale(1.045);
  transition:transform 150ms ease-out;
 }
@@ -20,6 +20,10 @@
  background:#25202de8;color:#fff;border-radius:11px;
  box-shadow:0 12px 35px #000a;
 }
+.v2-merge-touch-art{display:grid;place-items:center;overflow:hidden;width:112px;height:112px;border-radius:10px;background:#1b1724}
+.v2-merge-touch-art.is-beat{border-radius:50%;background:transparent}
+.v2-merge-touch-art img{width:100%;height:100%;object-fit:cover}
+.v2-merge-touch-art .v2-brand-fallback-logo{object-fit:contain}
 .v2-merge-touch-preview strong{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .v2-merge-touch-preview small{color:#bdb2c9;font-size:11px}
 .v2-merge-dialog-overlay{
@@ -59,9 +63,9 @@
 }
 @media(max-width:600px){
  .v2-merge-feedback{right:16px;bottom:95px}
- .v2-merge-card.v2-merge-target{transform:scale(1.025)}
+ .v2-project-openable.v2-merge-card.v2-merge-target{transform:scale(1.025)}
 }
 @media(prefers-reduced-motion:reduce){
- .v2-merge-card.v2-merge-target{transform:none;transition:none}
+ .v2-project-openable.v2-merge-card.v2-merge-target{transform:none;transition:none}
  .v2-merge-touch-preview{transform:translate(-50%,-125%)}
 }
