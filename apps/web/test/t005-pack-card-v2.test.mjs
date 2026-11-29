@@ -248,7 +248,7 @@ test('T097 opened pack record is completely hidden at rest/hover/pause and revea
 
 test('T098 open pack follows the actual reference cover/column proportions in every desktop layout rule',()=>{
  const base=detailCss.match(/\.library-page \.library-pack-detail \{([^}]*)\}/);
- const detail=detailCss.match(/\.onece-v2-library \.v2-pack-detail\{([^}]*)\}/);
+ const detail=[...detailCss.matchAll(/\.onece-v2-library \.v2-pack-detail\{([^}]*)\}/g)].find(match=>match[1].includes('max-width:880px'));
  const contained=detailCss.match(/\.onece-pack-scroll-contained \.onece-v2-library \.v2-pack-detail\{([^}]*)\}/);
  assert.ok(base&&detail&&contained);
  assert.match(base[1],/grid-template-columns: minmax\(0, 375px\) minmax\(0, 1fr\)/);
