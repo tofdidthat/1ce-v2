@@ -71,8 +71,6 @@
 .onece-edit-error{font-size:12px;line-height:1.5;color:#ffadad;padding:8px 20px;margin:0}
 .onece-edit-picker-backdrop{z-index:1100}
 .onece-edit-picker[data-glass-dialog]{height:min(520px,calc(100dvh - 32px));overflow:hidden}
-.onece-edit-picker>header button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:12px;background:transparent;color:#e4dfe8;cursor:pointer}
-.onece-edit-picker>header button:hover:not(:disabled){background:transparent;color:#fff}
 .onece-edit-picker-search{display:flex;align-items:center;gap:10px;background:#10101299;padding:0 10px;border-radius:10px;color:#a1a1a6}
 .onece-edit-picker-search input{flex:1;min-width:0;height:45px;background:transparent;color:#f9f7fb;border:0;font:inherit;font-size:13px;outline:0}
 .onece-edit-picker-results{padding:12px 0 18px;overflow-y:auto;flex:1;min-height:0}

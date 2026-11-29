@@ -6,6 +6,7 @@ const menu=read('project-context-menu-v2.tsx');
 const home=read('library-items-v2.tsx');
 const profile=read('public-profile-v2.tsx');
 const dialog=read('project-action-dialog-v2.tsx');
+const glass=read('glass-dialog-v2.tsx');
 const stems=read('use-owned-stems-v2.ts');
 const download=read('owner-download-v2.ts');
 const zip=read('zip-archive-v2.ts');
@@ -43,7 +44,9 @@ test('stems action uses verified existing upload protocol and transactional owne
  assert.match(dialog,/downloadOwnedStemsV2\(stems.fileId,project.title\)/);
  assert.match(dialog,/canUploadStems&&<>/);
  assert.doesNotMatch(dialog,/removeStems|Remove attached stems/);
- assert.match(dialog,/type="file" accept=".zip,application\/zip"/);
+ assert.match(dialog,/<GlassFileInputV2 kind="stems" file=\{file\} disabled=\{busy\} onChange=\{setFile\}/);
+ assert.match(glass,/type="file"[^\n]*accept=\{kind==='cover'\?'\.jpg,\.jpeg,\.png,\.webp':'\.zip,application\/zip'\}/);
+ assert.match(glass,/!disabled&&event\.dataTransfer\.files\.length\)onChange\(event\.dataTransfer\.files\[0\]\)/);
 });
 test('pack ZIP uses Home owner manifest, original audio and optional private stems, preserving pack order',()=>{
  assert.match(download,/\/api\/library\/files\/pack-tracks\//);
