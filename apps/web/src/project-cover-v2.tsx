@@ -102,7 +102,7 @@ export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallb
  useLayoutEffect(()=>{
   const sleeve=root.current?.closest<HTMLElement>('.v2-pack-sleeve');
   sleeve?.style.removeProperty('--v2-pack-disc-color');
-  return()=>sleeve?.style.removeProperty('--v2-pack-disc-color');
+  return()=>{sleeve?.style.removeProperty('--v2-pack-disc-color');};
  },[src,ownerId,fileId]);
  const onCoverLoad=(event:React.SyntheticEvent<HTMLImageElement>)=>{
   const sleeve=root.current?.closest<HTMLElement>('.v2-pack-sleeve');
