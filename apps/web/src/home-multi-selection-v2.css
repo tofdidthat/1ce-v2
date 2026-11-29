@@ -1,0 +1,24 @@
+.v2-library-card.v2-multi-selected{outline:1px solid #ffffff65;outline-offset:4px;border-radius:12px;background:#ffffff0b}
+.v2-library-card.v2-multi-drop-target .beat-pack-art{outline:2px solid #bdbdc5;outline-offset:4px}
+.v2-multi-count{font-size:12px;color:#a1a1a6;margin:0 0 12px;text-align:right}
+.v2-multi-marquee{position:fixed;z-index:12005;background:#ffffff12;border:1px solid #ffffff66;pointer-events:none}
+.v2-multi-menu{position:fixed;z-index:12030;box-sizing:border-box;width:min(240px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:7px;border:1px solid #ffffff24;border-radius:13px;background:#29292cf2;color:#ededee;box-shadow:0 14px 40px #0009;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);font:inherit;font-size:13px}
+.v2-multi-menu-summary{display:flex;align-items:center;gap:10px;padding:7px 8px}
+.v2-multi-menu-summary div{display:flex;flex-direction:column;gap:2px}
+.v2-multi-menu strong{font-size:12px;font-weight:500}
+.v2-multi-menu small,.v2-multi-muted{color:#a1a1a6;font-size:12px;line-height:1.5}
+.v2-multi-stack{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#ffffff15;border:1px solid #ffffff28}
+.v2-multi-menu hr{margin:4px 2px;border:0;border-top:1px solid #ffffff14}
+.v2-multi-menu button{display:flex;align-items:center;gap:10px;min-height:32px;padding:6px 9px;width:100%;border:0;border-radius:6px;color:inherit;background:transparent;font:inherit;text-align:left;cursor:pointer}
+.v2-multi-menu button span:first-of-type{flex:1}
+.v2-multi-menu button svg{flex-shrink:0;color:#b9b9bf}
+.v2-multi-menu button:hover:not(:disabled),.v2-multi-menu button:focus-visible{background:#ffffff13;outline:none}
+.v2-multi-menu button.danger,.v2-multi-menu button.danger svg{color:#e58b90}
+.v2-multi-menu button:disabled{opacity:.45;cursor:not-allowed}
+.v2-multi-pack-options{max-height:220px;overflow:auto}
+.v2-multi-overlay{z-index:12040}
+.v2-multi-drag-image{position:fixed;left:-200px;top:0;width:120px;height:120px;pointer-events:none}
+.v2-multi-drag-image .beat-pack-art{position:absolute!important;width:84px!important;height:84px!important;min-height:0!important;aspect-ratio:1;overflow:hidden;border-radius:10px;box-shadow:0 4px 12px #0008}
+.v2-multi-drag-image .beat-pack-art:nth-child(2){left:9px;top:8px}
+.v2-multi-drag-image .beat-pack-art:nth-child(3){left:18px;top:16px}
+.v2-multi-drag-image>span{position:absolute;right:0;top:0;border-radius:999px;padding:4px 8px;background:#eee;color:#171719;font:600 12px sans-serif}

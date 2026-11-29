@@ -90,3 +90,28 @@ export async function downloadOwnedProjectV2(project:OwnedProjectV2,signal?:Abor
  const archive=await zipArchiveV2(entries,signal);
  saveBlobV2(archive,folder+'.zip');
 }
+
+/** One bounded archive of distinct original beats, including private stems. */
+export async function downloadOwnedSelectionV2(projects:readonly OwnedProjectV2[],signal?:AbortSignal,onProgress?:(message:string)=>void){
+ const unique=new Map<string,OwnedBeatFilesV2>();
+ for(const p of projects){
+  const beats=p.kind==='pack'?await packBeats(p.id,signal):[await ownedBeatFilesV2(p.id,signal)];
+  for(const beat of beats)if(!unique.has(beat.id))unique.set(beat.id,beat);
+  if(unique.size>100)throw Error('Select up to 100 distinct tracks for one ZIP.');
+ }
+ const entries:ZipEntryV2[]=[];let bytes=0,index=0;
+ for(const beat of unique.values()){
+  const label=String(++index).padStart(3,'0')+' - '+safeZipSegmentV2(beat.title);
+  onProgress?.('Downloading '+index+'/'+unique.size+'…');
+  const audio=await media(beat.audio_file_id,'audio',signal);bytes+=audio.blob.size;
+  if(bytes>750*1024*1024)throw Error('Selection exceeds 750 MB. Download fewer tracks.');
+  entries.push({name:label+'.'+audio.extension,body:audio.blob});
+  if(beat.stems_file_id){
+   const stems=await media(beat.stems_file_id,'stems',signal);bytes+=stems.blob.size;
+   if(bytes>750*1024*1024)throw Error('Selection exceeds 750 MB. Download fewer tracks.');
+   entries.push({name:'stems/'+label+'.zip',body:stems.blob});
+  }
+ }
+ onProgress?.('Building ZIP…');
+ saveBlobV2(await zipArchiveV2(entries,signal),'1CE selection.zip');
+}
