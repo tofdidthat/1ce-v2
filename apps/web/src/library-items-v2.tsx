@@ -687,6 +687,15 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onEdit={action=>{
    if(beat.owner_id===userId)showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
+ const packHeaderFeedback=openedPack?<>
+        {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
+        {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
+        {packRemoveError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packRemoveError.message}</p>}
+        {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
+        {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
+        {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}
+        {visibleImport?.retry&&<button type="button" className="library-pack-add" disabled={Boolean(packBusy)} onClick={visibleImport.retry}>Retry failed beats</button>}
+ </>:null;
  const packDetail=openedPack?<div ref={packLayoutRoot} className={"library-pack-detail v2-pack-detail"+(packLayout==='samply'?" is-samply-layout":"")+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
@@ -704,16 +713,11 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        </div>
        <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
        <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p className="v2-pack-metadata">{packMetadata.author&&<><span>{packMetadata.author}</span><span aria-hidden="true"> · </span></>}<span>{packLoading?openedPack.track_count:openedTracks.length} {(packLoading?openedPack.track_count:openedTracks.length)===1?'track':'tracks'}</span><span aria-hidden="true"> · </span><span title={packMetadata.duration===null?'Total duration unavailable':'Total duration'}>{packMetadata.duration??'—:—'}</span></p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-layout-toggle" aria-label={packLayout==='classic'?'Switch to Samply-style layout':'Switch to classic layout'} title={packLayout==='classic'?'Samply-style layout':'Classic layout'} aria-pressed={packLayout==='samply'} onClick={togglePackLayout}>{packLayout==='classic'?<LayoutGrid size={19}/>:<Columns2 size={19}/>}</button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" aria-label="Add tracks to pack" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span className="v2-pack-add-label">Add tracks</span></button>
-        {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
-        {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
-        {packRemoveError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packRemoveError.message}</p>}
-        {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
-        {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
-        {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}
-        {visibleImport?.retry&&<button type="button" className="library-pack-add" disabled={Boolean(packBusy)} onClick={visibleImport.retry}>Retry failed beats</button>}
+        {packLayout==='classic'&&packHeaderFeedback}
        </header>
        {canEditOpenedPack&&<input ref={packFileInput} type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple hidden onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';void addPackFiles(files)}}/>}
        <div className="v2-pack-track-body" tabIndex={packLayout==='samply'?0:-1}>
+       {packLayout==='samply'&&packHeaderFeedback}
        {packDragging&&canEditOpenedPack&&<div className="v2-pack-drop-hint" role="status">Drop MP3 or WAV files to add tracks</div>}
        {packUploading&&<p className="v2-library-status" role="status">{packUploadProgress||'Adding tracks…'}</p>}
        {packUploadError&&<p className="v2-library-status" role="alert">{packUploadError}</p>}
