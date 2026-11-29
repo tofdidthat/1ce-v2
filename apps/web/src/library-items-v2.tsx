@@ -24,6 +24,8 @@ import {appendDistinctQueueV2,upcomingQueueV2,queueTrackKeyV2,nextQueueTrackV2,n
 import ProjectActionDialogV2,{type ContextProject,type ProjectAction,type ChangedProject} from './project-action-dialog-v2';
 import {findOwnProjectV2,OwnedPackCacheV2} from './owned-pack-cache-v2';
 import {addFilesToOwnedPack,isAudioFileDrag} from './pack-drop-upload-v2';
+import PackTrackListV2 from './pack-track-list-v2';
+import {movePackTrackV2,savePackTrackOrderV2,syncPackPlaybackOrderV2} from './pack-track-order-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
 const api=import.meta.env.VITE_API_URL;
 type BeatItem = LibraryBeatV2;
@@ -478,7 +480,54 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  };
  const canEditOpenedPack=Boolean(openedPack&&userId&&openedPack.owner_id===userId);
  const visibleImport=openedPack&&packImport?.pack.id===openedPack.id?packImport:null;
- const packBusy=packUploading||visibleImport?.pending;
+ const packOrderRequest=useRef<AbortController|null>(null);
+ const [packOrderPending,setPackOrderPending]=useState(false);
+ const [packOrderError,setPackOrderError]=useState<{packId:string;message:string}|null>(null);
+ useEffect(()=>{
+  setPackOrderError(null);
+  return ()=>{
+   if(!packOrderRequest.current)return;
+   ownPackCache.current.clear();
+   packOrderRequest.current.abort();
+  };
+ },[openedPack?.id,openedPack?.owner_id,userId]);
+ const packBusy=packUploading||visibleImport?.pending||packOrderPending;
+ const reorderOpenedPack=async(fromId:string,toId:string)=>{
+  const pack=openedPack;
+  if(!pack||!canEditOpenedPack||packBusy||packOrderRequest.current||packUploadRef.current)return;
+  const next=movePackTrackV2(openedTracks,fromId,toId);
+  if(next===openedTracks)return;
+  const ids=next.map(track=>track.id);
+  const controller=new AbortController();
+  packOrderRequest.current=controller;
+  setPackOrderPending(true);setPackOrderError(null);
+  const applyOrder=(tracks:BeatItem[])=>{
+   if(controller.signal.aborted)return;
+   // A cached pack can already be open while its original read is in flight.
+   packRequest.current?.abort();
+   if(detailOrigin==='profile')detailRequest.current?.abort();
+   ownPackCache.current.clear();
+   ownPackCache.current.put(userId,pack.owner_id,pack.id,tracks,ownPackCache.current.token());
+   setOpenedTracks(tracks);
+   setQueue(queue=>syncPackPlaybackOrderV2(queue,pack.owner_id,pack.id,tracks.map(track=>track.id)));
+  };
+  try{
+   await savePackTrackOrderV2(pack.id,openedTracks.map(track=>track.id),ids,controller.signal);
+   applyOrder(next);
+  }catch(error){
+   if(controller.signal.aborted)return;
+   ownPackCache.current.clear();
+   const refreshed=await fetchLibraryPackTracksV2(pack,controller.signal).catch(()=>null);
+   if(controller.signal.aborted)return;
+   if(refreshed){
+    applyOrder(refreshed);
+    if(refreshed.length===ids.length&&refreshed.every((beat,index)=>beat.id===ids[index]))return;
+   }
+   setPackOrderError({packId:pack.id,message:error instanceof Error?error.message:'Unable to save the track order'});
+  }finally{
+   if(packOrderRequest.current===controller){packOrderRequest.current=null;setPackOrderPending(false);}
+  }
+ };
  const addPackFiles=async(files:File[])=>{
   const pack=openedPack;
   if(!pack||!canEditOpenedPack||packBusy||packUploadRef.current||!files.length)return;
@@ -527,6 +576,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        </div>
        <div className="library-pack-cover beat-art-0"><ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/></div>
        <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
+        {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
+        {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
         {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
         {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
         {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}
@@ -536,7 +587,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        {packDragging&&canEditOpenedPack&&<div className="v2-pack-drop-hint" role="status">Drop MP3 or WAV files to add tracks</div>}
        {packUploading&&<p className="v2-library-status" role="status">{packUploadProgress||'Adding tracks…'}</p>}
        {packUploadError&&<p className="v2-library-status" role="alert">{packUploadError}</p>}
-       {packLoading?<p className="v2-library-status">Loading beats…</p>:packError?<p role="alert">{packError}</p>:<ol className="beat-track-list">{openedTracks.map((beat,index)=><li key={beat.id} onContextMenu={e=>showBeatMenu(e,beat)} className={current?.id===beat.id&&current?.owner_id===beat.owner_id?'beat-track-active':''}><button type="button" className="beat-track-play" onClick={()=>choose(beat,openedTracks,openedPack.id)} aria-label={(current?.id===beat.id&&playing?'Pause ':'Play ')+beat.title}><span className="beat-track-number">{current?.id===beat.id&&playing?'▥':index+1}</span><span><strong>{beat.title}</strong></span></button><div className="beat-track-menu"><button type="button" aria-label={'Open '+beat.title} onClick={()=>setOpenedBeat(beat)}>•••</button></div></li>)}</ol>}
+       {packLoading?<p className="v2-library-status">Loading beats…</p>:packError?<p role="alert">{packError}</p>:
+        <PackTrackListV2 key={openedPack.id} tracks={openedTracks} current={current} playing={playing}
+         reorderDisabled={Boolean(packBusy)} onReorder={canEditOpenedPack?reorderOpenedPack:undefined}
+         onPlay={beat=>choose(beat,openedTracks,openedPack.id)} onOpen={setOpenedBeat} onMenu={showBeatMenu}/>}
       </div>:null;
  const profilePackPage=Boolean(profileRouteKey!==null&&detailOrigin==='profile'&&((openRequest?.kind==='pack'&&(detailPending||detailError))||openedPack));
  useEffect(()=>{onProfilePackVisibility?.(profilePackPage);return()=>onProfilePackVisibility?.(false)},[profilePackPage,onProfilePackVisibility]);
