@@ -296,12 +296,18 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   const surfaces=playerSurfaces.current;
   if(!audio||!surfaces)return;
   let frame=0;
-  const paint=()=>surfaces.style.setProperty('--v2-record-rotation',((audio.currentTime%recordTurnSeconds)*360/recordTurnSeconds)+'deg');
+  // Single source of rotation for the dock, beat detail, Home and Profile cards.
+  // All views read the same angle from the actual HTMLAudioElement.currentTime.
+  const paint=()=>{
+   const angle=((audio.currentTime%recordTurnSeconds)*360/recordTurnSeconds)+'deg';
+   surfaces.style.setProperty('--v2-record-rotation',angle);
+   document.documentElement.style.setProperty('--v2-record-rotation',angle);
+  };
   const tick=()=>{paint();frame=requestAnimationFrame(tick);};
   paint();
   if(playing)frame=requestAnimationFrame(tick);
   audio.addEventListener('timeupdate',paint);
-  return()=>{cancelAnimationFrame(frame);audio.removeEventListener('timeupdate',paint);};
+  return()=>{cancelAnimationFrame(frame);audio.removeEventListener('timeupdate',paint);document.documentElement.style.removeProperty('--v2-record-rotation');};
  },[current?.owner_id,current?.id,current?.audio_file_id,playing]);
  const preparedTrack=useRef<string|null>(null);
  useEffect(()=>{onPlayerVisibility?.(Boolean(current));return ()=>onPlayerVisibility?.(false)},[Boolean(current),onPlayerVisibility]);
@@ -601,7 +607,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         <button type="button" className="library-settings onece-profile-nav-copy" aria-label="Copy pack link" title="Copy pack link" onClick={()=>void copyOpenedPackLink(openedPack)}><CopyLinkIconV2 size={22}/></button>
         {packCopyStatus?.packId===openedPack.id&&<span className="onece-profile-copy-status" role="status">{packCopyStatus.message}</span>}
        </div>
-       <div className="library-pack-cover beat-art-0"><ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/></div>
+       <div className={'library-pack-cover beat-art-0 v2-pack-sleeve'+(activePackId===openedPack.id&&current?.owner_id===openedPack.owner_id&&playing?' is-playing':'')}><span className="v2-pack-sleeve-record" aria-hidden="true"/><ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/></div>
        <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
        <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
         {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
@@ -635,9 +641,9 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents">
     <div className="beat-pack-grid">
-     {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} playing={activePackId===p.id&&playing}
+     {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
-     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className="beat-single-card" project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} playing={current?.id===b.id&&playing} spinning={playing&&current?.id===b.id&&(current?.owner_id??userId)===(b.owner_id??userId)}
+     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className="beat-single-card" project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} playing={current?.id===b.id&&playing} spinning={!!current&&current.id===b.id&&(current.owner_id??userId)===(b.owner_id??userId)}
        onContextMenu={e=>showBeatMenu(e,b)} onOpen={()=>{setDetailOrigin('home');setOpenedPack(null);setOpenedBeat(b)}} onPlay={()=>choose(b,[b])}
        onPointerEnter={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}
        onFocusCapture={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}/>)}
