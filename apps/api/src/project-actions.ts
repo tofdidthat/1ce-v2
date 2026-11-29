@@ -97,6 +97,64 @@ async function attach(c:QueryableV2,targetId:string,beatIds:string[]):Promise<nu
  }
  return added;
 }
+type BatchProjectV2={kind:ProjectKindV2;id:string};
+function batchProjects(value:unknown):BatchProjectV2[]|null{
+ if(!Array.isArray(value)||value.length<1||value.length>100)return null;
+ const projects:BatchProjectV2[]=[];
+ const seen=new Set<string>();
+ for(const item of value){
+  if(!item||typeof item!=='object'||!['beat','pack'].includes(item.kind)||typeof item.id!=='string'||!uuid.test(item.id))return null;
+  const id=item.id.toLowerCase(),key=item.kind+':'+id;
+  if(seen.has(key))return null;
+  seen.add(key);projects.push({kind:item.kind,id});
+ }
+ return projects;
+}
+async function batchProjectAction(pool:TxPoolV2,owner:number,body:Record<string,unknown>|null|undefined){
+ const projects=batchProjects(body?.projects),action=body?.action;
+ const title=typeof body?.title==='string'?body.title.trim():'';
+ const target=typeof body?.targetPackId==='string'?body.targetPackId.toLowerCase():'';
+ if(!projects||!['create','add','publish','delete'].includes(action as string)||
+  (action==='create'&&(!title||title.length>180))||
+  (action==='add'&&(!uuid.test(target)||projects.some(p=>p.kind==='pack'&&p.id===target))))
+  return result(400,{error:'Invalid project selection or action'});
+ return transaction(pool,owner,async c=>{
+  for(const project of projects)if(!await ownerProject(c,project.kind,project.id,owner))return result(404,{error:'A selected project is unavailable'});
+  if(action==='publish'){
+   for(const p of projects)await c.query('INSERT INTO v2_public_projects(user_id,kind,project_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[owner,p.kind,p.id]);
+   return result(200,{published:projects.length});
+  }
+  if(action==='delete'){
+   // Explicit beats first, so a selected pack cannot implicitly trash a beat
+   // that was also explicitly selected. All owner checks happen before writes.
+   const candidates=new Set<string>();
+   for(const p of projects)for(const id of await sourceBeats(c,p.kind,p.id,owner))candidates.add(id);
+   for(const p of [...projects].sort((a,b)=>Number(a.kind==='pack')-Number(b.kind==='pack')))
+    if(!await moveProjectToTrash(c,{owner,...p}))return result(409,{error:'A selected project changed; nothing was moved'});
+   const removed=candidates.size?(await c.query('SELECT id FROM library_beats WHERE user_id=$1 AND id=ANY($2::uuid[]) AND deleted_at IS NOT NULL',[owner,[...candidates]])).rows.map(row=>String(row.id)):[];
+   return result(200,{trashed:projects.length,trashedBeatIds:removed,restoreDays:30});
+  }
+  const beats=new Set<string>();
+  for(const p of projects){
+   const ids=await sourceBeats(c,p.kind,p.id,owner);
+   if(!ids.length)return result(409,{error:'A selected project is empty or unavailable'});
+   for(const id of ids)beats.add(id);
+   if(beats.size>100)return result(400,{error:'A pack cannot contain more than 100 tracks'});
+  }
+  if(action==='create'){
+   const id=randomUUID();
+   await c.query('INSERT INTO library_packs(id,user_id,title,cover_file_id) VALUES($1,$2,$3,NULL)',[id,owner,title]);
+   await attach(c,id,[...beats]);
+   return result(201,{id,title,track_count:beats.size});
+  }
+  if(!await ownerProject(c,'pack',target,owner))return result(404,{error:'Target pack not found'});
+  const members=await c.query('SELECT beat_id FROM library_pack_beats WHERE pack_id=$1',[target]);
+  const unique=new Set([...members.rows.map(x=>String(x.beat_id)),...beats]);
+  if(unique.size>100)return result(400,{error:'A pack cannot contain more than 100 tracks'});
+  const added=await attach(c,target,[...beats]);
+  return result(200,{id:target,added,track_count:unique.size});
+ });
+}
 function orderedBeatIds(value:unknown):string[]|null{
  if(!Array.isArray(value)||value.length<2||value.length>100||!value.every(id=>typeof id==='string'&&uuid.test(id)))return null;
  const ids=value.map(id=>id.toLowerCase());
@@ -180,6 +238,12 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
  let body:Record<string,unknown>|null|undefined;
  if(req.method!=='DELETE'){
   try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
+ }
+ // POST /api/library/projects/batch — owner-scoped, bounded, atomic.
+ if(req.method==='POST'&&parts.length===4&&parts[3]==='batch'){
+  if(req.headers['content-type']?.split(';')[0]!=='application/json'){send(res,415,{error:'Expected application/json'});return true;}
+  const response=await batchProjectAction(pool,owner,body);
+  send(res,response.status,response.data);return true;
  }
  // DELETE /api/library/projects/pack/:packId/beat/:beatId
  // Unlink a member, never delete its audio/cover/stems or alter its other packs.

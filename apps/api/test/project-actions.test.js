@@ -20,7 +20,7 @@ function fixture({owner=1,missing=false,missingSecond=false,badCover=false,missi
    if(sql==='BEGIN'||sql==='COMMIT'||sql==='ROLLBACK')return {rowCount:0,rows:[]};
    if(sql.includes('FOR UPDATE')){
     const type=sql.includes('library_beats')?'beat':'pack';
-    const correct=Number(args[1])===owner&&(!missing)&&(type==='beat'?args[0]===beat:args[0]===pack||args[0]===pack2);
+    const correct=Number(args[1])===owner&&(!missing)&&(type==='beat'?(args[0]===beat||args[0]===second&&!missingSecond):args[0]===pack||args[0]===pack2);
     return {rowCount:correct?1:0,rows:correct?[rows[type]]:[]};
    }
    if(sql.startsWith("SELECT id FROM library_files")){
@@ -338,4 +338,35 @@ test('pack audio rejects unverified media, trashed beats and full packs atomical
   assert.equal(db.calls.some(c=>c.sql.startsWith('INSERT INTO library_pack_beats')),false);
   assert.equal(db.calls.at(-2).sql,'ROLLBACK');
  }
+});
+
+test('batch pack creation flattens overlaps once and preserves originals',async()=>{
+ const db=fixture();
+ const out=await invoke(db,'POST','batch',{action:'create',title:'Batch',projects:[{kind:'beat',id:beat},{kind:'pack',id:pack}]});
+ assert.equal(out.status,201);assert.equal(out.body.track_count,2);
+ assert.deepEqual(db.calls.filter(x=>x.sql.startsWith('INSERT INTO library_pack_beats')).map(x=>x.args[1]),[beat,second]);
+ assert.equal(db.calls.some(x=>x.sql.startsWith('INSERT INTO library_files')),false);
+ assert.equal(db.calls.at(-2).sql,'COMMIT');
+});
+test('batch validates every owner before mutating and rejects repeated or self-target projects',async()=>{
+ const db=fixture({missingSecond:true});
+ const projects=[{kind:'beat',id:beat},{kind:'beat',id:second}];
+ for(const action of ['create','publish','delete']){
+  const out=await invoke(db,'POST','batch',{action,title:'Batch',projects});
+  assert.equal(out.status,404);assert.equal(db.calls.at(-2).sql,'ROLLBACK');
+ }
+ assert.equal(db.calls.some(x=>/^(INSERT|UPDATE|DELETE) /.test(x.sql)),false);
+ assert.equal((await invoke(db,'POST','batch',{action:'create',title:'Batch',projects:[projects[0],projects[0]]})).status,400);
+ assert.equal((await invoke(db,'POST','batch',{action:'add',targetPackId:pack,projects:[{kind:'pack',id:pack}]})).status,400);
+});
+test('batch add respects existing memberships; publish is idempotent; trash uses existing revocation path',async()=>{
+ const db=fixture({members:[{beat_id:beat,position:0}]});
+ const projects=[{kind:'beat',id:beat},{kind:'beat',id:second}];
+ const add=await invoke(db,'POST','batch',{action:'add',targetPackId:pack,projects});
+ assert.equal(add.status,200);assert.equal(add.body.added,1);
+ assert.equal((await invoke(db,'POST','batch',{action:'publish',projects})).status,200);
+ assert.equal(db.calls.filter(x=>x.sql.includes('INSERT INTO v2_public_projects')&&x.sql.includes('ON CONFLICT DO NOTHING')).length,2);
+ assert.equal((await invoke(db,'POST','batch',{action:'delete',projects})).status,200);
+ assert.equal(db.calls.filter(x=>x.sql.includes('SET deleted_at=now()')).length,2);
+ assert.equal(db.calls.some(x=>x.sql.startsWith('DELETE FROM library_files')),false);
 });

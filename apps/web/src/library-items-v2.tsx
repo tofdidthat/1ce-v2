@@ -20,7 +20,8 @@ import {fetchLibraryHomePayloadV2,fetchLibraryPackTracksV2} from './library-home
 import {savedProjectKeyV2} from './project-identity-v2';
 import {createProjectShareLinkV2} from './project-requests-v2';
 import {fetchPlayableProjectV2,publicProjectLinkV2,downloadAuthorizedMp3V2} from './public-project-actions-v2';
-import {downloadOwnedProjectV2} from './owner-download-v2';
+import {downloadOwnedProjectV2,downloadOwnedSelectionV2} from './owner-download-v2';
+import {useHomeMultiSelectionV2,type HomeSelectionProjectV2,type MultiActionV2} from './home-multi-selection-v2';
 import {appendDistinctQueueV2,upcomingQueueV2,queueTrackKeyV2,nextQueueTrackV2,nextPreviewQueueTrackV2,tracksFromPlayableProjectV2,type PlaybackQueueTrackV2} from './playback-queue-v2';
 import ProjectActionDialogV2,{type ContextProject,type ProjectAction,type ChangedProject} from './project-action-dialog-v2';
 import {findOwnProjectV2,OwnedPackCacheV2} from './owned-pack-cache-v2';
@@ -676,6 +677,49 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{onProfilePackVisibility?.(profilePackPage);return()=>onProfilePackVisibility?.(false)},[profilePackPage,onProfilePackVisibility]);
  const homePackPage=Boolean(active&&detailOrigin==='home'&&openedPack);
  useEffect(()=>{onHomePackVisibility?.(homePackPage);return()=>onHomePackVisibility?.(false)},[homePackPage,onHomePackVisibility]);
+ const multiViewer=useRef(userId);multiViewer.current=userId;
+ const multiProjects:HomeSelectionProjectV2[]=[...visibleData.packs.map(p=>({...p,kind:'pack' as const})),...standaloneBeats.map(b=>({...b,kind:'beat' as const}))];
+ const loadMultiTracks=async(projects:HomeSelectionProjectV2[],signal:AbortSignal)=>{
+  const beats:BeatItem[]=[];
+  for(const project of projects){
+   if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+   if(project.kind==='beat')beats.push(project);else beats.push(...await fetchLibraryPackTracksV2(project,signal,'Unable to load selected pack'));
+  }
+  return appendDistinctQueueV2([],beats);
+ };
+ const runMulti=async(action:MultiActionV2,projects:HomeSelectionProjectV2[],options:{title:string;target?:string;signal:AbortSignal;progress:(value:string)=>void})=>{
+  const owner=userId;
+  if(!owner||projects.some(p=>p.owner_id!==owner))throw Error('Selected projects are unavailable');
+  const ensureViewer=()=>{if(options.signal.aborted||multiViewer.current!==owner)throw new DOMException('Cancelled','AbortError')};
+  if(action==='queue'){
+   const beats=await loadMultiTracks(projects,options.signal);ensureViewer();
+   if(!beats.length)throw Error('No tracks available');
+   const tracks=beats.map(b=>({...b,queue_pack_id:null}));
+   if(!currentRef.current)choose(tracks[0],tracks);
+   else setQueue(previous=>appendDistinctQueueV2(previous,tracks));
+   return;
+  }
+  if(action==='download'){await downloadOwnedSelectionV2(projects,options.signal,options.progress);return;}
+  if(!api)throw Error('API is not configured');
+  const response=await fetch(api+'/api/library/projects/batch',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,projects:projects.map(p=>({kind:p.kind,id:p.id})),title:options.title,targetPackId:options.target}),signal:options.signal});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(payload.error||'Unable to update projects');
+  notifyV2DataChanged(['library','publications','saves','shares'],owner);
+  ensureViewer();
+  if(action==='delete'){
+   const removed=new Set<string>(Array.isArray(payload.trashedBeatIds)?payload.trashedBeatIds.filter((id:unknown)=>typeof id==='string'):[]);
+   const packs=new Set(projects.filter(p=>p.kind==='pack').map(p=>p.id));
+   setQueue(previous=>previous.filter(track=>track.owner_id!==owner||!removed.has(track.id)));
+   setOpenedTracks(previous=>previous.filter(track=>!removed.has(track.id)));
+   setOpenedBeat(previous=>previous&&removed.has(previous.id)?null:previous);
+   setOpenedPack(previous=>previous&&packs.has(previous.id)?null:previous);
+   setActivePackId(previous=>previous&&packs.has(previous)?null:previous);
+   if(currentRef.current?.owner_id===owner&&removed.has(currentRef.current.id)){
+    audioRef.current?.pause();setCurrent(null);setPlaying(false);setDuration(0);setElapsed(0);
+   }
+  }
+ };
+ const multi=useHomeMultiSelectionV2({enabled:Boolean(active&&userId&&!openedPack&&!openedBeat&&loadedViewerId===Number(userId)),viewerId:userId,projects:multiProjects,packs:visibleData.packs,loadTracks:loadMultiTracks,run:runMulti,canPublish:flagsStatus==='ready'});
  const profilePackMessage=profilePackPage&&!openedPack?<div className="library-pack-detail v2-pack-detail"><button type="button" className="library-pack-back" aria-label="Back to Profile" onClick={closeProjectDetails}><ChevronLeft size={20}/></button>{detailPending?<p role="status">Loading project?</p>:<p role="alert">{detailError}</p>}</div>:null;
  return <section className={"beat-profile library-page onece-v2-library"+(!active&&!profilePackPage?" onece-library-inactive":"")}><div className="beat-profile-content"><div className="library-items">
   {actionError&&!openedBeat&&<p role="alert" className="v2-library-status">{actionError}</p>}
@@ -684,17 +728,19 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {error&&<div className="v2-library-status" role="alert">{error}<button type="button" onClick={()=>setLibraryRevision(v=>v+1)}>Retry</button></div>}
   {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
-   <div className="v2-library-contents">
+   <div className="v2-library-contents" ref={multi.grid} {...multi.handlers}>
+    {multi.count>0&&<p className="v2-multi-count" role="status">{multi.count} selected</p>}
     <div className="beat-pack-grid">
-     {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
+     {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
-     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className="beat-single-card" project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} mergeEnabled={Boolean(active&&userId)} playing={current?.id===b.id&&playing} spinning={!!current&&current.id===b.id&&(current.owner_id??userId)===(b.owner_id??userId)}
+     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className={"beat-single-card"+(multi.dropTarget==='beat:'+b.id?" v2-multi-drop-target":"")} selected={multi.selected.has('beat:'+b.id)} project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} mergeEnabled={Boolean(active&&userId)} playing={current?.id===b.id&&playing} spinning={!!current&&current.id===b.id&&(current.owner_id??userId)===(b.owner_id??userId)}
        onContextMenu={e=>showBeatMenu(e,b)} onOpen={()=>{setDetailOrigin('home');setOpenedPack(null);setOpenedBeat(b)}} onPlay={()=>choose(b,[b])}
        onPointerEnter={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}
        onFocusCapture={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}/>)}
     </div>
    </div>}
  </div></div>
+ {multi.ui}
  {detailOrigin==='profile'&&openRequest?.kind==='beat'&&(detailPending||detailError)&&!openedBeat&&createPortal(
   <div className="v2-profile-project-detail-overlay" role="dialog" aria-modal="true" aria-label="Open project">
    <div className="v2-profile-project-detail-sheet">

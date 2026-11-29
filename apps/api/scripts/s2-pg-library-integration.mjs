@@ -319,5 +319,33 @@ try{
  const played=await resolvePlayableProject(db,{ownerId:Number(a),viewerId:Number(a),kind:'pack',projectId:packId});
  assert.deepEqual(played?.tracks.map(row=>row.id),reordered);
  assert.equal((await db.query('SELECT position FROM library_pack_beats WHERE pack_id=$1 AND beat_id=$2',[packId,hidden.body.id])).rows[0].position,1);
+ // Multi-project writes must be all-or-nothing on real PostgreSQL.
+ const batch=(action,projects,extra={},owner=a)=>projectAction('POST','batch',{action,projects,...extra},owner);
+ const sources=[{kind:'beat',id:beatOne.body.id},{kind:'pack',id:good.body.id}];
+ const beforeFiles=await count('SELECT count(*)::int AS n FROM library_files WHERE user_id=$1',[a]);
+ const beforePacks=await count('SELECT count(*)::int AS n FROM library_packs WHERE user_id=$1',[a]);
+ assert.equal((await batch('create',sources,{title:'Denied'},b)).status,404);
+ assert.equal((await batch('create',[sources[0],{kind:'beat',id:beatOther.body.id}],{title:'Denied'})).status,404);
+ assert.equal(await count('SELECT count(*)::int AS n FROM library_packs WHERE user_id=$1',[a]),beforePacks);
+ const group=await batch('create',sources,{title:'Batch overlap'});
+ assert.equal(group.status,201,JSON.stringify(group.body));
+ assert.equal(group.body.track_count,2);
+ const groupId=group.body.id;
+ assert.deepEqual((await readPack(groupId,a)).body.beats.map(row=>row.id),[beatOne.body.id,beatTwo.body.id]);
+ const add=await batch('add',[{kind:'pack',id:good.body.id},{kind:'beat',id:third.body.id}],{targetPackId:groupId});
+ assert.equal(add.status,200);assert.equal(add.body.added,1);
+ assert.deepEqual((await readPack(groupId,a)).body.beats.map(row=>row.id),initial);
+ assert.equal((await batch('publish',[{kind:'pack',id:groupId},{kind:'beat',id:third.body.id}])).status,200);
+ assert.equal(await count('SELECT count(*)::int AS n FROM v2_public_projects WHERE user_id=$1 AND project_id=ANY($2::uuid[])',[a,[groupId,third.body.id]]),2);
+ assert.equal((await batch('delete',[{kind:'pack',id:groupId},{kind:'beat',id:beatOther.body.id}])).status,404);
+ assert.equal((await readPack(groupId,a)).status,200);
+ const removed=await batch('delete',[{kind:'pack',id:groupId},{kind:'beat',id:third.body.id}]);
+ assert.equal(removed.status,200,JSON.stringify(removed.body));
+ assert.deepEqual(removed.body.trashedBeatIds,[third.body.id]);
+ assert.equal((await readPack(groupId,a)).status,404);
+ assert.equal((await readPack(good.body.id,a)).status,200);
+ assert.equal(await count('SELECT count(*)::int AS n FROM v2_public_projects WHERE user_id=$1 AND project_id=ANY($2::uuid[])',[a,[groupId,third.body.id]]),0);
+ assert.equal(await count('SELECT count(*)::int AS n FROM library_files WHERE user_id=$1',[a]),beforeFiles);
+ console.log('Batch project transactions, owner checks, deduplication and Trash revocation PASS');
  console.log('Phase 4C + PR57 + pack owner and GET contracts disposable PostgreSQL PASS: concurrent quota locks, READY dedup, per-owner grants, pack membership, stems owner-only attach/replace/unlink persistence, foreign and anonymous access denied; R2 intentionally not used');
 }finally{await db.end();}
