@@ -660,6 +660,12 @@
 .v2-active-player .onece-player-controls .onece-player-icon:hover:not(:disabled){
  color:#fff;background:rgba(255,255,255,.035);
 }
+/* Shuffle and Repeat are toggles, not momentary controls. The more specific
+   player rule above sets every icon to gray; restore the 1CE active purple
+   using their existing aria-pressed state, including on hover/focus. */
+.v2-active-player .onece-player-controls .onece-player-options .onece-player-icon[aria-pressed="true"]{
+ color:#a78bfa;
+}
 .v2-active-player .onece-player-controls .onece-player-icon:disabled{
  opacity:.28;cursor:default;background:transparent;
 }
