@@ -76,7 +76,7 @@ test('T083 traps desktop pack scrolling in the right column, keeping cover fixed
  assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
  assert.match(detailCss,/grid-template-rows:minmax\(0,1fr\)/);
- assert.match(workspaceCss,/\.onece-pack-scroll-contained\{height:100dvh;min-height:0;overflow:hidden\}/);
+ assert.match(workspaceCss,/\.onece-pack-scroll-contained\{[^}]*height:100dvh;min-height:0;overflow:hidden/);
  assert.match(detailCss,/@media\(max-width:760px\)\{/);
  assert.match(detailCss,/height:auto;max-height:none;overflow:visible;gap:24px/);
  assert.match(workspaceCss,/@media\(max-width:760px\)\{/);
@@ -119,4 +119,34 @@ test('T086 pack header stays lightly translucent without the former dark tint',(
  assert.match(workspaceCss,/\.onece-workspace-shell :is\(\.onece-workspace-header,\.v2-pack-header-surface\)::before\{/);
  assert.match(details,/aria-label="Copy pack link"/);
  assert.match(details,/onClick=\{closeProjectDetails\}/);
+});
+
+
+test('T087 pack track viewport reaches behind the header as tracks scroll upward',()=>{
+ // The old main padding + the grid's overflow clipping prevented tracks
+ // from ever painting behind the fixed header, despite overflow-y:auto.
+ assert.match(workspaceCss,/--v2-pack-scroll-under-header:calc\(80px \+ env\(safe-area-inset-top\) \+ 12px\)/);
+ assert.match(workspaceCss,/\.onece-workspace-shell\.onece-pack-scroll-contained>\.onece-v2-workspace-main\{padding-top:0\}/);
+ assert.match(workspaceCss,/overflow:hidden;padding:var\(--v2-pack-scroll-under-header\) 24px 0;/);
+ assert.match(detailCss,/margin-top:calc\(-1 \* var\(--v2-pack-scroll-under-header\)\)/);
+ assert.match(detailCss,/padding-top:var\(--v2-pack-scroll-under-header\)/);
+ assert.match(detailCss,/height:calc\(100% \+ var\(--v2-pack-scroll-under-header\)\);max-height:none/);
+ assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
+ assert.match(detailCss,/Clipping here stopped the track scroller before it reached the header/);
+ assert.match(detailCss,/overflow:visible/);
+ assert.match(workspaceCss,/\.v2-pack-header-surface\{\s*position:fixed;inset:0 0 auto;z-index:50/);
+ assert.match(detailCss,/scrollbar-width:none;-ms-overflow-style:none/);
+ // Cover remains outside the scrolling region; buttons remain untouched.
+ assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
+ assert.match(details,/className="library-pack-cover beat-art-0"/);
+ assert.match(details,/className="v2-pack-right" role="region" aria-label="Pack tracks"/);
+ assert.match(details,/aria-label="Copy pack link"/);
+ assert.match(details,/onClick=\{closeProjectDetails\}/);
+});
+test('T087 narrow pack pages keep the ordinary document scroller',()=>{
+ assert.match(workspaceCss,/@media\(max-width:760px\)\{/);
+ assert.match(workspaceCss,/\.onece-workspace-shell\.onece-pack-scroll-contained>\.onece-v2-workspace-main\{\s*padding-top:calc\(80px \+ env\(safe-area-inset-top\)\)/);
+ assert.match(workspaceCss,/\.onece-workspace-shell\.onece-pack-scroll-contained>\.onece-v2-workspace-main\{\s*padding-top:calc\(76px \+ env\(safe-area-inset-top\)\)/);
+ assert.match(detailCss,/margin-top:0;padding-top:0;height:auto;max-height:none/);
+ assert.match(detailCss,/overflow:visible;overscroll-behavior:auto/);
 });
