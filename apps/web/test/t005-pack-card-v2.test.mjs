@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const details=read('library-items-v2.tsx');
+const detailCss=read('library-items-v2.css');
 const workspace=read('workspace-v1.tsx');
 
 test('Home and Profile use the original inline pack page',()=>{
@@ -22,6 +23,13 @@ test('original Back control closes the pack and preserves its origin',()=>{
  assert.match(details,/<button[^>]*className="library-pack-back"[^>]*onClick=\{closeProjectDetails\}/);
  assert.match(details,/detailOrigin==='profile'\?'Back to Profile':'Back to Home'/);
  assert.match(details,/setOpenedBeat\(null\);setOpenedPack\(null\);setOpenedTracks\(\[\]\)/);
+});
+test('pack copy stays on the Back row at the opposite page edge',()=>{
+ assert.match(detailCss,/\.v2-pack-detail :is\(\.library-pack-back,\.v2-pack-copy-link\)\{\s*position:fixed;top:calc\(var\(--v2-pack-header-top\) \+ env\(safe-area-inset-top\)\)/);
+ assert.match(detailCss,/\.v2-pack-detail \.library-pack-back\{\s*left:max\(var\(--v2-pack-header-inset\),env\(safe-area-inset-left\)\)/);
+ assert.match(detailCss,/\.v2-pack-detail \.v2-pack-copy-link\{\s*right:max\(var\(--v2-pack-header-inset\),env\(safe-area-inset-right\)\)/);
+ assert.match(detailCss,/@media\(min-width:681px\)\{\.onece-v2-library \.v2-pack-detail\{--v2-pack-header-top:36px;--v2-pack-header-inset:80px\}\}/);
+ assert.match(detailCss,/@media\(max-width:600px\)\{\.onece-v2-library \.v2-pack-detail\{--v2-pack-header-top:20px;--v2-pack-header-inset:16px\}\}/);
 });
 test('pack actions and global player are preserved',()=>{
  assert.match(details,/aria-label="Shuffle pack"/);

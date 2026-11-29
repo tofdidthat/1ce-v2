@@ -552,27 +552,34 @@
 .v2-beat-widget .v2-music-card .ctrl-toggle.is-active{color:#a78bfa}
 .v2-beat-widget .v2-music-card .mask.is-playing .spin{animation:v2-disc-spin 7s linear infinite}
 @keyframes v2-disc-spin{to{transform:rotate(360deg)}}
-.onece-v2-library .v2-pack-detail{width:100%;max-width:960px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);align-items:start;column-gap:48px;row-gap:20px;margin-inline:auto}
+.onece-v2-library .v2-pack-detail{width:100%;max-width:960px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-rows:44px auto minmax(0,1fr);align-items:start;column-gap:48px;row-gap:20px;margin-inline:auto}
+.onece-v2-library .v2-pack-detail{
+ --v2-pack-header-top:24px;
+ --v2-pack-header-inset:64px;
+}
+.onece-v2-library .v2-pack-detail :is(.library-pack-back,.v2-pack-copy-link){
+ position:fixed;top:calc(var(--v2-pack-header-top) + env(safe-area-inset-top));z-index:51;
+}
 .onece-v2-library .v2-pack-detail .library-pack-back{grid-column:1/-1;justify-self:start;width:44px;height:44px;margin:0;padding:0;border:1px solid #ffffff0d;border-radius:12px;background:#ffffff0a;color:#ffffffcc;font-size:initial}
 .onece-v2-library .v2-pack-detail .library-pack-back{
- position:fixed;top:calc(24px + env(safe-area-inset-top));left:max(64px,env(safe-area-inset-left));z-index:51;
+ left:max(var(--v2-pack-header-inset),env(safe-area-inset-left));
  box-sizing:border-box;border:1px solid #ffffff0b;border-radius:15px;background:#ffffff09;color:#aaa1b6;
 }
 .onece-v2-library .v2-pack-detail .library-pack-back svg{display:block;width:22px;height:22px}
 .onece-v2-library .v2-pack-detail .library-pack-back:hover{background:#ffffff13;color:#f5f3ff}
 .onece-v2-library .v2-pack-detail .library-pack-back:focus-visible{outline:2px solid #a78bfa;outline-offset:4px}
 .onece-v2-library .v2-pack-detail .v2-pack-copy-link{
- position:relative;z-index:1;grid-column:1/-1;grid-row:1;justify-self:end;
+ right:max(var(--v2-pack-header-inset),env(safe-area-inset-right));
 }
-@media(min-width:681px){.onece-v2-library .v2-pack-detail .library-pack-back{top:calc(36px + env(safe-area-inset-top));left:max(80px,env(safe-area-inset-left))}}
-@media(max-width:600px){.onece-v2-library .v2-pack-detail .library-pack-back{top:calc(20px + env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left))}}
+@media(min-width:681px){.onece-v2-library .v2-pack-detail{--v2-pack-header-top:36px;--v2-pack-header-inset:80px}}
+@media(max-width:600px){.onece-v2-library .v2-pack-detail{--v2-pack-header-top:20px;--v2-pack-header-inset:16px}}
 .onece-v2-library .v2-pack-detail .library-pack-cover{grid-column:1;grid-row:2/4;width:100%;height:auto;aspect-ratio:1;margin:0;border-radius:16px}
 .onece-v2-library .v2-pack-detail .library-pack-info{grid-column:2;grid-row:2;margin:0}
 .onece-v2-library .v2-pack-detail .library-pack-title-block h2{font-size:clamp(24px,3vw,32px);line-height:1.15}
 .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-play{width:44px;height:44px;border-radius:14px;background:#f5f3ff;color:#15101e}
 .onece-v2-library .v2-pack-detail .library-pack-add{width:100%;min-height:44px;margin:20px 0 0;padding:10px 16px;justify-content:center;border:1px solid #ffffff08;border-radius:12px;background:#ffffff06;color:#f5f3ff}
 .onece-v2-library .v2-pack-detail>.beat-track-list{grid-column:2;grid-row:3;width:100%;margin:0}
-@media(max-width:760px){.onece-v2-library .v2-pack-detail{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;gap:24px}.onece-v2-library .v2-pack-detail .library-pack-cover{grid-column:1;grid-row:2;max-width:360px;justify-self:center}.onece-v2-library .v2-pack-detail .library-pack-info{grid-column:1;grid-row:3}.onece-v2-library .v2-pack-detail>.beat-track-list{grid-column:1;grid-row:4}}
+@media(max-width:760px){.onece-v2-library .v2-pack-detail{grid-template-columns:minmax(0,1fr);grid-template-rows:44px auto auto auto;gap:24px}.onece-v2-library .v2-pack-detail .library-pack-cover{grid-column:1;grid-row:2;max-width:360px;justify-self:center}.onece-v2-library .v2-pack-detail .library-pack-info{grid-column:1;grid-row:3}.onece-v2-library .v2-pack-detail>.beat-track-list{grid-column:1;grid-row:4}}
 
 /* v1 pack detail: Add tracks belongs directly beneath the title/play row,
    in the right column, above the track list (never below the cover). */
