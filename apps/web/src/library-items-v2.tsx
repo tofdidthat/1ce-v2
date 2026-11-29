@@ -612,23 +612,27 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }catch(error){if(!controller.signal.aborted)setPackUploadError(error instanceof Error?error.message:'Unable to add tracks')}
   finally{if(packUploadRef.current===controller){packUploadRef.current=null;setPackUploading(false);setPackUploadProgress('')}}
  };
- const renderBeatActions=(beat:BeatItem,position:{x:number;y:number})=><ProjectContextMenuV2
-  project={{...beat,kind:'beat'}} {...position} owner={beat.owner_id===userId}
+ const renderBeatActions=(beat:BeatItem,position:{x:number;y:number;packId?:string})=><ProjectContextMenuV2
+  project={{...beat,kind:'beat'}} x={position.x} y={position.y} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
   onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
   onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
   onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
-  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)} onAction={action=>{
+  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)}
+  onRemoveFromPack={position.packId===openedPack?.id&&canEditOpenedPack&&!packBusy&&openedTracks.some(item=>item.id===beat.id)?()=>void removeBeatFromOpenedPack(beat):undefined}
+  onAction={action=>{
    if(beat.owner_id!==userId)return;
    showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
  const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
-  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} error={actionError} onClose={()=>setOpenedBeat(null)}
+  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} error={packRemoveError?.packId===openedPack?.id?packRemoveError.message:actionError} onClose={()=>setOpenedBeat(null)}
   onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
   onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
   onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
-  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)} onEdit={action=>{
+  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)}
+  onRemoveFromPack={canEditOpenedPack&&!packBusy&&openedTracks.some(item=>item.id===beat.id)?()=>void removeBeatFromOpenedPack(beat):undefined}
+  onEdit={action=>{
    if(beat.owner_id===userId)showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
@@ -650,6 +654,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p>{openedTracks.length} {openedTracks.length===1?'beat':'beats'}</p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
         {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
         {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
+        {packRemoveError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packRemoveError.message}</p>}
         {visibleImport?.pending&&<p className="v2-library-status" role="status">{visibleImport.progress}</p>}
         {!!visibleImport?.errors.length&&<p className="v2-library-status" role="alert">{visibleImport.errors.join(' | ')}</p>}
         {!!visibleImport?.notices.length&&<p className="v2-library-status" role="status">{visibleImport.notices.join(' | ')}</p>}
@@ -662,7 +667,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        {packLoading?<p className="v2-library-status">Loading beats…</p>:packError?<p role="alert">{packError}</p>:
         <PackTrackListV2 key={openedPack.id} tracks={openedTracks} current={current} playing={playing}
          reorderDisabled={Boolean(packBusy)} onReorder={canEditOpenedPack?reorderOpenedPack:undefined}
-         onPlay={beat=>choose(beat,openedTracks,openedPack.id)} onOpen={setOpenedBeat} onMenu={showBeatMenu}/>}
+         onPlay={beat=>choose(beat,openedTracks,openedPack.id)} onOpen={setOpenedBeat} onMenu={(event,beat)=>showBeatMenu(event,beat,openedPack.id)}/>}
        </div>
       </div>:null;
  const profilePackPage=Boolean(profileRouteKey!==null&&detailOrigin==='profile'&&((openRequest?.kind==='pack'&&(detailPending||detailError))||openedPack));
