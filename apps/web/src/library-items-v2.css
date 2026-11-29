@@ -61,12 +61,13 @@
 .v2-record-cover{position:relative;width:100%;height:100%;overflow:hidden;border-radius:50%;background:#121018;color:#a78bfa}
 .v2-record-art{position:relative;width:100%;height:100%;display:grid;place-items:center}
 .v2-record-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
-/* The existing 1CE logo replaces the music-note placeholder on bare discs,
-   including the single-beat detail and the persistent player dock. */
-.v2-record-art.is-brand-fallback{background:radial-gradient(circle at 30% 20%,#38235b 0,#21162f 55%,#100e17 100%)}
+/* Restore the v1 look for beats without covers: /1ce-logo.png fills
+   the CD transparently, including the spinning detail and the player dock. */
+.v2-record-cover.is-brand-fallback,
+.v2-record-art.is-brand-fallback{background:transparent}
 .v2-record-art.is-brand-fallback img.v2-record-brand-logo{
- inset:17% auto auto 16%;width:68%;height:31%;object-fit:contain;
- filter:drop-shadow(0 1px 4px #a78bfa45);
+ inset:0;width:100%;height:100%;object-fit:contain;
+ filter:none;
 }
 .v2-record-art svg{width:50%;height:50%}
 .v2-record-cover.is-active .v2-record-art{transform:rotate(var(--v2-record-rotation,0deg))}
