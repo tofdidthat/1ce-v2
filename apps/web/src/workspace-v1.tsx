@@ -12,6 +12,7 @@ import PublicProfileV2 from './public-profile-v2';
 import WorldV2 from './world-v2';
 import {ProjectFlagsProviderV2} from './project-flags-v2';
 import {ProjectCoverCacheProviderV2} from './project-cover-v2';
+import {ProjectMergeDragProviderV2} from './project-merge-drag-v2';
 import AccountSettingsV2 from './account-settings-v2';
 import {profilePictureV2} from './profile-picture-v2';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
@@ -330,7 +331,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  };
  useEffect(()=>{document.title=({library:'Home',discover:'World',upload:'Upload',account:'Settings',profile:'Profile','edit-profile':'Edit Profile'}[view]||'Home')+' — 1CE'},[view]);
  const packDetailVisible=(view==='library'&&homePackVisible)||(view==='profile'&&profilePackVisible);
- return <ProjectCoverCacheProviderV2 viewerId={Number(account?.id)||null}><ProjectFlagsProviderV2 viewerId={Number(account?.id)||null}><div className={'onece-workspace-shell'+(view==='library'&&!homePackVisible?' onece-library-view':'')+(packDetailVisible?' onece-pack-scroll-contained':'')+(packDetailVisible&&playerVisible?' onece-pack-player-visible':'')}>
+ return <ProjectCoverCacheProviderV2 viewerId={Number(account?.id)||null}><ProjectFlagsProviderV2 viewerId={Number(account?.id)||null}><ProjectMergeDragProviderV2 viewerId={account?.id}><div className={'onece-workspace-shell'+(view==='library'&&!homePackVisible?' onece-library-view':'')+(packDetailVisible?' onece-pack-scroll-contained':'')+(packDetailVisible&&playerVisible?' onece-pack-player-visible':'')}>
  <style>{`.onece-library-inactive{position:static!important;padding:0!important;margin:0!important;min-height:0!important;height:0!important;overflow:visible!important}.onece-library-inactive>.beat-profile-content{display:none!important}`}</style>
  {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack}/>}
  {packDetailVisible&&<div className="v2-pack-header-surface" aria-hidden="true"/>}
@@ -362,5 +363,5 @@ view==='edit-profile'?<section className="onece-workspace-placeholder"><h1>Edit 
  <section className="onece-workspace-placeholder"><h1>Settings</h1><p>Sign in to manage account settings.</p></section>}
  </main>
  {view==='library'&&!playerVisible&&<div className="onece-player-dock" aria-label="Add audio"><button type="button" className="onece-global-player" style={{display:'flex',justifyContent:'center',gap:10,width:'fit-content',maxWidth:'100%',marginInline:'auto',padding:'7px 26px',color:'inherit',font:'inherit',fontSize:13,cursor:'pointer'}} onClick={()=>onNavigate('upload')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add file</span></button></div>}
- </div></ProjectFlagsProviderV2></ProjectCoverCacheProviderV2>;
+ </div></ProjectMergeDragProviderV2></ProjectFlagsProviderV2></ProjectCoverCacheProviderV2>;
 }
