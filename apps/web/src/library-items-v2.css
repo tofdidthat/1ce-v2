@@ -1021,7 +1021,11 @@
  box-sizing:border-box;display:flex;flex-direction:column;
  min-width:0;min-height:0;height:100%;max-height:100%;
  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
- scrollbar-width:thin;scrollbar-color:#605a6c transparent;
+ /* Keep independent scrolling, hide only its visual scrollbar. */
+ scrollbar-width:none;-ms-overflow-style:none;
+}
+.onece-pack-scroll-contained .onece-v2-library .v2-pack-detail>.v2-pack-right::-webkit-scrollbar{
+ width:0;height:0;display:none;
 }
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-right:focus-visible{
  outline:2px solid #a78bfa;outline-offset:-2px;border-radius:4px;
