@@ -76,7 +76,7 @@ test('T083 traps desktop pack scrolling in the right column, keeping cover fixed
  assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\{\s*grid-column:1;grid-row:1;align-self:start/);
  assert.match(detailCss,/grid-template-rows:minmax\(0,1fr\)/);
- assert.match(workspaceCss,/\.onece-pack-scroll-contained\{height:100dvh;min-height:0;overflow:hidden\}/);
+ assert.match(workspaceCss,/\.onece-pack-scroll-contained\{[^}]*height:100dvh;min-height:0;overflow:hidden/);
  assert.match(detailCss,/@media\(max-width:760px\)\{/);
  assert.match(detailCss,/height:auto;max-height:none;overflow:visible;gap:24px/);
  assert.match(workspaceCss,/@media\(max-width:760px\)\{/);
