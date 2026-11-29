@@ -57,7 +57,8 @@ test('right click binds each actual beat and stops propagation instead of select
   show({clientX:44,clientY:55,preventDefault(){prevented=true},stopPropagation(){stopped=true}},beat);
   assert.equal(selected.beat,beat);assert.equal(selected.x,44);assert.ok(prevented&&stopped&&cleared);
  }
- assert.match(library,/onContextMenu=\{e=>showBeatMenu\(e,beat\)\}/);
+ assert.match(library,/onMenu=\{showBeatMenu\}/);
+ assert.match(read('pack-track-list-v2.tsx'),/onContextMenu=\{event=>onMenu\(event,beat\)\}/);
  assert.match(library,/renderBeatActions\(contextBeat.beat,contextBeat\)/);
  assert.match(library,/owner=\{beat.owner_id===userId\}/);
  assert.match(library,/toggleSaved\(beat.owner_id,'beat',beat.id\)/);
