@@ -1,6 +1,10 @@
 # 1CE — runbook de migração do domínio 1ce.lol (v1 → v2)
 
-## Atualização operacional — 2026-11-15, pós-corte (estado atual)
+## Checkpoint atual — 2026-11-29
+
+O domínio oficial `1ce.lol` foi consultado na Vercel e servia o deployment READY da main `422d47c` (PR #146). O corte do domínio já ocorreu. A avaliação completa de autenticação, callbacks, permissões, backup/restore e demais serviços não foi repetida nesta revisão. Consulte [a arquitetura vigente](architecture.md#current-checkpoint--2026-11-29-utc). Não reaplicar a sequência de corte abaixo.
+
+## Registro histórico — 2026-11-15, pós-corte imediato
 
 **CORTE DO DOMÍNIO EXECUTADO; AVALIAÇÃO FUNCIONAL AINDA PENDENTE.** O bloco de preparação e gates G1–G8 abaixo constitui o checkpoint histórico anterior ao corte; não é o estado operacional atual.
 
