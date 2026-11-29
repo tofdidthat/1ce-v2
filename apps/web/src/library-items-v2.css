@@ -61,6 +61,13 @@
 .v2-record-cover{position:relative;width:100%;height:100%;overflow:hidden;border-radius:50%;background:#121018;color:#a78bfa}
 .v2-record-art{position:relative;width:100%;height:100%;display:grid;place-items:center}
 .v2-record-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+/* The existing 1CE logo replaces the music-note placeholder on bare discs,
+   including the single-beat detail and the persistent player dock. */
+.v2-record-art.is-brand-fallback{background:radial-gradient(circle at 30% 20%,#38235b 0,#21162f 55%,#100e17 100%)}
+.v2-record-art.is-brand-fallback img.v2-record-brand-logo{
+ inset:17% auto auto 16%;width:68%;height:31%;object-fit:contain;
+ filter:drop-shadow(0 1px 4px #a78bfa45);
+}
 .v2-record-art svg{width:50%;height:50%}
 .v2-record-cover.is-active .v2-record-art{transform:rotate(var(--v2-record-rotation,0deg))}
 .v2-record-cover::after{content:"";position:absolute;inset:0;margin:auto;width:16%;height:16%;border-radius:50%;background:radial-gradient(circle,#09080e 52%,#25232b 55%);pointer-events:none}
@@ -137,11 +144,11 @@
 .onece-v2-library .beat-pack-art .v2-card-play{
  position:absolute;right:-8px;bottom:-8px;z-index:2;
  display:grid;place-items:center;width:44px;height:44px;padding:0;
- border:0;border-radius:15px;background:#292929;color:#fff;
- box-shadow:0 5px 14px #0005;cursor:pointer;
+ border:0;border-radius:14px;background:rgba(39,39,42,.94);color:#fff;
+ box-shadow:0 6px 16px #0005;cursor:pointer;
  transition:background .15s ease,transform .15s ease;
 }
-.onece-v2-library .beat-pack-art .v2-card-play svg{width:19px;height:19px}
+.onece-v2-library .beat-pack-art .v2-card-play svg{width:16px;height:16px}
 .onece-v2-library .beat-pack-art .v2-card-play:hover{background:#3a3a3a;transform:scale(1.04)}
 .onece-v2-library .beat-pack-art .v2-card-play:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
 
