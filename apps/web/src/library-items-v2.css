@@ -1037,9 +1037,9 @@
  min-width:0;min-height:0;
  /* The scroll viewport rises behind the header, while padding keeps title
     and buttons at their original initial position when scrollTop is zero. */
- margin-top:calc(-1 * var(--v2-pack-scroll-under-header));
- padding-top:var(--v2-pack-scroll-under-header);
- height:calc(100% + var(--v2-pack-scroll-under-header));max-height:none;
+ margin-top:calc(-1 * var(--v2-pack-content-top));
+ padding-top:var(--v2-pack-content-top);
+ height:calc(100% + var(--v2-pack-content-top));max-height:none;
  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
  /* Keep independent scrolling, hide only its visual scrollbar. */
  scrollbar-width:none;-ms-overflow-style:none;
@@ -1079,11 +1079,14 @@
  }
 }
 
-/* T093 — The open pack uses the same gentle hover scale as Home/Profile.
-   Editing actions are owner-only and reuse the existing project dialog. */
+/* Reference sleeve: artwork grows slightly on hover and shifts left only
+   during pack playback, leaving room for the vinyl on its right. */
 .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve{
- transition:transform 160ms ease-out;
+ transition:transform 240ms cubic-bezier(.22,1,.36,1);
  transform-origin:center center;
+}
+.onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve.is-playing{
+ transform:translateX(-20px);
 }
 .onece-v2-library .v2-pack-detail .v2-pack-cover-edit{
  position:absolute;inset:0;z-index:2;display:block;
@@ -1107,6 +1110,15 @@
 @media(hover:hover) and (pointer:fine){
  .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:hover{
   transform:scale(1.025);
+ }
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve.is-playing:hover{
+  transform:translateX(-20px) scale(1.025);
+ }
+}
+@media(max-width:760px){
+ /* Keep the album centered in the one-column mobile layout. */
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve.is-playing{
+  transform:none;
  }
 }
 @media(prefers-reduced-motion:reduce){
