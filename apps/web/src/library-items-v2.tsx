@@ -524,7 +524,41 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    packOrderRequest.current.abort();
   };
  },[openedPack?.id,openedPack?.owner_id,userId]);
- const packBusy=packUploading||visibleImport?.pending||packOrderPending;
+ const packRemoveRequest=useRef<AbortController|null>(null);
+ const [packRemovingBeatId,setPackRemovingBeatId]=useState<string|null>(null);
+ const [packRemoveError,setPackRemoveError]=useState<{packId:string;message:string}|null>(null);
+ useEffect(()=>{
+  setPackRemoveError(null);
+  return()=>packRemoveRequest.current?.abort();
+ },[openedPack?.id,openedPack?.owner_id,userId]);
+ const packBusy=packUploading||visibleImport?.pending||packOrderPending||Boolean(packRemovingBeatId);
+ const removeBeatFromOpenedPack=async(beat:BeatItem)=>{
+  const pack=openedPack;
+  if(!pack||!canEditOpenedPack||packBusy||packRemoveRequest.current||
+   beat.owner_id!==pack.owner_id||!openedTracks.some(item=>item.id===beat.id))return;
+  const apiUrl=import.meta.env.VITE_API_URL;
+  if(!apiUrl){setPackRemoveError({packId:pack.id,message:'API is not configured'});return;}
+  const controller=new AbortController();
+  packRemoveRequest.current=controller;
+  setPackRemovingBeatId(beat.id);setPackRemoveError(null);setContextBeat(null);
+  try{
+   const response=await fetch(apiUrl+'/api/library/projects/pack/'+pack.id+'/beat/'+beat.id,{
+    method:'DELETE',credentials:'include',cache:'no-store',signal:controller.signal
+   });
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(result.error||'Unable to remove beat from pack');
+   if(controller.signal.aborted)return;
+   // Only unlink the membership. Preserve the active audio and its playback queue.
+   ownPackCache.current.clear();
+   setOpenedTracks(previous=>previous.filter(item=>item.id!==beat.id));
+   setOpenedBeat(previous=>previous?.id===beat.id?null:previous);
+   notifyV2DataChanged(['library','publications','saves'],userId);
+  }catch(error){
+   if(!controller.signal.aborted)setPackRemoveError({packId:pack.id,message:error instanceof Error?error.message:'Unable to remove beat from pack'});
+  }finally{
+   if(packRemoveRequest.current===controller){packRemoveRequest.current=null;setPackRemovingBeatId(null);}
+  }
+ };
  const reorderOpenedPack=async(fromId:string,toId:string)=>{
   const pack=openedPack;
   if(!pack||!canEditOpenedPack||packBusy||packOrderRequest.current||packUploadRef.current)return;
