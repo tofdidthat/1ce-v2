@@ -1,17 +1,17 @@
-/* Project merge targets deliberately have NO outline or border.
-   Only a subtle scale and contextual hint appear during drag. */
+/* Merge targets stay borderless and stationary: only the artwork blurs
+   under a quiet gray +, matching the existing 1CE palette. */
 .v2-merge-card[draggable="true"]{cursor:grab}
 .v2-merge-card.v2-merge-source{opacity:.58}
-.v2-project-openable.v2-merge-card.v2-merge-target{
- transform:scale(1.045);
- transition:transform 150ms ease-out;
+.v2-merge-card :is(.beat-pack-art,.onece-profile-project-art)>.v2-merge-overlay{
+ position:absolute;inset:0;z-index:5;display:grid;place-items:center;
+ border-radius:inherit;pointer-events:none;
+ background:rgba(13,12,18,.27);
+ -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+ color:#aaa6b1;animation:v2-merge-overlay-in 130ms ease-out both;
 }
-.v2-merge-card .v2-merge-hint{
- position:absolute;z-index:4;left:50%;bottom:14px;transform:translateX(-50%);
- padding:7px 11px;border-radius:9px;
- background:#1b1724ed;color:#f4edff;box-shadow:0 5px 18px #0009;
- font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none;
-}
+.v2-merge-card .v2-project-disc>.v2-merge-overlay{border-radius:50%}
+.v2-merge-card .v2-merge-overlay svg{opacity:.88}
+@keyframes v2-merge-overlay-in{from{opacity:0}to{opacity:1}}
 .v2-merge-touch-preview{
  position:fixed;z-index:12000;pointer-events:none;
  transform:translate(-50%,-125%) rotate(-3deg) scale(1.045);
@@ -63,9 +63,8 @@
 }
 @media(max-width:600px){
  .v2-merge-feedback{right:16px;bottom:95px}
- .v2-project-openable.v2-merge-card.v2-merge-target{transform:scale(1.025)}
 }
 @media(prefers-reduced-motion:reduce){
- .v2-project-openable.v2-merge-card.v2-merge-target{transform:none;transition:none}
+ .v2-merge-card .v2-merge-overlay{animation:none}
  .v2-merge-touch-preview{transform:translate(-50%,-125%)}
 }
