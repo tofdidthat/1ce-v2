@@ -30,7 +30,7 @@ export default function SingleBeatDetailV2({beat,owner,published,saved,coverUrl,
   if(previousCover.current===coverIdentity)return;
   previousCover.current=coverIdentity;
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const animation=coverNode.current?.animate([{opacity:.35},{opacity:1}],{duration:180,easing:'ease-out'});
+  const animation=coverNode.current?.animate([{opacity:.35,transform:'translateX(18px) rotate(-6deg) scale(.94)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.22,1,.36,1)'});
   return()=>animation?.cancel();
  },[coverIdentity]);
  const action=(label:string,icon:React.ReactNode,click?:()=>void)=>(
