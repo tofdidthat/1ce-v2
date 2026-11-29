@@ -615,6 +615,26 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }catch(error){if(!controller.signal.aborted)setPackUploadError(error instanceof Error?error.message:'Unable to add tracks')}
   finally{if(packUploadRef.current===controller){packUploadRef.current=null;setPackUploading(false);setPackUploadProgress('')}}
  };
+ const homeVisibilityRequest=useRef<AbortController|null>(null);
+ useEffect(()=>()=>homeVisibilityRequest.current?.abort(),[userId]);
+ const setHomeVisibility=async(beat:BeatItem,visible:boolean)=>{
+  if(!userId||beat.owner_id!==userId||homeVisibilityRequest.current)return;
+  const controller=new AbortController();homeVisibilityRequest.current=controller;
+  setContextBeat(null);setActionError('');
+  try{
+   if(!api)throw Error('API is not configured');
+   const response=await fetch(api+'/api/library/projects/batch',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:visible?'show-home':'hide-home',projects:[{kind:'beat',id:beat.id}]}),signal:controller.signal});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(payload.error||'Unable to update Home visibility');
+   notifyV2DataChanged(['library'],userId);
+   if(controller.signal.aborted)return;
+   setData(previous=>({...previous,beats:previous.beats.map(b=>b.id===beat.id?{...b,library_visible:visible}:b)}));
+   setOpenedTracks(previous=>previous.map(b=>b.owner_id===userId&&b.id===beat.id?{...b,library_visible:visible}:b));
+   setOpenedBeat(previous=>previous?.id===beat.id&&previous.owner_id===userId?{...previous,library_visible:visible}:previous);
+  }catch(err){if(!controller.signal.aborted)setActionError(err instanceof Error?err.message:'Unable to update Home visibility');}
+  finally{if(homeVisibilityRequest.current===controller)homeVisibilityRequest.current=null;}
+ };
+ const homeVisibility=(beat:BeatItem)=>visibleData.beats.find(b=>b.id===beat.id&&b.owner_id===beat.owner_id)?.library_visible??beat.library_visible;
  const renderBeatActions=(beat:BeatItem,position:{x:number;y:number;packId?:string})=><ProjectContextMenuV2
   project={{...beat,kind:'beat'}} x={position.x} y={position.y} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
@@ -622,6 +642,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
   onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
   onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)}
+  onHomeVisibility={beat.owner_id===userId&&(position.packId?homeVisibility(beat)===false:beat.pack_count>0)?()=>void setHomeVisibility(beat,Boolean(position.packId)):undefined}
+  homeVisible={homeVisibility(beat)}
   onRemoveFromPack={position.packId===openedPack?.id&&canEditOpenedPack&&!packBusy&&openedTracks.some(item=>item.id===beat.id)?()=>void removeBeatFromOpenedPack(beat):undefined}
   onAction={action=>{
    if(beat.owner_id!==userId)return;
@@ -706,6 +728,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   if(!response.ok)throw Error(payload.error||'Unable to update projects');
   notifyV2DataChanged(['library','publications','saves','shares'],owner);
   ensureViewer();
+  if(action==='hide-home'){
+   const ids=new Set(projects.map(p=>p.id));
+   setData(previous=>({...previous,beats:previous.beats.map(b=>ids.has(b.id)?{...b,library_visible:false}:b)}));
+  }
   if(action==='delete'){
    const removed=new Set<string>(Array.isArray(payload.trashedBeatIds)?payload.trashedBeatIds.filter((id:unknown)=>typeof id==='string'):[]);
    const packs=new Set(projects.filter(p=>p.kind==='pack').map(p=>p.id));

@@ -110,5 +110,5 @@ export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallb
   const color=dominantPackCoverColorV2(event.currentTarget);
   if(color)sleeve.style.setProperty('--v2-pack-disc-color',color);
  };
- return <div ref={root} className={className+(!src?' is-cover-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
+ return <div ref={root} style={!src&&!fallbackLogo?{position:'relative'}:undefined} className={className+(!src?' is-cover-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<img className="v2-brand-pack-fallback-logo" src="/1ce-logo.png" alt="1CE" style={{display:'block',width:'50%',height:'50%',objectFit:'contain',margin:'auto',position:'absolute',inset:0}}/>}</div>;
 }
