@@ -96,3 +96,26 @@ test('T088 both card variants share the 44px rounded Play control',()=>{
  assert.match(card,/event\.stopPropagation\(\);onPlay\(\)/);
  assert.match(card,/playing\?<PauseIcon\/>:<PlayIcon\/>/);
 });
+
+test('T089 original 1CE PNG fills coverless discs without a colored backing',()=>{
+ const cover=read('project-cover-v2.tsx');
+ const record=read('record-cover-v2.tsx');
+ const details=read('single-beat-detail-v2.tsx');
+ const dock=read('player-dock-v2.tsx');
+ assert.match(card,/fallbackLogo=\{disc\}/);
+ assert.match(cover,/src="\/1ce-logo\.png"/);
+ assert.match(record,/src="\/1ce-logo\.png"/);
+ assert.match(record,/v2-record-cover'\+\(!src\?' is-brand-fallback'/);
+ assert.match(tokens,/\.onece-v2-library \.beat-pack-art\.v2-project-disc\{background:transparent\}/);
+ assert.match(tokens,/\.v2-project-disc \.v2-project-disc-media\.is-cover-fallback\{\s*background:transparent/);
+ assert.match(tokens,/\.v2-project-disc \.v2-project-disc-media \.v2-brand-fallback-logo\{\s*display:block;width:100%;height:100%;margin:0;\s*object-fit:contain;filter:none/);
+ assert.doesNotMatch(tokens,/background:radial-gradient\(circle at 34% 25%/);
+ assert.match(home,/\.v2-record-cover\.is-brand-fallback,\s*\.v2-record-art\.is-brand-fallback\{background:transparent\}/);
+ assert.match(home,/\.v2-record-art\.is-brand-fallback img\.v2-record-brand-logo\{\s*inset:0;width:100%;height:100%;object-fit:contain;\s*filter:none/);
+ assert.doesNotMatch(home,/background:radial-gradient\(circle at 30% 20%/);
+ assert.match(details,/<RecordCoverV2 src=\{coverUrl\}/);
+ assert.match(dock,/<RecordCoverV2 src=\{coverUrl\}/);
+ // Real covers still retain their authorized URL and normal image rendering.
+ assert.match(cover,/src\?<img src=\{src\}/);
+ assert.match(record,/src\?<img src=\{src\}/);
+});
