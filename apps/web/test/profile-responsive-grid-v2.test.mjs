@@ -125,21 +125,52 @@ test('T090 only the active single-beat artwork spins, not the Play button or pac
  assert.match(card,/const disc=project.kind==='beat'/);
  assert.match(card,/const discSpinning=disc&&\(spinning\?\?playing\)/);
  assert.match(card,/discSpinning\?' is-spinning':''/);
- assert.match(tokens,/@keyframes v2-playing-beat-disc-spin\{/);
- assert.match(tokens,/\.v2-project-disc \.v2-project-disc-media\{\s*animation:v2-playing-beat-disc-spin 9s linear infinite;\s*animation-play-state:paused/);
- assert.match(tokens,/\.v2-project-disc\.is-spinning \.v2-project-disc-media\{\s*animation-play-state:running/);
- assert.match(tokens,/@media\(prefers-reduced-motion:reduce\)\{\s*\.v2-project-disc \.v2-project-disc-media\{animation:none\}/);
+ assert.doesNotMatch(tokens,/@keyframes v2-playing-beat-disc-spin\{/);
+ assert.match(tokens,/\.v2-project-disc \.v2-project-disc-media\{\s*transform:rotate\(0deg\)/);
+ assert.match(tokens,/\.v2-project-disc\.is-spinning \.v2-project-disc-media\{\s*transform:rotate\(var\(--v2-record-rotation,0deg\)\)/);
+ assert.match(tokens,/@media\(prefers-reduced-motion:reduce\)\{\s*\.v2-project-disc\.is-spinning \.v2-project-disc-media\{transform:none\}/);
  assert.doesNotMatch(tokens,/\.v2-card-play\s*\{[^}]*animation:/);
  assert.doesNotMatch(tokens,/\.beat-pack-art\s*\{[^}]*animation:/);
 });
 test('T090 Home and Profile spin the actual playing beat, including a track from a pack',()=>{
  const workspace=read('workspace-v1.tsx');
  const library=read('library-items-v2.tsx');
- assert.match(library,/spinning=\{playing&&current\?\.id===b\.id&&\(current\?\.owner_id\?\?userId\)===\(b\.owner_id\?\?userId\)\}/);
+ assert.match(library,/spinning=\{!!current&&current\.id===b\.id&&\(current\.owner_id\?\?userId\)===\(b\.owner_id\?\?userId\)\}/);
  assert.match(library,/trackOwnerId:current\.owner_id\?\?userId!,trackId:current\.id/);
  assert.match(workspace,/playing:boolean;trackOwnerId:number;trackId:string/);
- assert.match(profile,/spinning=\{project\.kind==='beat'&&!!playback\?\.playing&&playback\.trackOwnerId===project\.owner_id&&playback\.trackId===project\.id\}/);
+ assert.match(profile,/spinning=\{project\.kind==='beat'&&!!playback&&playback\.trackOwnerId===project\.owner_id&&playback\.trackId===project\.id\}/);
  assert.match(profile,/const isPlaying=!!playback&&playback\.ownerId===project\.owner_id&&playback\.kind===project\.kind&&playback\.id===project\.id&&playback\.playing/);
  // No new audio/player instance was introduced; existing queue/pack handling stays the same.
  assert.doesNotMatch(card,/new Audio\(/);
+});
+
+
+test('T091 card CD and dock share the exact audio-time rotation and pause angle',()=>{
+ const lib=read('library-items-v2.tsx');
+ const recordCss=read('library-items-v2.css');
+ assert.match(lib,/recordTurnSeconds=75/);
+ assert.match(lib,/audio.currentTime%recordTurnSeconds/);
+ assert.match(lib,/document.documentElement.style.setProperty\('--v2-record-rotation',angle\)/);
+ assert.match(lib,/surfaces.style.setProperty\('--v2-record-rotation',angle\)/);
+ assert.match(lib,/document.documentElement.style.removeProperty\('--v2-record-rotation'\)/);
+ assert.match(recordCss,/\.v2-record-cover.is-active \.v2-record-art\{transform:rotate\(var\(--v2-record-rotation,0deg\)\)\}/);
+ assert.match(tokens,/\.v2-project-disc.is-spinning \.v2-project-disc-media\{\s*transform:rotate\(var\(--v2-record-rotation,0deg\)\)/);
+ assert.doesNotMatch(tokens,/9s linear infinite/);
+ assert.match(lib,/spinning=\{!!current&&current.id===b.id/);
+ assert.match(profile,/spinning=\{project.kind==='beat'&&!!playback&&playback.trackOwnerId/);
+});
+test('T091 one pack sleeve animation is reused in Home, Profile, and the open pack',()=>{
+ const lib=read('library-items-v2.tsx');
+ assert.match(card,/disc\?' v2-project-disc':' v2-pack-sleeve'/);
+ assert.match(card,/\{!disc&&<span className="v2-pack-sleeve-record" aria-hidden="true"\/>\}/);
+ assert.match(lib,/library-pack-cover beat-art-0 v2-pack-sleeve/);
+ assert.match(lib,/<span className="v2-pack-sleeve-record" aria-hidden="true"\/>/);
+ assert.match(lib,/activePackId===openedPack.id&&current\?\.owner_id===openedPack.owner_id&&playing/);
+ assert.match(tokens,/\.v2-pack-sleeve>\.v2-pack-sleeve-record\{/);
+ assert.match(tokens,/\.v2-pack-sleeve.is-playing>\.v2-pack-sleeve-record::before\{/);
+ assert.match(tokens,/\.v2-pack-sleeve.is-playing>\.v2-pack-sleeve-record,/);
+ assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve/);
+ assert.match(tokens,/@media\(max-width:600px\)/);
+ assert.match(tokens,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(card,/sleevePlaying=!disc&&playing/);
 });
