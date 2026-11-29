@@ -743,3 +743,8 @@ A green TypeScript build, a passing source-pattern test and a visually correct s
 ### T085 — Hide the pack track scrollbar (after PR #127)
 
 - The right column in an open pack continues scrolling with mouse wheel, trackpad, touch and keyboard, but its scrollbar is visually hidden using `scrollbar-width:none`, `-ms-overflow-style:none` and the scoped `::-webkit-scrollbar` rule. Do not change `overflow-y:auto`, the fixed cover, track ordering, mobile fallback, header, dock, or any backend permissions.
+
+### T086 — Correct dark-tinted open-pack header (after PR #128)
+
+- The desktop pack header's separate `v2-pack-header-surface::before` was too dark relative to the user's other 1CE pages. Keep the transparent fixed header surface, soft mask and 10px backdrop blur, but reduce only its pack-specific dark gradient/fallback opacity. Do not change the shared `HeaderV2` styling, fixed Back/Copy buttons, mobile <=680px fully-transparent headers, pack cover position, scroll, or player.
+- The web test verifies the reduced opacity and retained header controls/mobile behavior; verify the visual contrast in an authenticated pack after rollout.

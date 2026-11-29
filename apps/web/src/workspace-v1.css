@@ -42,8 +42,8 @@
 /* Remove the outlined empty-state container; retain its contents and layout. */
 .onece-v2-library .library-empty{border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;border-radius:0!important}
 
-/* T083 — Match the normal Home header's translucent fade while preserving the
-   pack's existing fixed Back (left) and Copy link (right) actions. */
+/* Shared pack header: keep Back/Copy, preserve fade and blur without the
+   excessive dark tint from the original T083 backdrop (desktop only). */
 .v2-pack-header-surface{
  position:fixed;inset:0 0 auto;z-index:50;
  box-sizing:border-box;height:calc(80px + env(safe-area-inset-top));
@@ -51,13 +51,13 @@
 }
 .v2-pack-header-surface::before{
  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
- background:rgba(9,8,14,.94);
+ background:rgba(9,8,14,.26);
  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 calc(100% - 20px),rgba(0,0,0,.85) calc(100% - 14px),rgba(0,0,0,.3) calc(100% - 7px),transparent 100%);
  mask-image:linear-gradient(to bottom,#000 0%,#000 calc(100% - 20px),rgba(0,0,0,.85) calc(100% - 14px),rgba(0,0,0,.3) calc(100% - 7px),transparent 100%);
 }
 @supports ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))){
  .v2-pack-header-surface::before{
-  background:linear-gradient(to bottom,rgba(9,8,14,.92) 0%,rgba(9,8,14,.82) calc(100% - 20px));
+  background:linear-gradient(to bottom,rgba(9,8,14,.24) 0%,rgba(9,8,14,.08) calc(100% - 20px));
   -webkit-backdrop-filter:blur(10px);
   backdrop-filter:blur(10px);
  }
