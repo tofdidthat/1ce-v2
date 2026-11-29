@@ -1,5 +1,10 @@
 # 1CE — runbook de migração do domínio 1ce.lol (v1 → v2)
 
+## Evidências históricas de 2026-11-16
+
+- O proprietário relatou login, publicação de um Reel e consulta ao histórico após o corte. Uma tentativa anterior havia falhado no PUT direto ao R2 após a inicialização do upload. O proprietário relatou sucesso após ajustar CORS. A política no Cloudflare ficou fora da inspeção. [Auditoria pós-corte](https://github.com/tofdidthat/1ce-v2/pull/104)
+- A verificação da versão da [PR #105](https://github.com/tofdidthat/1ce-v2/pull/105) registrou o bundle atualizado na Web, resposta da API em `/health` e [sete checks aprovados](https://github.com/tofdidthat/1ce-v2/actions/runs/43954039654). Ficaram fora da verificação a inspeção direta das migrações 020/021, o painel Meta, os logs internos da Vercel e o inventário de identidades legadas. [Registro da verificação](https://github.com/tofdidthat/1ce-v2/pull/107)
+
 ## Atualização operacional — 2026-11-15, pós-corte (estado atual)
 
 **CORTE DO DOMÍNIO EXECUTADO; AVALIAÇÃO FUNCIONAL AINDA PENDENTE.** O bloco de preparação e gates G1–G8 abaixo constitui o checkpoint histórico anterior ao corte; não é o estado operacional atual.
