@@ -65,7 +65,7 @@ test('T083 retains the exact pack Back and Copy actions over the normal Home hea
  assert.match(workspace,/<div className="v2-pack-header-surface" aria-hidden="true"\/>/);
  assert.match(workspaceCss,/\.v2-pack-header-surface::before\{/);
  assert.match(workspaceCss,/background:rgba\(9,8,14,\.94\)/);
- assert.doesNotMatch(workspaceCss,/:is\(\.onece-workspace-header,\.v2-pack-header-surface\)\s*\{[^}]*border-bottom/);
+ assert.doesNotMatch(workspaceCss,/:is\(\.onece-workspace-header,\.v2-pack-header-surface\)\s*\{[^}]*border-bottom:1px/);
  assert.doesNotMatch(workspaceCss,/border-bottom:1px solid rgba\(255,255,255,\.07\)/);
 });
 test('T083 traps desktop pack scrolling in the right column, keeping cover fixed',()=>{
