@@ -229,12 +229,13 @@ test('T097 reference positions align cover and right column 40px lower without m
  assert.match(detailCss,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover.v2-pack-sleeve.is-playing:hover\{\s*transform:translateX\(-20px\) scale\(1\.025\)/);
  assert.match(detailCss,/@media\(max-width:760px\)\{\s*\/\* Keep the album centered/);
 });
-test('T097 opened pack record is completely hidden at rest/hover/pause and revealed only during its own playback',()=>{
+test('T097 custom-cover pack record retains playback-only reveal; coverless packs retract without fading',()=>{
  const tokens=read('project-grid-tokens-v2.css');
  const rest=tokens.match(/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve>\.v2-pack-sleeve-record\{([^}]*)\}/);
  const active=tokens.match(/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{([^}]*)\}/);
  assert.ok(rest&&active);
  assert.match(rest[1],/opacity:0;visibility:hidden;transform:translateX\(0\)/);
+ assert.match(tokens,/\.library-pack-cover\.v2-pack-sleeve:has\(>\.v2-pack-logo-fallback\)>\.v2-pack-sleeve-record\{\s*opacity:1;visibility:visible;\s*transition:transform 550ms/);
  assert.match(active[1],/opacity:1;visibility:visible;transform:translateX\(clamp\(40px,2\.9vw,53px\)\)/);
  assert.doesNotMatch(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve:hover>\.v2-pack-sleeve-record/);
  assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{\s*transform:translateX\(30px\)/);
@@ -289,7 +290,7 @@ test('T103 Classic retains author, track count and real pack duration in order',
 
 test('T103 only Classic remains, with the original pack Shuffle and direct track list',()=>{
  assert.match(details,/className="library-pack-shuffle" aria-label="Shuffle pack"/);
- assert.match(details,/const mixed=\[\.\.\.openedTracks\]\.sort\(\(\)=>Math\.random\(\)-\.5\);choose\(mixed\[0\],mixed,openedPack\.id\)/);
+ assert.match(details,/const mixed=\[\.\.\.openedTracks\]\.sort\(\(\)=>Math\.random\(\)-\.5\);choose\(mixed\[0\],mixed,openedPack\.id,openedPack\.cover_file_id\)/);
  assert.doesNotMatch(details,/packLayout|togglePackLayout|pack-detail-layout|is-samply-layout|v2-pack-track-body|pack-layout-toggle-v2/);
  assert.doesNotMatch(detailCss,/is-samply-layout|library-pack-layout-toggle|v2-pack-track-body/);
  assert.match(detailCss,/\.v2-pack-right>\.beat-track-list\{/);

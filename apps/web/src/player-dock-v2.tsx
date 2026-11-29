@@ -12,6 +12,7 @@ type PopupMode='queue'|'volume'|null;
 type Props={
  current:PlaybackQueueTrackV2;
  coverUrl:string;
+ discColor:string|null;
  waveBars:number[];
  viewerId?:number;
  elapsed:number;
@@ -43,11 +44,11 @@ type Props={
  SkipForwardIcon:React.ComponentType;
 };
 
-export default function PlayerDockV2({current,coverUrl,waveBars,viewerId,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon}:Props){
+export default function PlayerDockV2({current,coverUrl,discColor,waveBars,viewerId,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon}:Props){
  const progress=duration?elapsed/duration*100:0;
  return <>
   <div className="onece-global-player">
-   <div className="onece-player-cover" aria-hidden="true"><RecordCoverV2 src={coverUrl} active/></div>
+   <div className="onece-player-cover" aria-hidden="true"><RecordCoverV2 src={coverUrl} active discColor={discColor}/></div>
    <div className="onece-player-meta"><span className="onece-player-title" title={current.title}>{current.title}</span><span className="onece-player-author">1CE</span></div>
    <div className="onece-player-wave" style={{'--played':progress+'%'} as React.CSSProperties}>
     <DockWaveformV2 key={viewerId??'anonymous'} trackKey={queueTrackKeyV2(current)+':'+current.audio_file_id} bars={waveBars} progress={progress}/>
