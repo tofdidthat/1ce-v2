@@ -94,6 +94,22 @@ function dominantPackCoverColorV2(image:HTMLImageElement):string|null{
  }catch{return null;} // Unsupported canvas or tainted image: neutral disc.
 }
 
+// Use exactly the sleeve's palette algorithm for the dock. Decoding an
+// existing viewer-authorized Blob URL makes no new media request.
+export function useRecordDiscColorV2(src:string):string|null{
+ const [sample,setSample]=useState<{src:string;color:string|null}|null>(null);
+ useEffect(()=>{
+  if(!src){setSample(null);return;}
+  let alive=true;
+  const image=new Image();
+  image.onload=()=>{if(alive)setSample({src,color:dominantPackCoverColorV2(image)});};
+  image.onerror=()=>{if(alive)setSample({src,color:null});};
+  image.src=src;
+  return()=>{alive=false;image.onload=null;image.onerror=null;};
+ },[src]);
+ return sample?.src===src?sample.color:null;
+}
+
 // One cover component across Library, Catalog, Saves and pack/beat details.
 // A missing or unauthorized image has the same fallback in every view.
 export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false,fallbackPackLogo=false}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;fallbackLogo?:boolean;fallbackPackLogo?:boolean}){

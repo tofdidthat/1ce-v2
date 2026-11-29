@@ -11,7 +11,7 @@ import {subscribeV2DataChanges,subscribeV2Resume} from './data-refresh-v2';
 import useProjectFlagsV2 from './project-flags-v2';
 import ProjectContextMenuV2 from './project-context-menu-v2';
 import SingleBeatDetailV2 from './single-beat-detail-v2';
-import ProjectCoverV2,{useProjectCoverUrlV2} from './project-cover-v2';
+import ProjectCoverV2,{useProjectCoverUrlV2,useRecordDiscColorV2} from './project-cover-v2';
 import ProjectCardV2 from './project-card-v2';
 import CopyLinkIconV2 from './copy-link-icon-v2';
 import type {PackImportV2} from './library-upload-v1';
@@ -130,6 +130,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
     setOpenedTracks(previous=>previous.map(item=>item.id===source.id?{...item,cover_file_id:change.coverFileId!}:item));
    }else{
     setOpenedPack(previous=>previous?.id===source.id?{...previous,cover_file_id:change.coverFileId!}:previous);
+    setCurrent(previous=>previous?.queue_pack_id===source.id&&previous.owner_id===userId?{...previous,queue_pack_cover_file_id:change.coverFileId!}:previous);
+    setQueue(previous=>previous.map(item=>item.queue_pack_id===source.id&&item.owner_id===userId?{...item,queue_pack_cover_file_id:change.coverFileId!}:item));
    }
   }
   setActionDialog(null);
@@ -277,6 +279,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [preview,setPreview]=useState(false);
  const [previewClock]=useState(()=>new PlayerPreviewV2());
  const coverUrl=useProjectCoverUrlV2(current?.owner_id??userId??null,current?.cover_file_id??null);
+ // A pack's disc must use its own cover, not the currently playing member's
+ // independent artwork. Explicit null means a coverless pack (neutral hue).
+ const dockPackCoverUrl=useProjectCoverUrlV2(activePackId?current?.owner_id:null,activePackId?current?.queue_pack_cover_file_id:null);
+ const dockDiscColor=useRecordDiscColorV2(activePackId?dockPackCoverUrl:coverUrl);
  const currentTrackKey=current?queueTrackKeyV2(current):null;
  const lastTrackKey=useRef(currentTrackKey);
  useLayoutEffect(()=>{
@@ -330,9 +336,9 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   audio.play().then(()=>setPlaying(true)).catch(()=>{setPlaying(false);setPlayerError('Unable to play audio')});
  },[current?.owner_id,current?.id,current?.audio_file_id,previewClock]);
  const toggle=()=>{const a=audioRef.current;if(!a)return;if(a.paused)a.play().then(()=>setPlaying(true)).catch(()=>setPlayerError('Unable to play audio'));else{a.pause();setPlaying(false)}};
- const choose=(beat:BeatItem,list:BeatItem[],packId:string|null=null)=>{
-  const tracks:PlaybackQueueTrackV2[]=list.map(item=>({...item,queue_pack_id:packId}));
-  const selected=tracks.find(item=>item.id===beat.id&&item.owner_id===beat.owner_id)||{...beat,queue_pack_id:packId};
+ const choose=(beat:BeatItem,list:BeatItem[],packId:string|null=null,packCoverId:number|null=null)=>{
+  const tracks:PlaybackQueueTrackV2[]=list.map(item=>({...item,queue_pack_id:packId,queue_pack_cover_file_id:packId?packCoverId:null}));
+  const selected=tracks.find(item=>item.id===beat.id&&item.owner_id===beat.owner_id)||{...beat,queue_pack_id:packId,queue_pack_cover_file_id:packId?packCoverId:null};
   setPlayerError('');
   if(current?.id===selected.id&&current?.owner_id===selected.owner_id&&activePackId===packId){toggle();return;}
   setActivePackId(packId);setQueue(appendDistinctQueueV2([],tracks));setCurrent(selected);
@@ -377,7 +383,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setElapsed(audio.currentTime);
   if(canCountPreview(audio)&&previewClock.sample(audio.currentTime))advanceAutomatically();
  };
- const playPack=async(p:PackItem)=>{if(activePackId===p.id&&current?.owner_id===p.owner_id){toggle();return;}try{setPlayerError('');const project=await fetchPlayableProjectV2(p.owner_id,'pack',p.id);const beats=tracksFromPlayableProjectV2(project);if(!beats.length)throw Error('Pack has no playable beats');choose(beats[0],beats,p.id)}catch(e){setPlayerError(e instanceof Error?e.message:'Unable to load pack')}};
+ const playPack=async(p:PackItem)=>{if(activePackId===p.id&&current?.owner_id===p.owner_id){toggle();return;}try{setPlayerError('');const project=await fetchPlayableProjectV2(p.owner_id,'pack',p.id);const beats=tracksFromPlayableProjectV2(project);if(!beats.length)throw Error('Pack has no playable beats');choose(beats[0],beats,p.id,project.cover_file_id)}catch(e){setPlayerError(e instanceof Error?e.message:'Unable to load pack')}};
 
  // A Profile/Catalog/Saves play request resolves the original owner's project.
  // The owner-only Library list must never be used for cross-user playback.
@@ -395,7 +401,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
     const project=await fetchPlayableProjectV2(ownerId,kind,id,controller.signal);
     const tracks=tracksFromPlayableProjectV2(project);
     if(!tracks.length)throw Error('Project has no playable audio');
-    if(!controller.signal.aborted)choose(tracks[0],tracks,kind==='pack'?id:null);
+    if(!controller.signal.aborted)choose(tracks[0],tracks,kind==='pack'?id:null,project.cover_file_id);
    }catch(error){if(!controller.signal.aborted)setPlayerError(error instanceof Error?error.message:'Unable to play this project');}
   })();
   return()=>controller.abort();
@@ -410,10 +416,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   void (async()=>{
    try{
     const project=await fetchPlayableProjectV2(ownerId,kind,id,controller.signal);
-    const tracks=tracksFromPlayableProjectV2(project).map(beat=>({...beat,queue_pack_id:kind==='pack'?id:null}));
+    const tracks=tracksFromPlayableProjectV2(project).map(beat=>({...beat,queue_pack_id:kind==='pack'?id:null,queue_pack_cover_file_id:kind==='pack'?project.cover_file_id:null}));
     if(!tracks.length)throw Error('No playable tracks to queue');
     if(controller.signal.aborted)return;
-    if(!currentRef.current){choose(tracks[0],tracks,kind==='pack'?id:null);}
+    if(!currentRef.current){choose(tracks[0],tracks,kind==='pack'?id:null,project.cover_file_id);}
     else setQueue(previous=>appendDistinctQueueV2(previous,tracks));
    }catch(error){
     if(!controller.signal.aborted)setPlayerError(error instanceof Error?error.message:'Unable to add to queue');
@@ -676,7 +682,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
         {canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit" aria-label={'Change pack cover: '+openedPack.title} title="Change pack cover" onClick={()=>showProjectAction('cover',{...openedPack,kind:'pack'})}/>}
        </div>
        <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
-       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p className="v2-pack-metadata">{packMetadata.author&&<><span>{packMetadata.author}</span><span aria-hidden="true"> · </span></>}<span>{packLoading?openedPack.track_count:openedTracks.length} {(packLoading?openedPack.track_count:openedTracks.length)===1?'track':'tracks'}</span><span aria-hidden="true"> · </span><span title={packMetadata.duration===null?'Total duration unavailable':'Total duration'}>{packMetadata.duration??'—:—'}</span></p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" aria-label="Add tracks to pack" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
+       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p className="v2-pack-metadata">{packMetadata.author&&<><span>{packMetadata.author}</span><span aria-hidden="true"> · </span></>}<span>{packLoading?openedPack.track_count:openedTracks.length} {(packLoading?openedPack.track_count:openedTracks.length)===1?'track':'tracks'}</span><span aria-hidden="true"> · </span><span title={packMetadata.duration===null?'Total duration unavailable':'Total duration'}>{packMetadata.duration??'—:—'}</span></p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id,openedPack.cover_file_id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" aria-label="Add tracks to pack" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
         {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
         {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
         {packRemoveError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packRemoveError.message}</p>}
@@ -692,7 +698,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        {packLoading?<p className="v2-library-status">Loading beats…</p>:packError?<p role="alert">{packError}</p>:
         <PackTrackListV2 key={openedPack.id} tracks={openedTracks} current={current} playing={playing}
          reorderDisabled={Boolean(packBusy)} onReorder={canEditOpenedPack?reorderOpenedPack:undefined}
-         onPlay={beat=>choose(beat,openedTracks,openedPack.id)} onOpen={setOpenedBeat} onMenu={(event,beat)=>showBeatMenu(event,beat,openedPack.id)}/>}
+         onPlay={beat=>choose(beat,openedTracks,openedPack.id,openedPack.cover_file_id)} onOpen={setOpenedBeat} onMenu={(event,beat)=>showBeatMenu(event,beat,openedPack.id)}/>}
        </div>
       </div>:null;
  const profilePackPage=Boolean(profileRouteKey!==null&&detailOrigin==='profile'&&((openRequest?.kind==='pack'&&(detailPending||detailError))||openedPack));
@@ -774,7 +780,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
     {detailPending?<p role="status">Loading project…</p>:<p role="alert">{detailError}</p>}
    </div>
   </div>,document.body)}
- {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
+ {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id,pack.cover_file_id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id,queue_pack_cover_file_id:pack.cover_file_id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
  {contextBeat&&renderBeatActions(contextBeat.beat,contextBeat)}
  {actionDialog&&<ProjectActionDialogV2
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}
@@ -783,7 +789,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  {(openedBeat||current)&&createPortal(<div ref={playerSurfaces}>
  {openedBeat&&renderSingleBeat(openedBeat)}
  {current&&<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
-  <PlayerDockV2 current={current} coverUrl={coverUrl} waveBars={waveBars} viewerId={userId} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
+  <PlayerDockV2 current={current} coverUrl={coverUrl} discColor={dockDiscColor} waveBars={waveBars} viewerId={userId} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
  </div>}
  </div>,document.body)}
  {playerError&&!current&&createPortal(<p className="v2-player-error v2-player-notice" role="alert">{playerError}</p>,document.body)}

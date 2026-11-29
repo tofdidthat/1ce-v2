@@ -1133,3 +1133,8 @@
 /* Shared pack metadata retained from T100. */
 .onece-v2-library .v2-pack-detail .v2-pack-metadata{line-height:1.5;overflow-wrap:anywhere}
 .onece-v2-library .v2-pack-detail .v2-pack-metadata>span{white-space:nowrap}
+
+/* The shared sleeve disc already contains its own transparent spindle hole. */
+.v2-record-cover.is-colored-disc{background:transparent}
+.v2-record-cover.is-colored-disc::after{content:none}
+.onece-player-cover:has(.is-colored-disc){border-color:#ffffff12;background:#09080e}

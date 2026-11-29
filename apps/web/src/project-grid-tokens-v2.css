@@ -79,6 +79,9 @@
   color-mix(in srgb,var(--v2-pack-disc-color,#514c59) 78%,black) 100%);
  box-shadow:inset 0 0 0 1px #ffffff1b,0 3px 10px #0005;
  transform:rotate(0deg);transform-origin:center center;
+ /* A real transparent spindle opening, shared with the small dock disc. */
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 0 11%,#000 12%);
+ mask-image:radial-gradient(circle closest-side,transparent 0 11%,#000 12%);
 }
 .v2-pack-sleeve-vinyl::before{
  content:"";position:absolute;inset:2%;border-radius:50%;
@@ -101,8 +104,8 @@
 .v2-pack-sleeve:focus-within>.v2-pack-sleeve-record{
  transform:translateX(clamp(12px,1.4vw,21px));
 }
-/* Unlike library/profile cards, an opened pack hides the vinyl completely
-   until audio from that exact pack is playing. Hover/edit focus never reveals it. */
+/* Preserve the original behavior for custom covers. A coverless sleeve
+   instead retracts without fading, just like the closed card. */
 .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve{
  overflow:visible;
 }
@@ -137,3 +140,14 @@
 /* Square pack fallback only; do not resize beat disc artwork or custom images. */
 .is-cover-fallback.v2-pack-logo-fallback{position:relative}
 .is-cover-fallback.v2-pack-logo-fallback>.v2-brand-pack-fallback-logo{position:absolute;inset:0;display:block;width:50%;height:50%;object-fit:contain;margin:auto;filter:none}
+
+/* A coverless open pack keeps its record mounted and opaque at rest.
+   On pause the playing transform slides back, rather than fading away.
+   Do not inherit the card hover/focus reveal inside the opened detail. */
+.onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:has(>.v2-pack-logo-fallback)>.v2-pack-sleeve-record{
+ opacity:1;visibility:visible;
+ transition:transform 550ms cubic-bezier(.2,.85,.2,1);
+}
+@media(prefers-reduced-motion:reduce){
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:has(>.v2-pack-logo-fallback)>.v2-pack-sleeve-record{transition:none}
+}
