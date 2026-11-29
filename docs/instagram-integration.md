@@ -1,6 +1,16 @@
-# 1CE v2 — Instagram connection and future Reel publishing (2026-11-15)
+# 1CE v2 — Instagram connection, Reels publishing and compliance
 
-## Scope of this change: authorization only
+## Current source checkpoint — 2026-11-29
+
+- PR #96 added Instagram Business Login; #98 added gated Reel publishing, #100 simplified the submit UI, #105 added publication recovery/confirmation reconciliation and callback protection, and #110 made V2 Meta callbacks independent of V1. The user previously reported a successful real Reel; the current review did not repeat publication or inspect the Meta app, active flags, credentials, logs or live migration state.
+- The older "authorization only" and "PR candidate" sections below are **historical stages**, not the current source capability. The live feature still depends on `INSTAGRAM_REELS_ENABLED`, provider access and configuration. Instagram is public; YouTube privacy is independent.
+- Current `multi-platform-upload-v2.tsx` submits `instagramPublicConsent:true` only with an explicitly submitted Instagram job; there is no separate legacy per-job checkbox. Keep backend consent, owner/media authorization, connection generation and recovery guards. Selecting a destination or connecting OAuth does not publish.
+- For callback activation, receipt reconciliation and rollback, the newer [T061 receipt runbook](t061-meta-receipts.md) takes precedence over legacy forwarding or V1 rollback instructions below. Do not route signed data-deletion requests to an unverified legacy endpoint or claim deletion without evidence.
+- The current architecture/release checkpoint is in [architecture.md](architecture.md). Do not re-enable flags, change OAuth, rotate secrets, or publish test media just because this guide is updated.
+
+## Historical integration stages (2026-11-15 onward)
+
+### Historical R1 scope: authorization only
 
 This branch adds **Instagram Business Login** account linking to the existing Upload panel, without running a Reel publisher. YouTube and its private-by-default jobs remain unchanged. **Do not call this production Instagram publishing.** Selecting Instagram still cannot enqueue or upload media; this is intentional until the Meta app is configured and provider/video safety is tested.
 
@@ -58,7 +68,7 @@ This branch adds **Instagram Business Login** account linking to the existing Up
 
 Official docs: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login and https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/content-publishing .
 
-## R02 — gated Instagram Reels publisher (PR candidate, not enabled)
+## Historical R02 — gated Instagram Reels publisher (initial candidate)
 
 **R02 is OFF by default.** Code, tests and schema can be reviewed/merged without sending any video to Meta. Publishing requires an explicit operator change to `INSTAGRAM_REELS_ENABLED=true` **after** validation and a controlled test Reel authorized by the account owner. Never set this flag just to check connection status.
 
