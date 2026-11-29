@@ -20,7 +20,7 @@ test('Home header hides only while its pack page is visible',()=>{
  assert.match(workspace,/view==='library'&&!homePackVisible\?' onece-library-view':''/);
 });
 test('original Back control closes the pack and preserves its origin',()=>{
- assert.match(details,/const packDetail=openedPack\?<div ref=\{packLayoutRoot\} className=\{["\x27]library-pack-detail v2-pack-detail/);
+ assert.match(details,/const packDetail=openedPack\?<div className=\{["\x27]library-pack-detail v2-pack-detail/);
  assert.match(details,/<button[^>]*className="library-pack-back"[^>]*onClick=\{closeProjectDetails\}/);
  assert.match(details,/detailOrigin==='profile'\?'Back to Profile':'Back to Home'/);
  assert.match(details,/setOpenedBeat\(null\);setOpenedPack\(null\);setOpenedTracks\(\[\]\)/);
@@ -33,7 +33,7 @@ test('pack copy stays on the Back row at the opposite page edge',()=>{
  assert.match(detailCss,/@media\(max-width:600px\)\{\.onece-v2-library \.v2-pack-detail\{--v2-pack-header-top:20px;--v2-pack-header-inset:16px\}\}/);
 });
 test('pack actions and global player are preserved',()=>{
- assert.match(details,/aria-label=\{packLayout==='classic'\?'Switch to Samply-style layout':'Switch to classic layout'\}/);
+ assert.match(details,/aria-label="Shuffle pack"/);
  assert.match(details,/onClick=\{\(\)=>playPack\(openedPack\)\}/);
  assert.match(details,/import PlayerDockV2 from '\.\/player-dock-v2'/);
  assert.doesNotMatch(details,/new Audio\(/);
@@ -266,4 +266,32 @@ test('T098 open pack follows the actual reference cover/column proportions in ev
  assert.match(detailCss,/grid-template-columns:minmax\(0,1fr\);grid-template-rows:auto auto/);
  assert.match(details,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
  assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack.title\}/);
+});
+
+test('T103 Classic retains author, track count and real pack duration in order',()=>{
+ const metadata=read('pack-detail-metadata-v2.ts');
+ const row=details.match(/<p className="v2-pack-metadata">([\s\S]*?)<\/p>/)?.[1];
+ assert.ok(row);
+ assert.ok(row.indexOf('packMetadata.author')<row.indexOf("'track':'tracks'"));
+ assert.ok(row.indexOf("'track':'tracks'")<row.indexOf('packMetadata.duration'));
+ assert.match(row,/packMetadata.duration\?\?'—:—'/);
+ assert.match(metadata,/media.preload='metadata'/);
+ assert.match(metadata,/media.crossOrigin='use-credentials'/);
+ assert.match(metadata,/\/api\/public\/audio\//);
+ assert.match(metadata,/for\(const track of tracks\)/);
+ assert.match(metadata,/total:complete\?total:null/);
+ assert.match(metadata,/return\(\)=>controller.abort\(\)/);
+ assert.match(metadata,/durationCache.current.clear\(\)/);
+ assert.doesNotMatch(metadata,/\.play\(/);
+ assert.match(metadata,/\/api\/public\/profile\//);
+ assert.match(workspace,/viewerName=\{account\?\.username/);
+});
+
+test('T103 only Classic remains, with the original pack Shuffle and direct track list',()=>{
+ assert.match(details,/className="library-pack-shuffle" aria-label="Shuffle pack"/);
+ assert.match(details,/const mixed=\[\.\.\.openedTracks\]\.sort\(\(\)=>Math\.random\(\)-\.5\);choose\(mixed\[0\],mixed,openedPack\.id\)/);
+ assert.doesNotMatch(details,/packLayout|togglePackLayout|pack-detail-layout|is-samply-layout|v2-pack-track-body|pack-layout-toggle-v2/);
+ assert.doesNotMatch(detailCss,/is-samply-layout|library-pack-layout-toggle|v2-pack-track-body/);
+ assert.match(detailCss,/\.v2-pack-right>\.beat-track-list\{/);
+ assert.match(details,/<PackTrackListV2 key=\{openedPack\.id\}/);
 });
