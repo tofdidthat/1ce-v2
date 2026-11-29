@@ -174,3 +174,34 @@ test('T091 one pack sleeve animation is reused in Home, Profile, and the open pa
  assert.match(tokens,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(card,/sleevePlaying=!disc&&playing/);
 });
+
+
+test('T092 pack disc is smaller and barely protrudes in Home, Profile and detail',()=>{
+ assert.match(tokens,/\.v2-pack-sleeve>\.v2-pack-sleeve-record\{\s*position:absolute;z-index:0;top:3%;left:3%;\s*width:94%;aspect-ratio:1/);
+ assert.match(tokens,/transform:translateX\(clamp\(12px,1\.4vw,21px\)\)/);
+ assert.match(tokens,/transform:translateX\(clamp\(18px,2vw,28px\)\)/);
+ assert.match(tokens,/transform:translateX\(15px\)/);
+ assert.match(tokens,/transform:translateX\(20px\)/);
+ assert.doesNotMatch(tokens,/clamp\(14px,2\.6vw,38px\)/);
+ assert.match(card,/v2-pack-sleeve-record/);
+ assert.match(home,/\.v2-record-cover.is-active \.v2-record-art/);
+});
+test('T092 pack disc inherits its dominant hue from each authorized loaded cover',()=>{
+ const covers=read('project-cover-v2.tsx');
+ assert.match(covers,/function dominantPackCoverColorV2\(image:HTMLImageElement\)/);
+ assert.match(covers,/context.drawImage\(image,0,0,canvas.width,canvas.height\)/);
+ assert.match(covers,/context.getImageData\(0,0,canvas.width,canvas.height\)/);
+ assert.match(covers,/const buckets=new Map<number/);
+ assert.match(covers,/const key=\(\(r>>5\)<<6\)\|\(\(g>>5\)<<3\)\|\(b>>5\)/);
+ assert.match(covers,/bucket.weight\+=weight/);
+ assert.match(covers,/const sleeve=root.current\?\.closest<HTMLElement>\('\.v2-pack-sleeve'\)/);
+ assert.match(covers,/sleeve\?\.style.removeProperty\('--v2-pack-disc-color'\)/);
+ assert.match(covers,/sleeve.style.setProperty\('--v2-pack-disc-color',color\)/);
+ assert.match(covers,/onLoad=\{onCoverLoad\}/);
+ assert.match(covers,/const src=useProjectCoverUrlV2\(ownerId,fileId\)/);
+ assert.match(tokens,/background:var\(--v2-pack-disc-color,#514c59\)/);
+ assert.match(tokens,/color-mix\(in srgb,var\(--v2-pack-disc-color,#514c59\)/);
+ assert.doesNotMatch(tokens,/#d6d3c9|#b9beb6|#6f7b77/);
+ // No additional cover network request and no persistent palette cache.
+ assert.doesNotMatch(covers,/fetch\(.*dominantPackCoverColorV2/);
+});
