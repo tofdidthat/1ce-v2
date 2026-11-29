@@ -65,23 +65,32 @@
 .v2-pack-sleeve>.v2-pack-sleeve-record{
  position:absolute;z-index:0;top:3%;left:3%;
  width:94%;aspect-ratio:1;pointer-events:none;border-radius:50%;
- /* The disc tint comes from the dominant visible cover color, not a fixed silver. */
+ transform:translateX(0);
+ transition:transform 550ms cubic-bezier(.2,.85,.2,1);
+}
+/* The sleeve slides while its full disc rotates at the player's actual angle.
+   Every visual mark rotates together; the cover itself stays still. */
+.v2-pack-sleeve-vinyl{
+ position:absolute;inset:0;display:block;overflow:hidden;border-radius:50%;
  background:var(--v2-pack-disc-color,#514c59);
  background:radial-gradient(circle at 35% 30%,
   color-mix(in srgb,var(--v2-pack-disc-color,#514c59) 82%,white) 0%,
   var(--v2-pack-disc-color,#514c59) 55%,
   color-mix(in srgb,var(--v2-pack-disc-color,#514c59) 78%,black) 100%);
  box-shadow:inset 0 0 0 1px #ffffff1b,0 3px 10px #0005;
- transform:translateX(0);
- transition:transform 550ms cubic-bezier(.2,.85,.2,1);
+ transform:rotate(0deg);transform-origin:center center;
 }
-.v2-pack-sleeve>.v2-pack-sleeve-record::before{
+.v2-pack-sleeve-vinyl::before{
  content:"";position:absolute;inset:2%;border-radius:50%;
- background:conic-gradient(from 12deg,#ffffff12 0deg,#414b422e 68deg,#fffffa35 145deg,#323c342a 240deg,#fffffa29 360deg);
+ background:conic-gradient(from 12deg,#ffffff20 0deg,#414b4245 68deg,#fffffa55 145deg,#323c343a 240deg,#fffffa36 360deg);
  box-shadow:inset 0 0 0 1px #dce2d623,inset 0 0 16px #18232138;
- transform:rotate(0deg);
 }
-.v2-pack-sleeve.is-playing>.v2-pack-sleeve-record::before{
+.v2-pack-sleeve-vinyl::after{
+ content:"";position:absolute;inset:37%;border-radius:50%;
+ background:conic-gradient(from 25deg,#ffffff26 0 65deg,#11141b24 75deg 175deg,#fffffa2b 190deg 275deg,#16151c28 295deg 360deg);
+ box-shadow:inset 0 0 0 1px #ffffff2e;
+}
+.v2-pack-sleeve.is-current .v2-pack-sleeve-vinyl{
  transform:rotate(var(--v2-record-rotation,0deg));
 }
 .v2-pack-sleeve> :is(.v2-item-cover,.onece-profile-project-cover){
@@ -111,6 +120,6 @@
 }
 @media(prefers-reduced-motion:reduce){
  .v2-pack-sleeve>.v2-pack-sleeve-record{transition:none}
- .v2-pack-sleeve.is-playing>.v2-pack-sleeve-record::before{transform:none}
+ .v2-pack-sleeve.is-current .v2-pack-sleeve-vinyl{transform:none}
 }
 
