@@ -1,8 +1,9 @@
 import React,{createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {notifyV2DataChanged} from './data-refresh-v2';
+import ProjectCoverV2 from './project-cover-v2';
 import './project-merge-drag-v2.css';
 
-export type MergeProjectV2={id:string;kind:'beat'|'pack';title:string;ownerId:number};
+export type MergeProjectV2={id:string;kind:'beat'|'pack';title:string;ownerId:number;coverFileId?:number|null};
 type MergePlanV2=
  |{type:'pair';firstBeatId:string;secondBeatId:string}
  |{type:'add';targetPackId:string;sourceKind:'beat'|'pack';sourceId:string};
@@ -42,6 +43,7 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  const [message,setMessage]=useState<{error:boolean;text:string}|null>(null);
  const sourceRef=useRef<MergeProjectV2|null>(null);
  const touchCleanup=useRef<(()=>void)|null>(null);
+ const touchPreviewEl=useRef<HTMLDivElement|null>(null);
  const ignoreClickUntil=useRef(0);
  const busyRef=useRef(false);
  const resetDrag=useCallback(()=>{
@@ -98,6 +100,8 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
   sourceRef.current=project;setActive(project);setTargetKey(null);setMessage(null);
   event.dataTransfer.effectAllowed='copy';
   event.dataTransfer.setData('application/x-1ce-merge',key(project));
+  const source=event.currentTarget;
+  event.dataTransfer.setDragImage(source,source.clientWidth/2,source.clientHeight/2);
  };
  const over=(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>{
   const source=sourceRef.current;
@@ -136,7 +140,7 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
     return;
    }
    if(e.cancelable)e.preventDefault();
-   setTouchPreview({x:lastX,y:lastY});
+   if(touchPreviewEl.current){touchPreviewEl.current.style.left=lastX+'px';touchPreviewEl.current.style.top=lastY+'px';}
    const target=findTarget(lastX,lastY);
    setTargetKey(target&&planProjectMergeV2(project,target)?key(target):null);
   };
@@ -169,7 +173,7 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  const context:MergeContextV2={viewerId:id,active,targetKey,busy,begin,over,drop,end:resetDrag,touchStart,suppressClick};
  return <MergeContext.Provider value={context}>
   {children}
-  {touchPreview&&active&&<div className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
+  {touchPreview&&active&&<div ref={touchPreviewEl} className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><ProjectCoverV2 ownerId={active.ownerId} fileId={active.coverFileId} title={active.title} className={'v2-merge-touch-art'+(active.kind==='beat'?' is-beat':'')} fallbackLogo={active.kind==='beat'}/><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
   {pair&&<div className="v2-merge-dialog-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setPair(null)}}>
    <form className="v2-merge-dialog" role="dialog" aria-modal="true" aria-label="Create pack" onSubmit={e=>{
     e.preventDefault();void apply({type:'pair',firstBeatId:pair.source.id,secondBeatId:pair.target.id},pairName);
