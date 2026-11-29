@@ -32,10 +32,16 @@
  background:radial-gradient(circle,#141317 0 36%,#25242b 38% 68%,#101015 70% 100%);
  box-shadow:0 0 0 1px #0008;
 }
+/* The original 1CE disc fallback was a large transparent PNG, not a
+   small logo painted over a purple disc. Leave the spindle hole in place. */
+.onece-v2-library .beat-pack-art.v2-project-disc{background:transparent}
 .v2-project-disc .v2-project-disc-media.is-cover-fallback{
- background:radial-gradient(circle at 34% 25%,#39245c 0,#20172e 50%,#100e17 100%);
+ background:transparent;
+}
+.v2-project-disc .v2-project-disc-media.is-cover-fallback::after{
+ width:16%;
 }
 .v2-project-disc .v2-project-disc-media .v2-brand-fallback-logo{
- width:68%;height:30%;margin-top:-21%;
- object-fit:contain;filter:drop-shadow(0 1px 7px #a78bfa45);
+ display:block;width:100%;height:100%;margin:0;
+ object-fit:contain;filter:none;
 }
