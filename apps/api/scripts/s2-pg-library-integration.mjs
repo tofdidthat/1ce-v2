@@ -7,6 +7,7 @@ import {Readable} from 'node:stream';
 import pg from 'pg';
 import {handleLibraryFiles} from '../dist/library-files.js';
 import {handleProjectActions} from '../dist/project-actions.js';
+import {handleTrash} from '../dist/trash.js';
 import {resolvePlayableProject} from '../dist/project-media.js';
 
 const connectionString=process.env.S2_TEST_DATABASE_URL;
@@ -346,6 +347,31 @@ try{
  assert.equal((await readPack(good.body.id,a)).status,200);
  assert.equal(await count('SELECT count(*)::int AS n FROM v2_public_projects WHERE user_id=$1 AND project_id=ANY($2::uuid[])',[a,[groupId,third.body.id]]),0);
  assert.equal(await count('SELECT count(*)::int AS n FROM library_files WHERE user_id=$1',[a]),beforeFiles);
+ // Real PostgreSQL: Home visibility and batch restore preserve ownership and media.
+ const one={kind:'beat',id:beatOne.body.id},two={kind:'beat',id:beatTwo.body.id};
+ const thirdProject={kind:'beat',id:third.body.id},groupProject={kind:'pack',id:groupId};
+ const visibility=async(id)=>(await db.query('SELECT library_visible FROM library_beats WHERE user_id=$1 AND id=$2',[a,id])).rows[0].library_visible;
+ assert.equal((await batch('hide-home',[one,two],{},b)).status,404);
+ assert.equal((await batch('hide-home',[one,two])).status,200);
+ assert.equal(await visibility(one.id),false);assert.equal(await visibility(two.id),false);
+ assert.deepEqual((await readPack(good.body.id,a)).body.beats.map(row=>row.id),[one.id,two.id]);
+ assert.equal((await readPack(good.body.id,a)).body.beats.find(row=>row.id===one.id).library_visible,false);
+ assert.equal((await batch('show-home',[one])).status,200);assert.equal(await visibility(one.id),true);
+ const restoreSelection=async(projects,owner=a)=>{
+  const req=Readable.from([Buffer.from(JSON.stringify({projects}))]);req.method='POST';req.headers={'content-type':'application/json'};
+  const response={status:0,body:null,writeHead(status){this.status=status},end(raw){this.body=JSON.parse(raw)}};
+  assert.equal(await handleTrash(req,response,'/api/library/trash/restore',db,async()=>({id:owner}),{storageFactory:()=>{throw Error('Restore must not touch R2')}}),true);
+  return response;
+ };
+ assert.equal((await restoreSelection([thirdProject,groupProject],b)).status,404);
+ assert.equal((await restoreSelection([thirdProject,{kind:'pack',id:good.body.id}])).status,404);
+ assert.equal((await readPack(groupId,a)).status,404);
+ const restored=await restoreSelection([groupProject,thirdProject]);
+ assert.equal(restored.status,200,JSON.stringify(restored.body));assert.equal(restored.body.restored,2);
+ assert.deepEqual((await readPack(groupId,a)).body.beats.map(row=>row.id),initial);
+ assert.equal(await count('SELECT count(*)::int AS n FROM v2_public_projects WHERE user_id=$1 AND project_id=ANY($2::uuid[])',[a,[groupId,third.body.id]]),0);
+ assert.equal(await count('SELECT count(*)::int AS n FROM library_files WHERE user_id=$1',[a]),beforeFiles);
+ console.log('Home visibility and atomic Trash restore PASS');
  console.log('Batch project transactions, owner checks, deduplication and Trash revocation PASS');
  console.log('Phase 4C + PR57 + pack owner and GET contracts disposable PostgreSQL PASS: concurrent quota locks, READY dedup, per-owner grants, pack membership, stems owner-only attach/replace/unlink persistence, foreign and anonymous access denied; R2 intentionally not used');
 }finally{await db.end();}

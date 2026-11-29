@@ -175,7 +175,7 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  const context:MergeContextV2={viewerId:id,active,targetKey,busy,begin,over,leave,drop,end:resetDrag,touchStart,suppressClick};
  return <MergeContext.Provider value={context}>
   {children}
-  {touchPreview&&active&&<div ref={touchPreviewEl} className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><ProjectCoverV2 ownerId={active.ownerId} fileId={active.coverFileId} title={active.title} className={'v2-merge-touch-art'+(active.kind==='beat'?' is-beat':'')} fallbackLogo={active.kind==='beat'}/><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
+  {touchPreview&&active&&<div ref={touchPreviewEl} className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><ProjectCoverV2 ownerId={active.ownerId} fileId={active.coverFileId} title={active.title} className={'v2-merge-touch-art'+(active.kind==='beat'?' is-beat':'')} fallbackLogo={active.kind==='beat'} fallbackPackLogo={active.kind==='pack'}/><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
   {pair&&<GlassDialogOverlayV2 className="v2-merge-dialog-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy){setPair(null);setMessage(null)}}}>
    <GlassDialogSurfaceV2 as="form" className="v2-merge-dialog" busy={busy} onDismiss={()=>{setPair(null);setMessage(null)}} role="dialog" aria-modal="true" aria-label="Create pack" onSubmit={e=>{
     e.preventDefault();void apply({type:'pair',firstBeatId:pair.source.id,secondBeatId:pair.target.id},pairName);

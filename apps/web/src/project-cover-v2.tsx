@@ -1,6 +1,7 @@
 import React,{createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ProjectCoverCacheV2} from './project-cover-cache-v2';
 import {subscribeV2DataChanges} from './data-refresh-v2';
+import './project-grid-tokens-v2.css';
 
 const api=import.meta.env.VITE_API_URL;
 type CoverContextValueV2={cache:ProjectCoverCacheV2;revision:number};
@@ -95,7 +96,7 @@ function dominantPackCoverColorV2(image:HTMLImageElement):string|null{
 
 // One cover component across Library, Catalog, Saves and pack/beat details.
 // A missing or unauthorized image has the same fallback in every view.
-export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;fallbackLogo?:boolean}){
+export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false,fallbackPackLogo=false}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;fallbackLogo?:boolean;fallbackPackLogo?:boolean}){
  const src=useProjectCoverUrlV2(ownerId,fileId);
  const root=useRef<HTMLDivElement|null>(null);
  // Never carry the previous cover's palette across account, pack, or asset changes.
@@ -110,5 +111,5 @@ export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallb
   const color=dominantPackCoverColorV2(event.currentTarget);
   if(color)sleeve.style.setProperty('--v2-pack-disc-color',color);
  };
- return <div ref={root} style={!src&&!fallbackLogo?{position:'relative'}:undefined} className={className+(!src?' is-cover-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<img className="v2-brand-pack-fallback-logo" src="/1ce-logo.png" alt="1CE" style={{display:'block',width:'50%',height:'50%',objectFit:'contain',margin:'auto',position:'absolute',inset:0}}/>}</div>;
+ return <div ref={root} className={className+(!src?' is-cover-fallback':'')+(!src&&!fallbackLogo&&fallbackPackLogo?' v2-pack-logo-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:fallbackPackLogo?<img className="v2-brand-pack-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
 }

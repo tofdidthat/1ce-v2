@@ -672,7 +672,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        </div>
        <div className={'library-pack-cover beat-art-0 v2-pack-sleeve'+(activePackId===openedPack.id&&current?.owner_id===openedPack.owner_id?' is-current':'')+(activePackId===openedPack.id&&current?.owner_id===openedPack.owner_id&&playing?' is-playing':'')+(canEditOpenedPack?' is-editable':'')}>
         <span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>
-        <ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover"/>
+        <ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover" fallbackPackLogo/>
         {canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit" aria-label={'Change pack cover: '+openedPack.title} title="Change pack cover" onClick={()=>showProjectAction('cover',{...openedPack,kind:'pack'})}/>}
        </div>
        <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
