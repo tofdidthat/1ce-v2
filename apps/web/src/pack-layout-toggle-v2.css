@@ -33,39 +33,34 @@
 }
 .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
  grid-column:2;grid-row:1;
- align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;
- grid-template-rows:auto 36px;column-gap:10px;row-gap:14px;
+ align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr) auto;
+ grid-template-rows:minmax(0,1fr) 44px;column-gap:12px;row-gap:8px;
  width:100%;min-width:0;margin:0;padding:0;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-row{display:contents}
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block{
- grid-column:1/-1;grid-row:1;min-width:0;
+ grid-column:1/-1;grid-row:1;align-self:start;min-width:0;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{
  font-size:clamp(22px,2.5vw,30px);line-height:1.13;
 }
+/* Keep the Classic Play and layout button styles. Only position the group
+   on the cover's bottom edge, and turn the upload action into a bare +. */
 .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{
- grid-column:1;grid-row:2;justify-self:end;
- gap:10px;min-width:0;
+ grid-column:1;grid-row:2;justify-self:end;align-self:end;
+ align-items:flex-end;min-width:0;
 }
-.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls button,
-.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add:not([disabled]){
- width:36px;min-width:36px;height:36px;min-height:36px;padding:0;margin:0;
- display:grid;place-items:center;border:0;border-radius:50%;
- background:#27242c;color:#c0bac8;box-shadow:none;transform:none;
+.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add[aria-label="Add tracks to pack"]{
+ grid-column:2;grid-row:2;align-self:end;justify-self:end;
+ box-sizing:border-box;width:42px;min-width:42px;height:42px;min-height:42px;padding:0;margin:0;
+ display:grid;place-items:center;border:0;border-radius:12px;
+ background:transparent;color:#aaa4b2;box-shadow:none;
 }
-.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls button:hover,
-.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add:not([disabled]):hover{
- background:#37323e;color:#e0dbe6;transform:none;
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-add[aria-label="Add tracks to pack"]:hover:not(:disabled){
+ color:#e7e1ed;background:transparent;
 }
-.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls .library-pack-layout-toggle[aria-pressed="true"]{
- color:#a78bfa;
-}
-.onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{
- grid-column:2;grid-row:2;align-self:start;justify-self:end;
- width:36px;min-width:36px;height:36px;min-height:36px;padding:0;margin:0;
- display:grid;place-items:center;border:0;border-radius:50%;
- background:#27242c;color:#c0bac8;
+.onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-add[aria-label="Add tracks to pack"]:focus-visible{
+ outline:2px solid #a78bfa;outline-offset:2px;
 }
 .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-add-label{display:none}
 .onece-v2-library .v2-pack-detail .v2-pack-metadata{line-height:1.5;overflow-wrap:anywhere}
@@ -109,7 +104,7 @@
   height:auto;margin:0;padding:0;overflow:visible;
  }
  .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
-  grid-column:2;grid-row:1;
+  grid-column:2;grid-row:1;grid-template-rows:minmax(min-content,1fr) 44px;
  }
  .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.v2-pack-track-body{
   grid-column:1/-1;grid-row:2;height:auto;padding-top:22px;
@@ -127,14 +122,13 @@
  }
  .onece-pack-scroll-contained .onece-v2-library .v2-pack-detail.is-samply-layout>.v2-pack-right{
   grid-template-columns:minmax(0,110px) minmax(0,1fr);
-  grid-template-rows:minmax(150px,auto) auto;column-gap:14px;
+  grid-template-rows:minmax(110px,auto) auto;column-gap:14px;
  }
  .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-title-block h2{font-size:19px}
  .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info{
-  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 36px;row-gap:8px;column-gap:8px;
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(min-content,1fr) 44px;row-gap:4px;column-gap:6px;
  }
- .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{grid-column:1;grid-row:2;gap:8px}
- .onece-v2-library .v2-pack-detail.is-samply-layout .v2-pack-right>.library-pack-info>.library-pack-add{grid-column:2;grid-row:2}
+ .onece-v2-library .v2-pack-detail.is-samply-layout .library-pack-play-controls{grid-column:1;grid-row:2;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){
  .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-layout-toggle{transition:none}
