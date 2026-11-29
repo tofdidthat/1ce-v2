@@ -274,6 +274,17 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [preview,setPreview]=useState(false);
  const [previewClock]=useState(()=>new PlayerPreviewV2());
  const coverUrl=useProjectCoverUrlV2(current?.owner_id??userId??null,current?.cover_file_id??null);
+ const currentTrackKey=current?queueTrackKeyV2(current):null;
+ const lastTrackKey=useRef(currentTrackKey);
+ useLayoutEffect(()=>{
+  if(lastTrackKey.current===currentTrackKey)return;
+  lastTrackKey.current=currentTrackKey;
+  if(!openedBeat||!current||queueTrackKeyV2(openedBeat)===currentTrackKey)return;
+  if(detailOrigin==='profile'&&openRequest?.kind==='beat'){
+   detailRequest.current?.abort();setDetailPending(false);setDetailError('');
+  }
+  setOpenedBeat(current);setActionError('');
+ },[current,currentTrackKey,openedBeat,detailOrigin,openRequest?.kind]);
  const openedIsCurrent=Boolean(openedBeat&&current&&queueTrackKeyV2(openedBeat)===queueTrackKeyV2(current));
  const openedCoverUrl=useProjectCoverUrlV2(openedIsCurrent?null:openedBeat?.owner_id,openedIsCurrent?null:openedBeat?.cover_file_id);
  useEffect(()=>{if(audioRef.current){audioRef.current.volume=volume;audioRef.current.muted=muted}},[volume,muted,current?.id]);

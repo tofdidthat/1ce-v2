@@ -2,6 +2,7 @@ import React from 'react';
 import {Bookmark,Download,Eye,EyeOff,FolderPlus,ListPlus,ShoppingBag,X} from 'lucide-react';
 import CopyLinkIconV2 from './copy-link-icon-v2';
 import RecordCoverV2 from './record-cover-v2';
+import {queueTrackKeyV2} from './playback-queue-v2';
 import type {LibraryBeatV2} from './project-read-v2';
 
 type Props={
@@ -22,10 +23,20 @@ type Props={
 };
 
 export default function SingleBeatDetailV2({beat,owner,published,saved,coverUrl,activeRecord,error,onClose,onPublish,onSave,onShare,onQueue,onDownload,onEdit}:Props){
+ const coverNode=React.useRef<HTMLDivElement|null>(null);
+ const coverIdentity=queueTrackKeyV2(beat)+':'+coverUrl;
+ const previousCover=React.useRef(coverIdentity);
+ React.useLayoutEffect(()=>{
+  if(previousCover.current===coverIdentity)return;
+  previousCover.current=coverIdentity;
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const animation=coverNode.current?.animate([{opacity:.35},{opacity:1}],{duration:180,easing:'ease-out'});
+  return()=>animation?.cancel();
+ },[coverIdentity]);
  const action=(label:string,icon:React.ReactNode,click?:()=>void)=>(
   <button type="button" aria-label={label} title={label} onClick={click} disabled={!click}>{icon}</button>
  );
- const cover=<div className="v2-beat-record">
+ const cover=<div className="v2-beat-record" ref={coverNode}>
   <RecordCoverV2 src={coverUrl} alt={beat.title+' cover'} active={activeRecord}/>
   {owner&&<button type="button" className="v2-beat-cover-edit" aria-label="Change beat cover" title="Change beat cover" onClick={()=>onEdit('cover')}/>}
  </div>;
