@@ -858,3 +858,8 @@ A green TypeScript build, a passing source-pattern test and a visually correct s
 - Supersedes the T100 circular 36px control treatment: Samply uses the existing Classic Play/Pause and layout-button styling without additional visual overrides. Only Add tracks is reduced to a muted gray, transparent, borderless 42px + icon with keyboard focus and unchanged upload permissions. The full Add tracks control remains in Classic.
 - The compact header stretches to the cover row, with the title/metadata at the top and a 44px control row aligned at its bottom right. Align the individual control bottoms; narrow mobile screens may grow the header to accommodate wrapped metadata. Transient order/import feedback uses the same JSX in the compact track body rather than displacing the header controls; Classic feedback stays in its original position.
 - Preserve layout animation, author/track/duration metadata, player, global header, and upload behavior. Source regression checks guard alignment and shared styles.
+
+### T102 — Samply Play slot and identical layout control
+- Place the existing dark Classic Play/Pause in the left control slot below the compact title, at the bottom of the cover. Layout and Add tracks remain on the right.
+- Keep one mounted control set; the compact grid uses display:contents for positioning. The layout toggle uses the same LayoutGrid icon, muted color, dimensions and transparent appearance in both modes; preserve its accessible pressed state and contextual labels.
+- No playback, metadata, Classic layout geometry, header or dock changes.
