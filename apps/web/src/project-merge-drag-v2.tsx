@@ -26,6 +26,7 @@ type MergeContextV2={
  viewerId:number|null;active:MergeProjectV2|null;targetKey:string|null;busy:boolean;
  begin:(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>void;
  over:(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>void;
+ leave:(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>void;
  drop:(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>void;
  end:()=>void;touchStart:(project:MergeProjectV2,event:React.TouchEvent<HTMLElement>)=>void;
  suppressClick:()=>boolean;
@@ -109,10 +110,15 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
   event.preventDefault();event.dataTransfer.dropEffect='copy';
   setTargetKey(current=>current===key(project)?current:key(project));
  };
+ const leave=(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>{
+  if(event.relatedTarget instanceof Node&&event.currentTarget.contains(event.relatedTarget))return;
+  setTargetKey(current=>current===key(project)?null:current);
+ };
  const drop=(project:MergeProjectV2,event:React.DragEvent<HTMLElement>)=>{
   const source=sourceRef.current;
   if(!source||event.dataTransfer.getData('application/x-1ce-merge')!==key(source))return;
   event.preventDefault();event.stopPropagation();
+  ignoreClickUntil.current=Date.now()+650;
   finish(source,project);
  };
  const touchStart=(project:MergeProjectV2,event:React.TouchEvent<HTMLElement>)=>{
@@ -170,7 +176,7 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
   touchCleanup.current=cleanup;
  };
  const suppressClick=()=>Date.now()<ignoreClickUntil.current;
- const context:MergeContextV2={viewerId:id,active,targetKey,busy,begin,over,drop,end:resetDrag,touchStart,suppressClick};
+ const context:MergeContextV2={viewerId:id,active,targetKey,busy,begin,over,leave,drop,end:resetDrag,touchStart,suppressClick};
  return <MergeContext.Provider value={context}>
   {children}
   {touchPreview&&active&&<div ref={touchPreviewEl} className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><ProjectCoverV2 ownerId={active.ownerId} fileId={active.coverFileId} title={active.title} className={'v2-merge-touch-art'+(active.kind==='beat'?' is-beat':'')} fallbackLogo={active.kind==='beat'}/><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
@@ -203,6 +209,7 @@ export function useProjectMergeCardV2(project:MergeProjectV2,enabled:boolean){
   hint:isTarget&&context?.active?mergeLabelV2(context.active,project):null,
   onDragStart:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.begin(project,event);},
   onDragOver:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.over(project,event);},
+  onDragLeave:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.leave(project,event);},
   onDrop:(event:React.DragEvent<HTMLElement>)=>{if(canDrag)context?.drop(project,event);},
   onDragEnd:()=>context?.end(),
   onTouchStart:(event:React.TouchEvent<HTMLElement>)=>{if(canDrag)context?.touchStart(project,event);},
