@@ -186,12 +186,14 @@
 .onece-v2-library .library-pack-add:disabled{opacity:.55}
 .onece-v2-library .beat-track-list{list-style:none;padding:0;margin:0}
 .onece-v2-library .beat-track-list li{display:flex;align-items:center;border-bottom:1px solid #ffffff12;min-height:60px}
-.onece-v2-library .beat-track-list .v2-track-drop-target{background:#a78bfa1a;box-shadow:inset 0 -2px #a78bfa}
-.onece-v2-library .v2-track-reorder{display:grid;place-items:center;flex:0 0 32px;height:40px;padding:0;border:0;background:transparent;color:#a39bad;cursor:grab;touch-action:none}
-.onece-v2-library .v2-track-reorder:active:not(:disabled){cursor:grabbing}
-.onece-v2-library .v2-track-reorder:disabled{opacity:.4;cursor:default}
-.onece-v2-library .v2-track-reorder:focus-visible{outline:2px solid #a78bfa}
 .onece-v2-library .beat-track-play{display:flex;align-items:center;gap:22px;flex:1;min-width:0;border:0;background:transparent;color:#eee9f5;text-align:left;cursor:pointer;padding:14px 8px}
+.onece-v2-library .beat-track-play.v2-track-title-draggable{cursor:grab;touch-action:pan-x;user-select:none}
+.onece-v2-library .beat-track-play:focus-visible{outline:2px solid #a78bfa;outline-offset:-2px}
+.onece-v2-library .v2-track-reordering>li{transform:translateY(var(--v2-track-offset,0px));transition:transform 170ms ease-out}
+.onece-v2-library .v2-track-reordering>.v2-track-lifted{position:relative;z-index:2;border-radius:8px;background:#24232a;box-shadow:0 6px 18px #0007}
+.onece-v2-library .v2-track-reordering>.v2-track-following-pointer{transform:translateY(var(--v2-track-pointer-offset,0px));transition:none}
+.onece-v2-library .v2-track-following-pointer .beat-track-play{cursor:grabbing}
+@media(prefers-reduced-motion:reduce){.onece-v2-library .v2-track-reordering>li{transition:none}}
 .onece-v2-library .beat-track-play strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .onece-v2-library .beat-track-number{color:#9b93a5;width:18px;text-align:center}
 .onece-v2-library .beat-track-active .beat-track-number{color:#a78bfa}
