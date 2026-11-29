@@ -84,7 +84,7 @@ export function usePackDetailMetadataV2(pack:LibraryPackV2|null,tracks:LibraryBe
  // The key includes the original owner, pack and sorted audio identities.
  },[key,loading,viewerId]);
  return {
-  author:ownerId===viewerId&&viewerName?viewerName:author?.ownerId===ownerId&&author?.viewerId===viewerId?author.name:null,
-  duration:!loading&&result?.key===key&&result.viewerId===viewerId&&result.total!==null?formatPackDurationV2(result.total):null
+  author:ownerId===viewerId&&viewerName?viewerName:author&&author.ownerId===ownerId&&author.viewerId===viewerId?author.name:null,
+  duration:!loading&&result&&result.key===key&&result.viewerId===viewerId&&result.total!==null?formatPackDurationV2(result.total):null
  };
 }
