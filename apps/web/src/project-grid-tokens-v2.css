@@ -127,7 +127,9 @@
  }
 }
 @media(prefers-reduced-motion:reduce){
- .v2-pack-sleeve>.v2-pack-sleeve-record{transition:none}
+ .v2-pack-sleeve>.v2-pack-sleeve-record,
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve>.v2-pack-sleeve-record,
+ .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve.is-playing>.v2-pack-sleeve-record{transition:none}
  .v2-pack-sleeve.is-current .v2-pack-sleeve-vinyl{transform:none}
 }
 
