@@ -9,6 +9,7 @@ import {ProfileSocialLinksV2} from './profile-social-links-v2';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import type {PublicProfileIdentityV2} from './profile-identity-v2';
 import './edit-profile-panel-v2.css';
+import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 
 const api=import.meta.env.VITE_API_URL;
 type Project=LibraryBeatV2|LibraryPackV2;
@@ -260,8 +261,8 @@ export default function EditProfilePanelV2({user,profile,catalog,onClose,onIdent
    </div>
    {error&&!picker&&<p className="onece-edit-error" role="alert">{error}</p>}
   </section>
-  {picker&&<div className="onece-edit-picker-backdrop" onPointerDown={event=>{if(event.target===event.currentTarget&&!busyKey)setPicker(false);}}>
-   <section className="onece-edit-picker" role="dialog" aria-modal="true" aria-label="Post to profile">
+  {picker&&<GlassDialogOverlayV2 className="onece-edit-picker-backdrop" onPointerDown={event=>{if(event.target===event.currentTarget&&!busyKey)setPicker(false);}}>
+   <GlassDialogSurfaceV2 className="onece-edit-picker" busy={!!busyKey} onDismiss={()=>setPicker(false)} role="dialog" aria-modal="true" aria-label="Post to profile">
     <header><h2>Post to profile</h2><button type="button" aria-label="Close project picker" onClick={()=>setPicker(false)} disabled={!!busyKey}><X size={20}/></button></header>
     <div className="onece-edit-picker-search"><Search size={18}/><input aria-label="Search your Home" placeholder="Search your Home" value={query} onChange={e=>setQuery(e.target.value)}/></div>
     <div className="onece-edit-picker-results">
@@ -281,7 +282,7 @@ export default function EditProfilePanelV2({user,profile,catalog,onClose,onIdent
     </div>
     {error&&<p className="onece-edit-error" role="alert">{error}</p>}
     <button className="onece-edit-picker-done" type="button" onClick={()=>setPicker(false)} disabled={!!busyKey}>Done</button>
-   </section>
-  </div>}
+   </GlassDialogSurfaceV2>
+  </GlassDialogOverlayV2>}
  </div>;
 }

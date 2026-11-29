@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const panel=source('edit-profile-panel-v2.tsx');
-const css=source('edit-profile-panel-v2.css');
+const css=source('glass-dialog-v2.css');
 
 test('Post to profile prefetches once on editor mount and keeps verified rows on reopen',()=>{
  assert.match(panel,/if\(!api\|\|!Number\.isSafeInteger\(viewer\)\|\|viewer<1\)return/);
@@ -29,10 +29,10 @@ test('viewer-specific results survive only benign refresh errors, not loss of se
  assert.match(panel,/library\.error&&<div className="onece-edit-picker-state" role="alert">/);
 });
 
-test('modal X is transparent, including on hover, without changing its size or accessibility',()=>{
+test('modal X is transparent, including on hover, with shared keyboard focus and accessibility',()=>{
  assert.match(panel,/aria-label="Close project picker"/);
- assert.match(css,/\.onece-edit-picker>header button\{[^}]*width:36px;height:36px;[^}]*background:transparent/);
- assert.match(css,/\.onece-edit-picker>header button:hover:not\(:disabled\)\{background:transparent/);
- assert.match(css,/\.onece-edit-picker>header button:focus-visible\{outline:2px solid/);
+ assert.match(css,/\[data-glass-dialog\]>header button\{[^}]*width:28px;height:28px;[^}]*background:transparent/);
+ assert.match(css,/\[data-glass-dialog\]>header button:hover:not\(:disabled\)\{[^}]*background:transparent/);
+ assert.match(css,/\[data-glass-dialog\] button:focus-visible[^\n]*\{outline:2px solid/);
  assert.match(panel,/togglePublished\(project\.kind,project\.id\)/);
 });

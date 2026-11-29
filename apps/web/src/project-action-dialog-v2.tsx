@@ -3,11 +3,14 @@ import {notifyV2DataChanged} from './data-refresh-v2';
 import {downloadOwnedStemsV2} from './owner-download-v2';
 import {useOwnedStemsV2} from './use-owned-stems-v2';
 import './project-action-dialog-v2.css';
+import {GlassDialogOverlayV2,GlassDialogSurfaceV2,GlassFileInputV2} from './glass-dialog-v2';
+import ProjectCoverV2 from './project-cover-v2';
+import {Check,Plus} from 'lucide-react';
 
 export type ContextProject={kind:'beat'|'pack';id:string;title:string;cover_file_id?:number|null};
 export type ProjectAction='add'|'rename'|'cover'|'stems'|'delete';
 export type ChangedProject={action:ProjectAction;source:ContextProject;title?:string;coverFileId?:number|null;targetPackId?:string;newPackId?:string};
-type PackOption={id:string;title:string;track_count:number};
+type PackOption={id:string;title:string;track_count:number;cover_file_id?:number|null};
 const api=import.meta.env.VITE_API_URL;
 
 async function jsonRequest(path:string,method:string,body?:unknown){
@@ -133,39 +136,39 @@ export default function ProjectActionDialogV2({
   finally{setBusy(false);}
  }
  const stemsLabel=stems.status!=='ready'?'Stems':canUploadStems?'Upload Stems':'Download Stems';
- const actionLabel=action==='rename'?'Rename':action==='cover'?'Change cover':action==='stems'?stemsLabel:action==='delete'?'Delete':'Add to';
- return <div className="v2-project-dialog-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose()}}>
-  <section className="v2-project-dialog" role="dialog" aria-modal="true" aria-labelledby="v2-project-dialog-title">
+ const actionLabel=action==='rename'?'Rename':action==='cover'?'Change cover':action==='stems'?stemsLabel:action==='delete'?(project.kind==='beat'?'Delete beat':'Delete pack'):action==='add'&&destination==='new'?'Create pack':'Add to';
+ return <GlassDialogOverlayV2 className="v2-project-dialog-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose()}}>
+  <GlassDialogSurfaceV2 onDismiss={onClose} busy={busy} className="v2-project-dialog" role="dialog" aria-modal="true" aria-labelledby="v2-project-dialog-title">
    <header><h2 id="v2-project-dialog-title">{actionLabel}</h2><button type="button" aria-label="Close" onClick={onClose} disabled={busy}>×</button></header>
-   <p className="v2-project-dialog-subtitle">{project.title} · {project.kind==='beat'?'Beat':'Pack'}</p>
+   {action!=='rename'&&<p className="v2-project-dialog-subtitle">{project.title}</p>}
    <form onSubmit={event=>void submit(event)}>
-    {action==='rename'&&<label className="v2-project-dialog-field">Project name<input required autoFocus maxLength={180} value={title} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label>}
+    {action==='rename'&&<label className="v2-project-dialog-field"><input aria-label="Project name" required autoFocus onFocus={event=>event.currentTarget.select()} maxLength={180} value={title} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label>}
     {action==='add'&&<>
-     <p className="v2-project-dialog-help">Adds references to the original beats; audio and stems are not duplicated.</p>
-     <label className="v2-project-dialog-option"><input type="radio" checked={destination==='existing'} onChange={()=>setDestination('existing')} disabled={busy}/> Existing pack</label>
-     {destination==='existing'&&<select value={targetPackId} aria-label="Existing pack" onChange={event=>setTargetPackId(event.target.value)} disabled={busy} required>
-      <option value="">Select a pack</option>{existing.map(pack=><option key={pack.id} value={pack.id}>{pack.title} ({pack.track_count} beats)</option>)}
-     </select>}
-     {!existing.length&&<p className="v2-project-dialog-help">No other packs yet. Create a new project below.</p>}
-     <label className="v2-project-dialog-option"><input type="radio" checked={destination==='new'} onChange={()=>setDestination('new')} disabled={busy}/> New project (pack)</label>
-     {destination==='new'&&<label className="v2-project-dialog-field">Pack name<input required autoFocus maxLength={180} value={title} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label>}
+     {destination==='new'?<>
+      <label className="v2-project-dialog-field"><input aria-label="Pack name" required autoFocus onFocus={event=>event.currentTarget.select()} maxLength={180} value={title} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label>
+      <button className="v2-project-dialog-back" type="button" disabled={busy} onClick={()=>setDestination('')}>Back to packs</button>
+     </>:<>
+      <button className="v2-project-dialog-new" type="button" disabled={busy} onClick={()=>{setDestination('new');setTargetPackId('')}}><Plus size={17}/> New pack</button>
+      <div className="v2-glass-pack-list">{existing.map(pack=><button type="button" key={pack.id} disabled={busy} aria-pressed={targetPackId===pack.id} onClick={()=>{setDestination('existing');setTargetPackId(pack.id)}}>
+       <ProjectCoverV2 ownerId={userId} fileId={pack.cover_file_id} title={pack.title} className="v2-glass-pack-cover"/>
+       <span className="v2-glass-pack-meta"><strong>{pack.title}</strong><small>{pack.track_count} {pack.track_count===1?'track':'tracks'}</small></span>
+       {targetPackId===pack.id&&<Check size={16}/>}
+      </button>)}</div>
+      {!existing.length&&<p className="v2-project-dialog-help">No other packs yet.</p>}
+     </>}
+
     </>}
     {action==='cover'&&<>
-     <label className="v2-project-dialog-field">New cover image
-      <input type="file" accept=".jpg,.jpeg,.png,.webp" disabled={busy||removeCover} onChange={event=>setFile(event.target.files?.[0]||null)}/>
-     </label>
+     <GlassFileInputV2 kind="cover" file={file} disabled={busy||removeCover} onChange={setFile}/>
      {project.cover_file_id!=null&&<label className="v2-project-dialog-option"><input type="checkbox" checked={removeCover} disabled={busy} onChange={event=>{setRemoveCover(event.target.checked);if(event.target.checked)setFile(null)}}/> Remove current cover</label>}
-     <p className="v2-project-dialog-help">JPG, PNG or WebP, up to 15 MB. Original audio and stems will not change.</p>
+
     </>}
     {action==='stems'&&<>
-     <p className="v2-project-dialog-help">Stems are private to you. Only a verified ZIP is linked to the original beat; your packs reuse that same file.</p>
+     <p className="v2-project-dialog-help">Stems are private to you.</p>
      {stems.status==='loading'&&<p className="v2-project-dialog-help" role="status">Checking stems…</p>}
      {stems.status==='error'&&<p className="v2-project-dialog-error" role="alert">{stems.message}</p>}
      {canUploadStems&&<>
-      <label className="v2-project-dialog-field">Stems ZIP
-       <input type="file" accept=".zip,application/zip" disabled={busy} onChange={event=>setFile(event.target.files?.[0]||null)}/>
-      </label>
-      <p className="v2-project-dialog-help">ZIP up to 250 MB.</p>
+      <GlassFileInputV2 kind="stems" file={file} disabled={busy} onChange={setFile}/>
      </>}
     </>}
     {action==='delete'&&<p className="v2-project-dialog-warning">
@@ -177,10 +180,10 @@ export default function ProjectActionDialogV2({
     {error&&<p className="v2-project-dialog-error" role="alert">{error}</p>}
     <footer><button type="button" disabled={busy} onClick={onClose}>{action==='stems'&&!canUploadStems?'Close':'Cancel'}</button>
      {action==='stems'&&stems.status==='error'&&<button type="button" onClick={()=>{setError('');refreshStems()}}>Retry</button>}
-     {action==='stems'&&stems.status==='ready'&&!canUploadStems&&<button type="button" disabled={busy} onClick={()=>void downloadStems()}>{busy?'Downloading…':'Download Stems'}</button>}
-     {(action!=='stems'||canUploadStems)&&<button type="submit" className={action==='delete'?'danger':''} disabled={busy||(action==='add'&&!destination)||(action==='cover'&&!file&&!removeCover)||(action==='stems'&&!file)}>{busy?'Saving…':action==='delete'?'Move to Trash':action==='add'?'Add':action==='cover'?'Save cover':action==='stems'?'Upload Stems':'Save'}</button>}
+     {action==='stems'&&stems.status==='ready'&&!canUploadStems&&<button type="button" data-primary="" disabled={busy} onClick={()=>void downloadStems()}>{busy?'Downloading…':'Download Stems'}</button>}
+     {(action!=='stems'||canUploadStems)&&<button type="submit" className={action==='delete'?'danger':''} disabled={busy||(action==='add'&&!destination)||(action==='cover'&&!file&&!removeCover)||(action==='stems'&&!file)}>{busy?'Saving…':action==='delete'?'Move to Trash':action==='add'?(destination==='new'?'Create':'Add'):action==='cover'?'Save cover':action==='stems'?'Upload Stems':'Save'}</button>}
     </footer>
    </form>
-  </section>
- </div>;
+  </GlassDialogSurfaceV2>
+ </GlassDialogOverlayV2>;
 }

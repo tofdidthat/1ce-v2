@@ -2,6 +2,7 @@ import React,{createContext,useCallback,useContext,useEffect,useRef,useState} fr
 import {notifyV2DataChanged} from './data-refresh-v2';
 import ProjectCoverV2 from './project-cover-v2';
 import './project-merge-drag-v2.css';
+import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 
 export type MergeProjectV2={id:string;kind:'beat'|'pack';title:string;ownerId:number;coverFileId?:number|null};
 type MergePlanV2=
@@ -175,15 +176,16 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  return <MergeContext.Provider value={context}>
   {children}
   {touchPreview&&active&&<div ref={touchPreviewEl} className="v2-merge-touch-preview" style={{left:touchPreview.x,top:touchPreview.y}} aria-hidden="true"><ProjectCoverV2 ownerId={active.ownerId} fileId={active.coverFileId} title={active.title} className={'v2-merge-touch-art'+(active.kind==='beat'?' is-beat':'')} fallbackLogo={active.kind==='beat'}/><strong>{active.title}</strong><small>{active.kind==='pack'?'Pack':'Beat'}</small></div>}
-  {pair&&<div className="v2-merge-dialog-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setPair(null)}}>
-   <form className="v2-merge-dialog" role="dialog" aria-modal="true" aria-label="Create pack" onSubmit={e=>{
+  {pair&&<GlassDialogOverlayV2 className="v2-merge-dialog-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy){setPair(null);setMessage(null)}}}>
+   <GlassDialogSurfaceV2 as="form" className="v2-merge-dialog" busy={busy} onDismiss={()=>{setPair(null);setMessage(null)}} role="dialog" aria-modal="true" aria-label="Create pack" onSubmit={e=>{
     e.preventDefault();void apply({type:'pair',firstBeatId:pair.source.id,secondBeatId:pair.target.id},pairName);
    }}>
-    <h2>Create pack</h2><p>{pair.source.title} + {pair.target.title}</p>
-    <label>Pack name<input autoFocus required maxLength={180} value={pairName} disabled={busy} onChange={e=>setPairName(e.target.value)}/></label>
-    <footer><button type="button" disabled={busy} onClick={()=>setPair(null)}>Cancel</button><button type="submit" disabled={busy||!pairName.trim()}>{busy?'Creating…':'Create pack'}</button></footer>
-   </form></div>}
-  {message&&<div className={'v2-merge-feedback'+(message.error?' is-error':'')} role={message.error?'alert':'status'}>
+    <header><h2>Create pack</h2><button type="button" aria-label="Close" disabled={busy} onClick={()=>{setPair(null);setMessage(null)}}>×</button></header><p title={pair.source.title+" + "+pair.target.title}>2 tracks selected</p>
+    <label><input aria-label="Pack name" autoFocus onFocus={event=>event.currentTarget.select()} required maxLength={180} value={pairName} disabled={busy} onChange={e=>setPairName(e.target.value)}/></label>
+    {message?.error&&<p className="v2-project-dialog-error" role="alert">{message.text}</p>}
+    <footer><button type="button" disabled={busy} onClick={()=>{setPair(null);setMessage(null)}}>Cancel</button><button type="submit" disabled={busy||!pairName.trim()}>{busy?'Creating…':'Create'}</button></footer>
+   </GlassDialogSurfaceV2></GlassDialogOverlayV2>}
+  {message&&!(pair&&message.error)&&<div className={'v2-merge-feedback'+(message.error?' is-error':'')} role={message.error?'alert':'status'}>
    <span>{message.text}</span><button type="button" aria-label="Dismiss project merge message" onClick={()=>setMessage(null)}>×</button>
   </div>}
  </MergeContext.Provider>;
