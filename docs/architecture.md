@@ -148,6 +148,11 @@ Cada tarefa de execução deve receber ID único, um responsável, branch exclus
 
 Antes de concluir um PR de implementação: revisão de código, testes/typecheck/build aplicáveis e os sete checks obrigatórios registrados na baseline (`dependency-audit`, `s2-local-s3-syntax-preflight`, `s2-postgres-migration-smoke`, `api-tests`, `railway-api-smoke`, `web-build (22)`, `web-build (26)`), revalidando as regras então vigentes. Quando houver autenticação, uploads, R2, banco ou player, anexar evidência de comportamento real, incluindo falhas e permissões. Merge e deployment exigem aprovação; este roadmap autoriza somente o registro do plano.
 
+### Registro histórico da aceitação anônima após a PR #10
+
+- Em 2–3 de novembro de 2026, a landing e o login abriram e a Biblioteca redirecionou ao login. O perfil público falhou em um alias Vercel com resposta 403 da API e outro alias exigiu autenticação Vercel. [Auditoria](https://github.com/tofdidthat/1ce-v2/pull/12)
+- Outro registro de verificação anônima confirmou resposta do perfil público, do manifesto de reprodução e da capa de um beat publicado. A auditoria ficou parcial. A matriz autenticada de proprietário e outra conta, incluindo mídia privada e ações de edição, ficou fora dessa verificação. [Verificação anônima](https://github.com/tofdidthat/1ce-v2/pull/11)
+
 ## 0B. Checkpoint de migração 2026-11-15 (read-only, sem alterar produção)
 
 - A `main` está em `1703803` (PR #94, menu de beats públicos e Buy visual desabilitado); PR #93 de waveform persistente + publicação YouTube inicial merged na main `2aa6c89`. Workflow main `43729772922` = 7/7; Vercel `1ce-v2.vercel.app` e `1ce-v2-tofdidthat.vercel.app` associados ao mesmo deployment READY; Railway API v2 release `94eee2e6…` = SUCCESS. Os dados são evidência de CI/deploy, não autenticação real.
