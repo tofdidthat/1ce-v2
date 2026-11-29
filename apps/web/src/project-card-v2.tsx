@@ -23,14 +23,14 @@ export default function ProjectCardV2({id,project,ownerId,variant,secondary,play
  const discSpinning=disc&&(spinning??playing);
  const sleevePlaying=!disc&&playing;
  const sleeveCurrent=!disc&&(packCurrent??playing);
- const merge=useProjectMergeCardV2({kind:project.kind,id:project.id,title:project.title,ownerId:ownerId??project.owner_id??0},mergeEnabled);
+ const merge=useProjectMergeCardV2({kind:project.kind,id:project.id,title:project.title,ownerId:ownerId??project.owner_id??0,coverFileId:project.cover_file_id},mergeEnabled);
  const art=<ProjectCoverV2 ownerId={ownerId??project.owner_id} fileId={project.cover_file_id} title={project.title} className={(library?'v2-item-cover':'onece-profile-project-cover')+(disc?' v2-project-disc-media':'')} alt={library?project.title+' cover':''} fallbackLogo={disc}/>;
  const play=onPlay?<button type="button" className={library?'v2-card-play':'v2-card-play onece-profile-project-play'} aria-label={(playing?'Pause ':'Play ')+project.title} title={playing?'Pause':'Play'} onClick={event=>{event.stopPropagation();onPlay()}}>{playing?<PauseIcon/>:<PlayIcon/>}</button>:null;
  return <article id={id} className={(library?'v2-library-card':'onece-profile-project')+(onOpen?' v2-project-openable':'')+(merge.draggable?' v2-merge-card':'')+(merge.source?' v2-merge-source':'')+(merge.target?' v2-merge-target':'')+(className?' '+className:'')}
   draggable={merge.draggable} data-v2-merge-key={merge.mergeKey} data-v2-merge-owner={merge.owner} data-v2-merge-kind={merge.kind} data-v2-merge-title={merge.title}
   onDragStart={merge.onDragStart} onDragOver={merge.onDragOver} onDrop={merge.onDrop} onDragEnd={merge.onDragEnd} onTouchStart={merge.onTouchStart}
   onClick={onOpen?event=>{if(merge.suppressClick())return;if(event.target instanceof Element&&!event.target.closest('button,[role=button]'))onOpen()}:undefined}
-  onContextMenu={onContextMenu} onPointerEnter={onPointerEnter} onFocusCapture={onFocusCapture}>
+  onContextMenu={event=>{if(merge.source||merge.suppressClick()){event.preventDefault();return;}onContextMenu?.(event)}} onPointerEnter={onPointerEnter} onFocusCapture={onFocusCapture}>
   {library?
    <div className={'beat-pack-art beat-art-'+tone+(disc?' v2-project-disc':' v2-pack-sleeve')+(discSpinning||sleevePlaying?' is-spinning':'')+(sleevePlaying?' is-playing':'')+(sleeveCurrent?' is-current':'')+' v2-art-openable'} role="button" tabIndex={0}
     onClick={onOpen?()=>{if(!merge.suppressClick())onOpen()}:undefined} onKeyDown={event=>{if(onOpen&&event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onOpen()}}}
