@@ -20,7 +20,7 @@ test('Home header hides only while its pack page is visible',()=>{
  assert.match(workspace,/view==='library'&&!homePackVisible\?' onece-library-view':''/);
 });
 test('original Back control closes the pack and preserves its origin',()=>{
- assert.match(details,/const packDetail=openedPack\?<div className=\{["\x27]library-pack-detail v2-pack-detail/);
+ assert.match(details,/const packDetail=openedPack\?<div ref=\{packLayoutRoot\} className=\{["\x27]library-pack-detail v2-pack-detail/);
  assert.match(details,/<button[^>]*className="library-pack-back"[^>]*onClick=\{closeProjectDetails\}/);
  assert.match(details,/detailOrigin==='profile'\?'Back to Profile':'Back to Home'/);
  assert.match(details,/setOpenedBeat\(null\);setOpenedPack\(null\);setOpenedTracks\(\[\]\)/);
