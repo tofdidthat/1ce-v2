@@ -97,9 +97,11 @@ export default function PackTrackListV2({tracks,current,playing,reorderDisabled,
      drag.current={pointerId:event.pointerId,startY:event.pageY,from:index,to:index,row,tracks,boxes:null};
     }}
     onPointerMove={movePointer}
-    onPointerUp={event=>finishPointer(event.pointerId,true)}
+    onPointerUp={event=>{movePointer(event);finishPointer(event.pointerId,true);}}
     onLostPointerCapture={event=>finishPointer(event.pointerId,false)}>
-    <span className="beat-track-number">{active&&playing?'▥':index+1}</span><span><strong>{beat.title}</strong></span>
+    <span className="beat-track-number">{active&&playing
+     ?<span className="v2-track-mini-wave" aria-hidden="true"><span/><span/><span/><span/></span>
+     :index+1}</span><span><strong>{beat.title}</strong></span>
    </button>
    <div className="beat-track-menu"><button type="button" aria-label={'Open '+beat.title} onClick={()=>onOpen(beat)}>•••</button></div>
   </li>;

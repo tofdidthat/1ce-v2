@@ -70,10 +70,18 @@
 .onece-player-title { font-size: 12px; font-weight: 550; line-height: 1.25; }
 .onece-player-author { font-size: 10px; color: #aaa5b6; line-height: 1.25; }
 .onece-player-wave { position: relative; height: 38px; min-width: 0; width: 100%; max-width: 190px; border-radius: 4px; }
-.onece-wave-bars { display: flex; align-items: center; gap: 1px; height: 100%; overflow: hidden; }
+.onece-wave-bars { position:absolute;inset:0;display:flex;align-items:center;gap:1px;overflow:hidden;pointer-events:none; }
 .onece-wave-bars span { flex: 1; min-width: 1px; border-radius: 1px; background: #69646f; }
 .onece-wave-bars span.is-played { background: #a78bfa; }
 .onece-wave-bars.is-loading { background: linear-gradient(to right, #a78bfa var(--played), #69646f var(--played)) center / 100% 2px no-repeat; }
+.onece-wave-bars.is-incoming{animation:v2-wave-enter 650ms linear both}
+.onece-wave-bars.is-wiping{animation:v2-wave-exit 650ms linear both}
+@keyframes v2-wave-enter{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes v2-wave-exit{from{clip-path:inset(0)}to{clip-path:inset(0 0 0 100%);visibility:hidden}}
+@media(prefers-reduced-motion:reduce){
+ .onece-wave-bars.is-incoming{animation:none}
+ .onece-wave-bars.is-outgoing{animation:none;visibility:hidden}
+}
 .onece-wave-cursor { position: absolute; top: 0; bottom: 0; left: clamp(0px, var(--played), calc(100% - 2px)); width: 2px; background: #c4b5fd; pointer-events: none; }
 .onece-player-wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .onece-player-wave:focus-within { outline: 2px solid #c4b5fd; outline-offset: 4px; }
@@ -189,14 +197,21 @@
 .onece-v2-library .beat-track-play{display:flex;align-items:center;gap:22px;flex:1;min-width:0;border:0;background:transparent;color:#eee9f5;text-align:left;cursor:pointer;padding:14px 8px}
 .onece-v2-library .beat-track-play.v2-track-title-draggable{cursor:grab;touch-action:pan-x;user-select:none}
 .onece-v2-library .beat-track-play:focus-visible{outline:2px solid #a78bfa;outline-offset:-2px}
-.onece-v2-library .v2-track-reordering>li{transform:translateY(var(--v2-track-offset,0px));transition:transform 170ms ease-out}
+.onece-v2-library .v2-track-reordering>li{transform:translateY(var(--v2-track-offset,0px));transition:transform 170ms ease-out,opacity 170ms ease-out}
 .onece-v2-library .v2-track-reordering>.v2-track-lifted{position:relative;z-index:2;border-radius:8px;background:#24232a;box-shadow:0 6px 18px #0007}
-.onece-v2-library .v2-track-reordering>.v2-track-following-pointer{transform:translateY(var(--v2-track-pointer-offset,0px));transition:none}
+.onece-v2-library .v2-track-reordering>.v2-track-following-pointer{transform:translateY(var(--v2-track-pointer-offset,0px));opacity:.82;transition:none}
 .onece-v2-library .v2-track-following-pointer .beat-track-play{cursor:grabbing}
 @media(prefers-reduced-motion:reduce){.onece-v2-library .v2-track-reordering>li{transition:none}}
 .onece-v2-library .beat-track-play strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .onece-v2-library .beat-track-number{color:#9b93a5;width:18px;text-align:center}
 .onece-v2-library .beat-track-active .beat-track-number{color:#a78bfa}
+.v2-track-mini-wave{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:18px;height:14px;vertical-align:middle}
+.v2-track-mini-wave>span{width:2px;height:12px;border-radius:1px;background:currentColor;animation:v2-track-mini-wave 760ms ease-in-out infinite alternate}
+.v2-track-mini-wave>span:nth-child(2){animation-delay:-420ms;animation-duration:630ms}
+.v2-track-mini-wave>span:nth-child(3){animation-delay:-180ms;animation-duration:820ms}
+.v2-track-mini-wave>span:nth-child(4){animation-delay:-520ms;animation-duration:690ms}
+@keyframes v2-track-mini-wave{from{transform:scaleY(.32)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.v2-track-mini-wave>span{animation:none;transform:scaleY(.65)}}
 .onece-v2-library .beat-track-menu button{background:transparent;border:0;color:#bcb6c5;padding:12px;cursor:pointer}
 .v2-beat-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000b;padding:20px}
 .v2-beat-widget{position:relative;width:min(410px,100%);padding:28px;border-radius:24px;background:#25222d;border:1px solid #ffffff18;box-shadow:0 25px 70px #000a;text-align:center;color:#f5f3ff}

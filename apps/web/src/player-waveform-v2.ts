@@ -1,6 +1,7 @@
 // Persisted visual metadata for the ONE player. No audio download/decoding here.
 import {useEffect,useState} from 'react';
 const api=import.meta.env.VITE_API_URL;
+const emptyBars:number[]=[];
 // No result cache: every read revalidates current media permissions.
 export async function loadWaveform(fileId:number,ownerId:number,signal?:AbortSignal):Promise<number[]>{
  if(!Number.isSafeInteger(fileId)||fileId<1||!Number.isSafeInteger(ownerId)||ownerId<1)throw Error('Invalid audio');
@@ -23,15 +24,15 @@ export async function loadWaveform(fileId:number,ownerId:number,signal?:AbortSig
  }
  throw Error('Waveform generation pending');
 }
-export function useWaveform(fileId:number|null,ownerId:number|null){
- const [result,setResult]=useState<{fileId:number;ownerId:number;bars:number[]}|null>(null);
+export function useWaveform(fileId:number|null,ownerId:number|null,viewerId?:number){
+ const [result,setResult]=useState<{fileId:number;ownerId:number;viewerId?:number;bars:number[]}|null>(null);
  useEffect(()=>{
   const controller=new AbortController();
   setResult(null);
   if(fileId&&ownerId)void loadWaveform(fileId,ownerId,controller.signal).then(bars=>{
-   if(!controller.signal.aborted)setResult({fileId,ownerId,bars});
+   if(!controller.signal.aborted)setResult({fileId,ownerId,viewerId,bars});
   }).catch(()=>{});
   return()=>controller.abort();
- },[fileId,ownerId]);
- return result?.fileId===fileId&&result?.ownerId===ownerId?result.bars:[];
+ },[fileId,ownerId,viewerId]);
+ return result?.fileId===fileId&&result.ownerId===ownerId&&result.viewerId===viewerId?result.bars:emptyBars;
 }
