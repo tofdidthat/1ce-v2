@@ -11,6 +11,25 @@ export function movePackTrackV2<T extends {id:string}>(tracks:T[],fromId:string,
  return next;
 }
 
+export type PackTrackBoxV2={top:number;height:number};
+export function packTrackDragPositionV2(boxes:PackTrackBoxV2[],from:number,delta:number){
+ const source=boxes[from],last=boxes[boxes.length-1];
+ const offset=Math.max(boxes[0].top-source.top,Math.min(delta,last.top+last.height-source.height-source.top));
+ const center=source.top+source.height/2+offset;
+ let to=from;
+ while(to>0&&center<=boxes[to-1].top+boxes[to-1].height/2)to--;
+ while(to<boxes.length-1&&center>=boxes[to+1].top+boxes[to+1].height/2)to++;
+ return {offset,to};
+}
+
+export function packTrackRowOffsetV2(boxes:PackTrackBoxV2[],from:number,to:number,index:number){
+ const source=boxes[from],target=boxes[to];
+ if(index===from)return target.top-source.top+(to>from?target.height-source.height:0);
+ if(from<index&&index<=to)return -source.height;
+ if(to<=index&&index<from)return source.height;
+ return 0;
+}
+
 export async function savePackTrackOrderV2(packId:string,previousBeatIds:string[],beatIds:string[],signal:AbortSignal){
  if(!api)throw Error('Library API is not configured');
  const response=await fetch(api+'/api/library/projects/pack/'+encodeURIComponent(packId)+'/order',{
