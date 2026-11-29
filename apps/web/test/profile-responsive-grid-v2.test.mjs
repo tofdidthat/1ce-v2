@@ -119,3 +119,27 @@ test('T089 original 1CE PNG fills coverless discs without a colored backing',()=
  assert.match(cover,/src\?<img src=\{src\}/);
  assert.match(record,/src\?<img src=\{src\}/);
 });
+
+
+test('T090 only the active single-beat artwork spins, not the Play button or packs',()=>{
+ assert.match(card,/const disc=project.kind==='beat'/);
+ assert.match(card,/const discSpinning=disc&&\(spinning\?\?playing\)/);
+ assert.match(card,/discSpinning\?' is-spinning':''/);
+ assert.match(tokens,/@keyframes v2-playing-beat-disc-spin\{/);
+ assert.match(tokens,/\.v2-project-disc \.v2-project-disc-media\{\s*animation:v2-playing-beat-disc-spin 9s linear infinite;\s*animation-play-state:paused/);
+ assert.match(tokens,/\.v2-project-disc\.is-spinning \.v2-project-disc-media\{\s*animation-play-state:running/);
+ assert.match(tokens,/@media\(prefers-reduced-motion:reduce\)\{\s*\.v2-project-disc \.v2-project-disc-media\{animation:none\}/);
+ assert.doesNotMatch(tokens,/\.v2-card-play\s*\{[^}]*animation:/);
+ assert.doesNotMatch(tokens,/\.beat-pack-art\s*\{[^}]*animation:/);
+});
+test('T090 Home and Profile spin the actual playing beat, including a track from a pack',()=>{
+ const workspace=read('workspace-v1.tsx');
+ const library=read('library-items-v2.tsx');
+ assert.match(library,/spinning=\{playing&&current\?\.id===b\.id&&\(current\?\.owner_id\?\?userId\)===\(b\.owner_id\?\?userId\)\}/);
+ assert.match(library,/trackOwnerId:current\.owner_id\?\?userId!,trackId:current\.id/);
+ assert.match(workspace,/playing:boolean;trackOwnerId:number;trackId:string/);
+ assert.match(profile,/spinning=\{project\.kind==='beat'&&!!playback\?\.playing&&playback\.trackOwnerId===project\.owner_id&&playback\.trackId===project\.id\}/);
+ assert.match(profile,/const isPlaying=!!playback&&playback\.ownerId===project\.owner_id&&playback\.kind===project\.kind&&playback\.id===project\.id&&playback\.playing/);
+ // No new audio/player instance was introduced; existing queue/pack handling stays the same.
+ assert.doesNotMatch(card,/new Audio\(/);
+});
