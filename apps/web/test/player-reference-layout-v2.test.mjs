@@ -77,3 +77,18 @@ test('records rotate at the measured pace and waveforms animate for the current 
  assert.match(tracks,/active&&playing\s*\?<span className="v2-track-mini-wave" aria-hidden="true">/);
  assert.match(css,/v2-track-mini-wave 760ms ease-in-out infinite alternate/);
 });
+
+
+test('T096 active Shuffle and Repeat are purple in the dock, including Repeat one',()=>{
+ // Both buttons already receive state and aria-pressed. Keep behavior intact.
+ assert.match(dock,/className=\{'onece-player-icon'\+\(shuffle\?' is-active':''\)\} title="Shuffle" aria-label="Shuffle" aria-pressed=\{shuffle\}/);
+ assert.match(dock,/className=\{'onece-player-icon'\+\(repeat!=='off'\?' is-active':''\)\} title=\{'Repeat: '\+repeat\} aria-label="Repeat" aria-pressed=\{repeat!=='off'\}/);
+ assert.match(dock,/repeat==='one'\?<Repeat1\/>:<Repeat\/>/);
+ assert.match(dock,/setRepeat\(v=>v==='off'\?'all':v==='all'\?'one':'off'\)/);
+ assert.match(css,/\.v2-active-player \.onece-player-controls \.onece-player-icon\{[\s\S]*?color:#b7b1c1;opacity:1/);
+ const pressedSelector='.v2-active-player .onece-player-controls .onece-player-options .onece-player-icon[aria-pressed="true"]';
+ assert.ok(css.includes(pressedSelector+'{\n color:#a78bfa;\n}'));
+ // The active override must follow the generic gray and hover-to-white rules.
+ assert.ok(css.indexOf(pressedSelector)>css.indexOf('.v2-active-player .onece-player-controls .onece-player-icon:hover:not(:disabled)'));
+ assert.doesNotMatch(css,/\.v2-active-player \.onece-player-controls \.onece-player-options \.onece-player-icon\[aria-pressed="false"\]\{/);
+});
