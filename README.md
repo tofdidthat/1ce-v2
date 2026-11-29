@@ -2,20 +2,17 @@
 
 1CE v2 is an independent music-project platform. The monorepo contains a React + TypeScript frontend, a Node.js API, a PostgreSQL database model and private Cloudflare R2 storage.
 
-**Documentation:** This README is the quick-start guide. All maintained technical decisions, module maps, operational instructions, release evidence and pending checks live in **[docs/architecture.md](docs/architecture.md)**. Historical documents and per-PR implementation notes remain recoverable in Git history, rather than maintained as separate Markdown files.
+**Documentation:** Start here for local setup, then read the current checkpoint and engineering protocol in [docs/architecture.md](docs/architecture.md). Dedicated operational guides: [domain cutover](docs/domain-cutover-1ce-lol.md), [Instagram](docs/instagram-integration.md), [TikTok drafts](docs/tiktok-integration.md), and [Meta receipts](docs/t061-meta-receipts.md). Dated records are historical unless explicitly marked current.
 
-## Current verified baseline (2026-11-08 UTC)
+## Current verified frontend checkpoint (2026-11-29 UTC)
 
-- **Source:** [`tofdidthat/1ce-v2`](https://github.com/tofdidthat/1ce-v2) is public. This checkpoint describes main `8b195df98ef062b01a9b6ea10abc9ecf9c8fa20c` (PR #83); the older v1 repository and all its production resources are strictly read-only.
-- **Deployment:** Vercel production for `8b195df` was READY, and the login-used `1ce-v2-tofdidthat.vercel.app` alias was verified pointing to that deployment. Railway skipped this frontend-only change; its deployed API from PR #72 remains in service and `/health` returned OK. Recheck deployments and the alias after every release: this alias is manually assigned and does not automatically follow production.
-- **Backend:** PR #70 extracted four private metadata GET handlers; PR #72 extracted private audio, stems and cover streaming into `apps/api/src/library-streaming.ts`. The facade keeps method/auth/R2 gates; upload POST and completion paths were not part of these extractions.
-- **Frontend:** Home and Profile packs use the original inline Home detail and Back control; the global player remains mounted. PRs #73/#76/#78/#79 improved in-session loading and owner-scoped reuse. A full reload still needs session validation and new library/cover requests; persistent offline storage is not implemented.
-- **CI:** GitHub Actions has seven required checks. CI success is not proof of authenticated two-account or live R2 end-to-end behavior; verify CI on each final commit.
-- **Next:** Plan a separately reviewed offline experience for the user's own library, including storage limits, account isolation, authorization, synchronization, invalidation and logout. This is a proposal, not an implemented or approved architecture. See [docs/architecture.md](docs/architecture.md).
+- **Production:** [1ce.lol](https://1ce.lol) is served by Vercel project `1ce-v2`. Deployment for main `422d47cfd607ebd396677fba2d6b4a661045fba9` ([PR #146](https://github.com/tofdidthat/1ce-v2/pull/146)) was verified READY at the official domain. All seven PR checks passed. This is release evidence, not authenticated browser acceptance.
+- **Architecture:** React/TypeScript web on Vercel; Node/TypeScript API at `https://1ce-v2-production.up.railway.app`; PostgreSQL and private Cloudflare R2. Keep v1 data and media isolated. The domain cutover was performed in November; do not repeat its historical pre-cutover instructions.
+- **Projects:** Home and Profile reuse the inline Classic pack detail, direct track list, persistent player and authorized media. Pack metadata shows author, tracks and total duration; the experimental second layout and transition were removed. Waveform persistence, track ordering, drag-to-combine, non-destructive removal, downloads and stems are implemented in source. See the architecture guide for validation limits.
+- **Publishing:** Source includes YouTube, Instagram Reels, and TikTok inbox drafts. TikTok is **not** automatic public Direct Post. Feature flags, provider approvals, credentials and real external-account acceptance must be checked separately. Telegram/Discord are not active publishers.
+- **Next:** Review old open PRs before merging anything; prioritize scoped cleanup and performance/validation work listed in the architecture guide. Do not treat old roadmap checkpoints as deployment instructions.
 
 ## Repository structure
-
-**Upload implementation checkpoint (2026-11-14, PR #93):** YouTube image + MP3/WAV publishing is implemented with server-rendered 9:16 Shorts (up to 3 minutes) and 16:9 video (up to 20 minutes), private-by-default visibility, a durable queue and owner-scoped history/retries. The user connects their channel through Google consent; TikTok/Instagram/Telegram/Discord and original-video inputs remain previews in this first delivery. See R02/R03 in the architecture guide for runtime configuration, evidence and remaining real-provider acceptance. The historical baseline above is not a claim that this candidate is deployed.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -25,7 +22,7 @@
 | `history/database/` | v2 SQL migrations and guarded historical application scripts |
 | `scripts/` | Dependency and repository audits |
 | `.github/workflows/` | CI, API tests, disposable PostgreSQL smoke, frontend builds |
-| `docs/architecture.md` | **Single technical guide and release reference** |
+| `docs/` | Canonical architecture and dedicated operational runbooks |
 
 The original v1 repository, its live application, database, buckets and credentials are **read-only and outside the v2 deployment boundary**.
 
@@ -44,7 +41,7 @@ In a second terminal:
 pnpm --filter @1ce/api dev
 ```
 
-Copy only the **variable names** from `apps/web/.env.example` and `apps/api/.env.example`; configure environment-specific secrets outside Git. `VITE_API_URL` must point to the intended **v2** API. Never reuse v1 production credentials.
+Copy only the **variable names** from `apps/web/.env.example` and `apps/api/.env.example`; configure environment-specific secrets outside Git. `VITE_API_URL` must point to the intended **v2** API. Never reuse v1 database, session or R2 credentials. The approved shared Meta app registration is a documented provider-specific exception; never copy old user tokens.
 
 ## Validation
 
