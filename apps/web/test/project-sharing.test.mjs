@@ -62,7 +62,8 @@ test('shared viewer flags own publish and save state across Library and Profile'
  assert.match(flags,/subscribeV2Resume/);
  assert.match(flags,/setProjectSavedV2/);
  assert.match(flags,/setProjectPublishedV2/);
- assert.match(sharedPage,/setProjectSavedV2/);
+ assert.doesNotMatch(sharedPage,/setProjectSavedV2/);
+ assert.match(library,/toggleSaved\(openedPack.owner_id,'pack',openedPack.id\)/);
  assert.doesNotMatch(sharedPage,/\/api\/public\/save\//);
  for(const route of ['publish','save','share'])assert.match(requests,new RegExp('/api/public/'+route+'/'));
  assert.match(requests,/credentials:'include'/);

@@ -42,7 +42,8 @@ test('all user-facing Library text becomes Home while API paths and selectors re
  assert.match(upload,/Save to Home/);
  assert.match(panel,/aria-label="Search your Home"/);
  assert.match(panel,/Loading Home…/);
- assert.match(main,/Save to Home/);
+ assert.doesNotMatch(main,/Save to Home|Access granted/);
+ assert.match(main,/sharedProjectDestinationV2\(data\)/);
  assert.match(actions,/from Home, Catalog/);
  assert.match(profile,/Private projects in Home are never displayed automatically/);
  for(const file of [workspace,items,upload,panel,main,actions,profile]){
