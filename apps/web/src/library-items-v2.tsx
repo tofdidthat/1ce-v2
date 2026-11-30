@@ -3,7 +3,7 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2} from 'lucide-react';
 import './library-items-v2.css';
-import {usePackDetailMetadataV2} from './pack-detail-metadata-v2';
+import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
 import PlayerDockV2 from './player-dock-v2';
 import {PlayerPreviewV2} from './player-preview-v2';
 import {loadWaveform,useWaveform} from './player-waveform-v2';
@@ -655,17 +655,9 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    if(beat.owner_id!==userId)return;
    showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
- const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} owner={beat.owner_id===userId}
-  published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
-  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} error={packRemoveError&&openedPack&&packRemoveError.packId===openedPack.id?packRemoveError.message:actionError} onClose={()=>setOpenedBeat(null)}
-  onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
-  onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
-  onShare={()=>void shareContextBeat(beat)} onQueue={()=>addToQueue(beat)}
-  onDownload={downloadBusy?undefined:()=>void downloadContextBeat(beat)}
-  onRemoveFromPack={canEditOpenedPack&&!packBusy&&openedTracks.some(item=>item.id===beat.id)?()=>void removeBeatFromOpenedPack(beat):undefined}
-  onEdit={action=>{
-   if(beat.owner_id===userId)showProjectAction(action,{...beat,kind:'beat'});
-  }}/>;
+ const beatAuthor=useProjectAuthorV2(openedBeat?.owner_id,userId,viewerName);
+ const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} author={beatAuthor}
+  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
