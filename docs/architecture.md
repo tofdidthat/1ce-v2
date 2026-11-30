@@ -914,3 +914,6 @@ PRs #142–#145 introduced and iterated on an alternate Samply-inspired pack lay
 
 ### Browser favicon consistency (candidate)
 - All SPA routes share explicit root-relative ICO/PNG and Apple touch icons derived from the original 1CE logo (16/32/48/64/180px). Versioned URLs refresh stale browser icon caches. Exclude these files from the SPA fallback so icon requests never return HTML. No branding, auth, API or storage changes.
+
+### Current beat context menu from the global player (candidate, same favicon batch)
+- Right-click the dock disc, track metadata or waveform to open the shared beat action menu for the current original owner/UUID, including when paused. Resolve richer owned metadata when present; do not change owner/visitor authorization. Preserve seek and transport callbacks. The menu opens above the pointer in a body portal, closes on track change, and uses the existing project action dialogs (body portal prevents clipping in contained pack layouts). No extra buttons, duplicate playback, API or data changes. Regression coverage for callback wiring, track identity and placement; authenticated visual acceptance pending.

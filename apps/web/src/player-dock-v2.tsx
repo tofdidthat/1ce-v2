@@ -11,6 +11,7 @@ type RepeatMode='off'|'all'|'one';
 type PopupMode='queue'|'volume'|null;
 type Props={
  current:PlaybackQueueTrackV2;
+ onBeatMenu:(event:React.MouseEvent)=>void;
  coverUrl:string;
  discColor:string|null;
  waveBars:number[];
@@ -44,13 +45,13 @@ type Props={
  SkipForwardIcon:React.ComponentType;
 };
 
-export default function PlayerDockV2({current,coverUrl,discColor,waveBars,viewerId,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon}:Props){
+export default function PlayerDockV2({current,coverUrl,discColor,waveBars,viewerId,elapsed,duration,playing,queue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon,onBeatMenu}:Props){
  const progress=duration?elapsed/duration*100:0;
  return <>
   <div className="onece-global-player">
-   <div className="onece-player-cover" aria-hidden="true"><RecordCoverV2 src={coverUrl} active discColor={discColor}/></div>
-   <div className="onece-player-meta"><span className="onece-player-title" title={current.title}>{current.title}</span><span className="onece-player-author">1CE</span></div>
-   <div className="onece-player-wave" style={{'--played':progress+'%'} as React.CSSProperties}>
+   <div className="onece-player-cover" aria-hidden="true" onContextMenu={onBeatMenu}><RecordCoverV2 src={coverUrl} active discColor={discColor}/></div>
+   <div className="onece-player-meta" onContextMenu={onBeatMenu}><span className="onece-player-title" title={current.title}>{current.title}</span><span className="onece-player-author">1CE</span></div>
+   <div className="onece-player-wave" onContextMenu={onBeatMenu} style={{'--played':progress+'%'} as React.CSSProperties}>
     <DockWaveformV2 key={viewerId??'anonymous'} trackKey={queueTrackKeyV2(current)+':'+current.audio_file_id} bars={waveBars} progress={progress}/>
     <span className="onece-wave-cursor" aria-hidden="true"/>
     <input type="range" min="0" max={duration||1} step="0.1" value={Math.min(elapsed,duration||1)} disabled={!duration} aria-label="Playback position" onChange={e=>{if(audioRef.current)audioRef.current.currentTime=Number(e.target.value)}}/>
