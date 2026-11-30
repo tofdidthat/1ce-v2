@@ -118,7 +118,7 @@ test('Media preview keeps v1 width and shows 16:9 above 9:16 at equal width',()=
  assert.match(css,/\.onece-multi-preview-frame\.horizontal \{ aspect-ratio: 16 \/ 9; \}/);
 });
 
-test('TikTok uses the shared destination picker, queue and history with its own readiness gate',()=>{
+test('TikTok uses the shared destination picker, queue and current submission with its own readiness gate',()=>{
  assert.match(multi,/onConnection=\{manageDestination\}/);
  assert.match(multi,/tiktok\/connect/);
  assert.match(multi,/tiktok\/disconnect/);
@@ -134,4 +134,16 @@ test('TikTok uses the shared destination picker, queue and history with its own 
  assert.match(multi,/job.state==='succeeded'&&job.targets.some\(target=>target.platform==='tiktok'\)/);
  assert.match(multi,/Open the notification in your TikTok inbox to edit and publish the video/);
  assert.match(multi,/Check your TikTok inbox before sending this video again/);
+});
+
+test('Upload has no publishing history panel; only the current accepted request has inline progress',()=>{
+ assert.doesNotMatch(multi,/Publishing history|Submitted — see history|currentStatus\?\.jobs\.map|No publishing jobs yet/);
+ assert.match(multi,/const currentJob=accepted&&pending\.current\?currentStatus\?\.jobs\.find\(job=>job\.requestId===pending\.current\?\.requestId\):undefined/);
+ assert.match(multi,/currentJob&&\[currentJob\]\.map/);
+ assert.match(multi,/aria-label="Current publication"/);
+ assert.match(multi,/reconcilePublishingRequestIds\(userId,value\.jobs\.flatMap/);
+ assert.match(multi,/beginAnotherPublishingRequest\(userId,pending\.current\.requestId\)/);
+ assert.match(multi,/canRetryPublishingTarget\(target\)/);
+ assert.match(multi,/Review on YouTube/);
+ assert.match(multi,/submit the same media and details to recover the existing request/);
 });

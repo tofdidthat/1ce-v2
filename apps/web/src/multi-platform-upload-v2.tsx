@@ -265,7 +265,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
   await publishingRequest<{id:string;state:string}>(api,'/jobs',signal,submission);
   signal.throwIfAborted();
   reconcilePublishingRequestIds(userId,[submission.requestId]);
-  setAccepted(true);setNotice('Accepted by the publishing queue. You can close this page; the server continues. Follow progress below.');
+  setAccepted(true);setNotice('Accepted by the publishing queue. The server continues even if you close this page.');
  });
  const visualUrl=useMemo(()=>video?URL.createObjectURL(video):image?URL.createObjectURL(image):'',[video,image]);
  useEffect(()=>()=>{if(visualUrl)URL.revokeObjectURL(visualUrl)},[visualUrl]);
@@ -319,8 +319,10 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
    ?(current.length===1?current:current.filter(item=>item!==format))
    :[...current,format]);
  };
- const acceptedTikTokTarget=currentStatus?.jobs.find(job=>job.requestId===pending.current?.requestId)
-  ?.targets.find(target=>target.platform==='tiktok');
+ // Do not render previous jobs. Only show the request currently submitted
+ // (or recovered by repeating the identical submission).
+ const currentJob=accepted&&pending.current?currentStatus?.jobs.find(job=>job.requestId===pending.current?.requestId):undefined;
+ const acceptedTikTokTarget=currentJob?.targets.find(target=>target.platform==='tiktok');
  const canStartAnother=!tiktokSelected||['succeeded','failed','cancelled'].includes(acceptedTikTokTarget?.state||'');
  const youtubePreviewFormats=youtubeSelected
   ? formats.filter(format=>selectedYouTubeFormats.includes(format.id)).reverse()
@@ -399,7 +401,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
      </div>}
      </fieldset>
      <div className="onece-multi-publish">
-      <button type="button" onClick={submit} disabled={accepted||busy||!active||!userId||!audioFile||!image||!!video||!title.trim()||!destinationsValid||!youtubeReady||!instagramReady||!tiktokReady}>{accepted?'Submitted — see history':
+      <button type="button" onClick={submit} disabled={accepted||busy||!active||!userId||!audioFile||!image||!!video||!title.trim()||!destinationsValid||!youtubeReady||!instagramReady||!tiktokReady}>{accepted?'Submitted':
        tiktokSelected&&!youtubeSelected&&!instagramSelected?'Send TikTok draft':
        (youtubeSelected&&instagramSelected?'Publish to YouTube + public Instagram Reel':
         instagramSelected?'Publish public Instagram Reel':'Publish to YouTube')+(tiktokSelected?' + send TikTok draft':'')}</button>
@@ -416,10 +418,8 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
        catch(error){setFailure(error instanceof Error?error.message:'Unable to start another publication');}
       }}>Start another publication</button>}
       <p>After an uncertain submit error or reload, submit the same media and details to recover the existing request. An accepted job is not yet a published video.</p>
-     </div>
-     <section className="onece-multi-panel" aria-label="Publishing history"><h2>Publishing history</h2>
-      {currentStatus?.jobs.map(job=><article key={job.id}>
-       <h3>{job.title}</h3><p>{job.state==='succeeded'&&job.targets.some(target=>target.platform==='tiktok')?
+      {currentJob&&[currentJob].map(job=><div className="onece-multi-current-job" key={job.id} aria-label="Current publication">
+       <p role="status">{job.state==='succeeded'&&job.targets.some(target=>target.platform==='tiktok')?
         'Completed':publicationState(job.state)}</p>
        {job.targets.map(target=>{
         const tiktok=target.platform==='tiktok';
@@ -436,15 +436,14 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
          {target.remoteId&&target.platform==='youtube'&&<a href={'https://www.youtube.com/watch?v='+encodeURIComponent(target.remoteId)}
           target="_blank" rel="noopener noreferrer">Review on YouTube</a>}
          {canRetryPublishingTarget(target)&&<button type="button"
-          disabled={busy||(target.platform==='instagram'?!currentStatus.instagram?.publishingEnabled:!currentStatus.connected)}
+          disabled={busy||(target.platform==='instagram'?!currentStatus?.instagram?.publishingEnabled:!currentStatus?.connected)}
           onClick={()=>void act(async signal=>{
            await publishingRequest(api,'/targets/'+encodeURIComponent(target.id)+'/retry',signal,{});
           })}>Retry destination</button>}
         </div>;
        })}
-      </article>)}
-      {currentStatus&&!currentStatus.jobs.length&&<p>No publishing jobs yet.</p>}
-     </section>
+      </div>)}
+     </div>
     </div>
 
     <aside className="onece-multi-preview" aria-label="Media preview">

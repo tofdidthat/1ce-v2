@@ -899,3 +899,9 @@ PRs #142–#145 introduced and iterated on an alternate Samply-inspired pack lay
 - Replace the framed standalone beat modal with a transparent focus stage: record, original project author (shared profile metadata resolver), and title only. All project actions remain in the existing contextual menus; no duplicate buttons, edit overlays or close icon.
 - Full-viewport blur (18px) and light dimming live in the existing body portal below the independent dock. Outside click/Escape dismiss; clicking the stage does not. Keyboard focus moves to the stage without trapping the dock. Existing audio element, playback queue, source cover and audio-time rotation are unchanged. Responsive record size leaves the dock clear.
 - Remove obsolete single-beat-specific card CSS and update regression tests; retain pack/detail and dock CSS. Frontend only; authenticated visual acceptance still needed.
+
+
+### Upload page — remove publishing history panel (candidate)
+
+- Remove the historical list and empty-state from 1CE Upload. Show only the current accepted submission inline, including target status, allowed retries and provider review instructions. Repeating the identical submission recovers an existing request; previous jobs are not displayed by default.
+- Preserve status polling, request-ID reconciliation, worker queue, provider-specific safeguards, backend history and all stored records. No API, schema, R2 or destination-picker changes. Frontend-only change.
