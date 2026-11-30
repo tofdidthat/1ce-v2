@@ -278,3 +278,9 @@
 .onece-multi-tiktok p { margin: 4px 0; }
 .onece-multi-tiktok .onece-multi-tiktok-consent { flex-direction: row; align-items: center; gap: 6px; }
 .onece-multi-tiktok input[type="checkbox"] { width: auto; margin: 0; }
+
+/* Inline status for the current submission only, not a history panel. */
+.onece-multi-current-job{display:grid;gap:6px;margin-top:10px;text-align:left;color:#b6b0bf;font-size:12px;line-height:1.5}
+.onece-multi-current-job>p,.onece-multi-current-job div p{margin:0}
+.onece-multi-current-job a{display:inline-block;margin-left:8px;color:#c4b5fd}
+.onece-multi-current-job button{width:auto;min-height:28px;padding:4px 12px;margin:4px 0;font-size:11px}

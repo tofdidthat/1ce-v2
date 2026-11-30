@@ -4,7 +4,7 @@ function networkFailure(stage:Exclude<UploadStage,'hashing'>,kind:'audio'|'cover
  const item=names[kind];
  if(stage==='initializing')return Error('Could not contact the 1CE upload API while starting the '+item+' upload. Check your connection and browser Network tab for a blocked POST or CORS preflight. No publication job was submitted.');
  if(stage==='transferring')return Error('The browser could not send the '+item+' to Cloudflare R2. Check the bucket CORS rules: https://1ce.lol must allow PUT and Content-Type. No publication job was submitted.');
- return Error('Could not confirm the '+item+' upload with the 1CE API. The file may already be stored; retry with the same files and review Publishing history before resubmitting.');
+ return Error('Could not confirm the '+item+' upload with the 1CE API. The file may already be stored; retry with the same files and details to recover the existing request.');
 }
 async function request(stage:Exclude<UploadStage,'hashing'>,kind:'audio'|'cover',
  signal:AbortSignal,perform:()=>Promise<Response>):Promise<Response>{
