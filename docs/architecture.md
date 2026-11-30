@@ -905,3 +905,9 @@ PRs #142–#145 introduced and iterated on an alternate Samply-inspired pack lay
 
 - Remove the historical list and empty-state from 1CE Upload. Show only the current accepted submission inline, including target status, allowed retries and provider review instructions. Repeating the identical submission recovers an existing request; previous jobs are not displayed by default.
 - Preserve status polling, request-ID reconciliation, worker queue, provider-specific safeguards, backend history and all stored records. No API, schema, R2 or destination-picker changes. Frontend-only change.
+
+
+### Direct shared project opening (candidate)
+
+- A valid token is redeemed with the existing authenticated POST; immediately replace the interstitial with the owner profile's numeric project deep link. The Workspace resolves the original authorized playable manifest and renders the same opened pack/beat detail as card clicks, independently of Catalog visibility. Public project URLs now open the same details directly; no autoplay, auto-save, copy, publication or new access rule.
+- Signed-out recipients keep a strictly validated, short-lived share token in tab session storage and resume redemption after successful login (Google, email or existing session); consume it once. Invalid links and inaccessible projects keep explicit error states. A visitor can still explicitly save the opened pack via the existing save mutation. No backend/auth policy or storage changes.

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import './login.css';
+import {consumeSharedReturnV2} from './shared-project-navigation-v2';
 
 function GoogleMark(){return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.75 2.98-4.33 2.98-7.41Z"/><path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.36l-3.24-2.54c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.13H3.06v2.62A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.41 13.93A6 6 0 0 1 6.1 12c0-.67.11-1.32.31-1.93V7.45H3.06A10 10 0 0 0 2 12c0 1.61.38 3.14 1.06 4.55l3.35-2.62Z"/><path fill="#EA4335" d="M12 5.94c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.62 9.62 0 0 0 12 2a10 10 0 0 0-8.94 5.45l3.35 2.62C7.2 7.7 9.4 5.94 12 5.94Z"/></svg>}
 const googleJobs=new Map<string,Promise<boolean>>();
@@ -70,7 +71,7 @@ export function LoginPage(){
    setGoogleBusy(true);
    exchangeGoogle(api,loginCode,verifier).then(ok=>{
     if(!active)return;
-    if(ok){navigate('/app/library',{replace:true});return;}
+    if(ok){navigate(consumeSharedReturnV2(),{replace:true});return;}
     setGoogleBusy(false);
     setNotice('Google sign-in did not complete. Please try again.');
     navigate('/login?login=error',{replace:true});
@@ -81,7 +82,7 @@ export function LoginPage(){
   const controller=new AbortController();
   fetch(api+'/auth/me',{credentials:'include',signal:controller.signal,cache:'no-store'})
    .then(async response=>response.ok?response.json():null)
-   .then(result=>{if(!controller.signal.aborted&&result?.user)navigate('/app/library',{replace:true});})
+   .then(result=>{if(!controller.signal.aborted&&result?.user)navigate(consumeSharedReturnV2(),{replace:true});})
    .catch(()=>{});
   return()=>controller.abort();
  },[navigate]);
@@ -90,7 +91,7 @@ export function LoginPage(){
   <main className="v1-auth-center"><section className="v1-auth-card"><h1>Welcome back.</h1><p className="v1-auth-subtitle">{googleBusy?'Signing in…':'Continue where you left off.'}</p>
   {googleBusy?null:<><button className="v1-google" type="button" onClick={()=>{setNotice('');startGoogleLogin().catch(e=>setNotice(e instanceof Error?e.message:'Unable to start Google login'))}}><GoogleMark/>Continue with Google</button>
   <div className="v1-auth-divider"><span/>Or<span/></div>
-  <form onSubmit={async e=>{e.preventDefault();if(loading)return;setLoading(true);setNotice('');try{const api=import.meta.env.VITE_API_URL;if(!api)throw new Error('Login service is not configured yet.');await postLogin(api,email,password);navigate('/app/library',{replace:true});}catch(error){setNotice(error instanceof Error?error.message:'Unable to sign in')}finally{setLoading(false)}}}>
+  <form onSubmit={async e=>{e.preventDefault();if(loading)return;setLoading(true);setNotice('');try{const api=import.meta.env.VITE_API_URL;if(!api)throw new Error('Login service is not configured yet.');await postLogin(api,email,password);navigate(consumeSharedReturnV2(),{replace:true});}catch(error){setNotice(error instanceof Error?error.message:'Unable to sign in')}finally{setLoading(false)}}}>
    <label className="v1-auth-field"><span>Email</span><input type="email" required placeholder="you@email.com" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
    <label className="v1-auth-field v1-auth-password"><span className="v1-auth-password-label"><span>Password</span><button type="button" onClick={()=>setNotice('Password reset will be available with v2 authentication.')}>Forgot password?</button></span><input type="password" required placeholder="Your password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
    <button className="v1-auth-submit" type="submit" disabled={loading}>{loading?'Signing in…':'Log in →'}</button>

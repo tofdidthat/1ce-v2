@@ -927,3 +927,6 @@
 .v2-record-cover.is-colored-disc{background:transparent}
 .v2-record-cover.is-colored-disc::after{content:none}
 .onece-player-cover:has(.is-colored-disc){border-color:#ffffff12;background:#09080e}
+
+/* Keep the recipient's optional Save next to the existing Copy control. */
+.onece-v2-library .v2-pack-detail .v2-pack-copy-link{display:flex;align-items:center;gap:8px}

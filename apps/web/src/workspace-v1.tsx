@@ -8,6 +8,7 @@ import './workspace-v1.css';
 import LibraryUploadV2,{type PackImportV2} from './library-upload-v1';
 import {subscribeV2DataChanges,subscribeV2Resume} from './data-refresh-v2';
 import LibraryItemsV2 from './library-items-v2';
+import {parseProjectDeepLinkV2} from './shared-project-navigation-v2';
 import PublicProfileV2 from './public-profile-v2';
 import WorldV2 from './world-v2';
 import {ProjectFlagsProviderV2} from './project-flags-v2';
@@ -301,6 +302,12 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  // Cancel stale cross-page commands when a different account signs in.
  useEffect(()=>{setPlayRequest(null);setQueueRequest(null);setOpenRequest(null);setPlayback(null);setPackImport(null);},[account?.id]);
  const view:WorkspaceView=profileId?'profile':location.pathname==='/app/library'?'library':location.pathname.endsWith('/discover')?'discover':location.pathname.endsWith('/upload')?'upload':location.pathname.endsWith('/settings')?'account':location.pathname.endsWith('/profile/edit')?'edit-profile':'profile';
+ // Open links through the exact same authorized manifest path as card clicks.
+ // Runs after the account reset effect, never relies on Catalog visibility.
+ useEffect(()=>{
+  const project=parseProjectDeepLinkV2(profileId,location.search);
+  if(project)setOpenRequest(previous=>({...project,nonce:(previous?.nonce||0)+1}));
+ },[profileId,location.key,location.search,account?.id]);
  const ownedImport=packImport?.pack.owner_id===account?.id?packImport:null;
  // Keep up to three recent profile read-models mounted, but without offscreen
  // cards/image leases. The one Workspace cover cache supplies immediate URLs
