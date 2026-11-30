@@ -82,7 +82,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const detailRequest=useRef<AbortController|null>(null);
  const [detailPending,setDetailPending]=useState(false);
  const [detailError,setDetailError]=useState('');
- const [contextBeat,setContextBeat]=useState<{beat:BeatItem;x:number;y:number;packId?:string}|null>(null);
+ const [contextBeat,setContextBeat]=useState<{beat:BeatItem;x:number;y:number;packId?:string;fromDock?:boolean}|null>(null);
  const [contextPack,setContextPack]=useState<{pack:PackItem;x:number;y:number}|null>(null);
  const [actionDialog,setActionDialog]=useState<{project:ContextProject;action:ProjectAction}|null>(null);
  // A hidden, persistent Library must not retain another viewer's open metadata panels.
@@ -136,10 +136,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }
   setActionDialog(null);
  };
- const showBeatMenu=(event:React.MouseEvent,beat:BeatItem,packId?:string)=>{
+ const showBeatMenu=(event:React.MouseEvent,beat:BeatItem,packId?:string,fromDock=false)=>{
   event.preventDefault();event.stopPropagation();
   setContextPack(null);
-  setContextBeat({beat,x:event.clientX,y:event.clientY,packId});
+  setContextBeat({beat,x:event.clientX,y:event.clientY,packId,fromDock});
  };
  const showPackMenu=(event:React.MouseEvent,pack:PackItem)=>{
   event.preventDefault();event.stopPropagation();
@@ -152,9 +152,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   const key=(event:KeyboardEvent)=>{if(event.key==='Escape')dismiss()};
   document.addEventListener('pointerdown',dismiss);
   document.addEventListener('keydown',key);
-  window.addEventListener('scroll',dismiss,true);
+  const scroll=(event:Event)=>{if(event.target instanceof Element&&event.target.closest('.v2-context-menu'))return;dismiss()};
+  window.addEventListener('scroll',scroll,true);
   window.addEventListener('resize',dismiss);
-  return()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',key);window.removeEventListener('scroll',dismiss,true);window.removeEventListener('resize',dismiss)};
+  return()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',key);window.removeEventListener('scroll',scroll,true);window.removeEventListener('resize',dismiss)};
  },[contextBeat,contextPack]);
 
  const {published,saved,status:flagsStatus,error:flagsError,refresh:retryFlags,toggleSaved,togglePublished}=useProjectFlagsV2();
@@ -284,6 +285,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const dockPackCoverUrl=useProjectCoverUrlV2(activePackId?current?.owner_id:null,activePackId?current?.queue_pack_cover_file_id:null);
  const dockDiscColor=useRecordDiscColorV2(activePackId?dockPackCoverUrl:coverUrl);
  const currentTrackKey=current?queueTrackKeyV2(current):null;
+ useEffect(()=>{setContextBeat(previous=>previous?.fromDock&&queueTrackKeyV2(previous.beat)!==currentTrackKey?null:previous)},[currentTrackKey]);
  const lastTrackKey=useRef(currentTrackKey);
  useLayoutEffect(()=>{
   if(lastTrackKey.current===currentTrackKey)return;
@@ -641,8 +643,20 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   finally{if(homeVisibilityRequest.current===controller)homeVisibilityRequest.current=null;}
  };
  const homeVisibility=(beat:BeatItem)=>visibleData.beats.find(b=>b.id===beat.id&&b.owner_id===beat.owner_id)?.library_visible??beat.library_visible;
- const renderBeatActions=(beat:BeatItem,position:{x:number;y:number;packId?:string})=><ProjectContextMenuV2
-  project={{...beat,kind:'beat'}} x={position.x} y={position.y} owner={beat.owner_id===userId}
+ // Resolve the currently loaded beat at the time of the gesture. Owned
+ // Home metadata is richer than the playback manifest; preserve permissions
+ // and visibility actions without substituting a different owner's beat.
+ const openDockBeatMenu=(event:React.MouseEvent)=>{
+  const track=currentRef.current;
+  if(!track)return;
+  const key=queueTrackKeyV2(track);
+  const beat=visibleData.beats.find(b=>queueTrackKeyV2(b)===key)??openedTracks.find(b=>queueTrackKeyV2(b)===key)??track;
+  const packId=track.queue_pack_id??undefined;
+  setPopup(null);
+  showBeatMenu(event,beat,packId,true);
+ };
+ const renderBeatActions=(beat:BeatItem,position:{x:number;y:number;packId?:string;fromDock?:boolean})=><ProjectContextMenuV2
+  project={{...beat,kind:'beat'}} x={position.x} y={position.y} preferAbove={position.fromDock} owner={beat.owner_id===userId}
   published={published.has(publicationKey('beat',beat.id))} saved={saved.has(savedProjectKeyV2(beat.owner_id,'beat',beat.id))}
   onPublish={beat.owner_id===userId&&flagsStatus==='ready'?()=>void togglePublish('beat',beat.id):undefined}
   onSave={flagsStatus==='ready'||!userId?()=>void saveContextBeat(beat):undefined}
@@ -774,15 +788,15 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    </div>
   </div>,document.body)}
  {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id,pack.cover_file_id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id,queue_pack_cover_file_id:pack.cover_file_id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
- {contextBeat&&renderBeatActions(contextBeat.beat,contextBeat)}
- {actionDialog&&<ProjectActionDialogV2
+ {contextBeat&&(contextBeat.fromDock?(queueTrackKeyV2(contextBeat.beat)===currentTrackKey&&createPortal(renderBeatActions(contextBeat.beat,contextBeat),document.body)):renderBeatActions(contextBeat.beat,contextBeat))}
+ {actionDialog&&createPortal(<ProjectActionDialogV2
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}
   project={actionDialog.project} action={actionDialog.action} packs={visibleData.packs} userId={userId}
-  onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>}
+  onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>,document.body)}
  {(openedBeat||current)&&createPortal(<div ref={playerSurfaces}>
  {openedBeat&&renderSingleBeat(openedBeat)}
  {current&&<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">
-  <PlayerDockV2 current={current} coverUrl={coverUrl} discColor={dockDiscColor} waveBars={waveBars} viewerId={userId} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward}/>
+  <PlayerDockV2 current={current} coverUrl={coverUrl} discColor={dockDiscColor} waveBars={waveBars} viewerId={userId} elapsed={elapsed} duration={duration} playing={playing} queue={queue} repeat={repeat} shuffle={shuffle} preview={preview} togglePreview={togglePreview} popup={popup} muted={muted} volume={volume} playerError={playerError} audioRef={audioRef} previous={previous} toggle={toggle} next={next} setShuffle={setShuffle} setRepeat={setRepeat} setPopup={setPopup} setMuted={setMuted} setVolume={setVolume} setCurrent={setCurrent} setActivePackId={setActivePackId} setElapsed={setElapsed} formatTime={formatTime} SkipBackIcon={V1SkipBack} SkipForwardIcon={V1SkipForward} onBeatMenu={openDockBeatMenu}/>
  </div>}
  </div>,document.body)}
  {playerError&&!current&&createPortal(<p className="v2-player-error v2-player-notice" role="alert">{playerError}</p>,document.body)}
