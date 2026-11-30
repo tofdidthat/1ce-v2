@@ -221,15 +221,6 @@
 @keyframes v2-track-mini-wave{from{transform:scaleY(.32)}to{transform:scaleY(1)}}
 @media(prefers-reduced-motion:reduce){.v2-track-mini-wave>span{animation:none;transform:scaleY(.65)}}
 .onece-v2-library .beat-track-menu button{background:transparent;border:0;color:#bcb6c5;padding:12px;cursor:pointer}
-.v2-beat-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000b;padding:20px}
-.v2-beat-widget{position:relative;width:min(410px,100%);padding:28px;border-radius:24px;background:#25222d;border:1px solid #ffffff18;box-shadow:0 25px 70px #000a;text-align:center;color:#f5f3ff}
-.v2-beat-widget .beat-player-close{position:absolute;top:12px;right:14px;background:transparent;border:0;color:#ddd;font-size:28px;cursor:pointer}
-.v2-beat-modal-art{width:min(290px,100%);aspect-ratio:1;margin:18px auto;border-radius:16px;overflow:hidden}
-.v2-beat-modal-art .v2-item-cover{width:100%;height:100%}
-.v2-beat-widget h2{font-size:19px;margin:16px 0 5px;overflow-wrap:anywhere}
-.v2-beat-widget p{font-size:12px;color:#aaa3b8}
-.v2-beat-modal-play{display:inline-flex;align-items:center;gap:10px;margin-top:14px;padding:11px 25px;border:0;border-radius:22px;background:#a78bfa;color:#18131e;font-weight:650;cursor:pointer}
-
 /* Faithful v1 pack geometry and responsive layout. Source: v1 LibraryPage.css (read-only). */
 /* Open pack */
 
@@ -564,36 +555,13 @@
   display: none;
 }
 
-/* Scope v1 modal dimensions and cover-disc layout to v2, overriding the earlier prototype. */
-.v2-beat-overlay,.v2-pack-detail-layer{--v2-detail-card-top:clamp(96px,20vh,260px)}
-.v2-beat-overlay{--v2-beat-dock-space:calc(124px + env(safe-area-inset-bottom));z-index:79;display:flex;align-items:flex-start;justify-content:center;padding:var(--v2-detail-card-top) 14px var(--v2-beat-dock-space);background:rgba(0,0,0,.72)}
-.v2-beat-widget{position:relative;width:min(420px,100%);max-height:calc(100dvh - var(--v2-detail-card-top) - var(--v2-beat-dock-space));padding:28px 24px 24px;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#101014;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:auto;text-align:initial}
-.v2-beat-widget .beat-player-close{top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.06);font-size:18px;z-index:2}
-.v2-beat-widget .v2-music-card{width:100%;padding:18px;border-radius:20px;background:#111;color:#fff}
-.v2-beat-record{width:180px;height:180px;margin:0 auto 18px;position:relative}
-.v2-beat-widget .v2-music-card .info{text-align:center}
-.v2-beat-widget .v2-music-card .track-info{min-height:64px;margin-bottom:12px}
-.v2-beat-widget .v2-music-card .artist{margin:0;font-size:12px;opacity:.65}
-.v2-beat-widget .v2-music-card .track{margin:4px 0 0;font-size:18px}
-.v2-single-beat-actions{display:flex;justify-content:center;gap:4px}
-.v2-single-beat-actions button{display:grid;place-items:center;flex:0 0 34px;height:36px;padding:0;border:0;border-radius:9px;background:transparent;color:#ddd8e5;cursor:pointer}
-.v2-single-beat-actions button svg{width:18px;height:18px}
-.v2-single-beat-actions button:hover:not(:disabled){background:#ffffff12;color:#fff}
-.v2-single-beat-actions button:disabled{opacity:.38;cursor:default}
-.v2-beat-widget .v2-beat-cover-edit,.v2-beat-widget .v2-beat-title-edit{padding:0;border:0;border-radius:0;background:transparent;color:inherit;cursor:pointer}
-.v2-beat-widget .v2-beat-cover-edit{position:absolute;inset:0;border-radius:50%}
-.v2-beat-widget .v2-beat-cover-edit:hover{background:#0003}
-.v2-beat-widget .v2-beat-title-edit{font:inherit;overflow-wrap:anywhere}
-.v2-beat-widget .v2-beat-title-edit:hover{text-decoration:underline}
-.v2-single-beat-actions button:focus-visible,.v2-beat-widget .v2-beat-title-edit:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
-.v2-beat-widget .v2-beat-cover-edit:focus-visible{outline:2px solid #a78bfa;outline-offset:-3px}
-.v2-beat-widget .v2-music-card .bar{height:5px;margin:14px 0 6px;border-radius:999px;background:#ffffff2e;cursor:pointer}
-.v2-beat-widget .v2-music-card .bar-fill{height:100%;border-radius:inherit;background:#fff}
-.v2-beat-widget .v2-music-card .time{display:flex;justify-content:space-between;font-size:11px;opacity:.7}
-.v2-beat-widget .v2-music-card .controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px}
-.v2-beat-widget .v2-music-card .ctrl{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer}
-.v2-beat-widget .v2-music-card .ctrl-play{width:46px;height:46px;background:#fff;color:#000}
-.v2-beat-widget .v2-music-card .ctrl-toggle.is-active{color:#a78bfa}
+.v2-pack-detail-layer{--v2-detail-card-top:clamp(96px,20vh,260px)}
+/* Immersive single beat: body portal sits just below the independent dock. */
+.v2-beat-overlay{--v2-beat-dock-space:calc(124px + env(safe-area-inset-bottom));position:fixed;inset:0;z-index:79;box-sizing:border-box;display:grid;place-items:center;padding:24px 20px var(--v2-beat-dock-space);background:rgba(9,8,14,.48);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:auto;overscroll-behavior:contain}
+.v2-beat-stage{display:flex;flex-direction:column;align-items:center;width:max-content;max-width:min(640px,100%);gap:8px;text-align:center;color:#f5f3ff;outline:none}
+.v2-beat-record{position:relative;width:min(300px,68vw,calc(100dvh - var(--v2-beat-dock-space) - 120px));min-width:80px;aspect-ratio:1;margin:0 auto 10px}
+.v2-beat-author{margin:0;color:#b6b0bf;font-size:12px;font-weight:400;line-height:1.4}
+.v2-beat-title{margin:0;color:#f5f3ff;font-size:clamp(16px,2vw,20px);font-weight:550;line-height:1.4;overflow-wrap:anywhere}
 .onece-v2-library .v2-pack-detail{width:100%;max-width:880px;display:grid;grid-template-columns:minmax(0,375px) minmax(0,1fr);grid-template-rows:44px auto minmax(0,1fr);align-items:start;column-gap:40px;row-gap:20px;margin-inline:auto}
 .onece-v2-library .v2-pack-detail{
  --v2-pack-header-top:24px;
@@ -749,185 +717,6 @@
  border:0;
 }
 
-/* Standalone beat modal: v1 compact card proportions and lightweight typography. */
-.v2-beat-overlay .v2-beat-widget{
- box-sizing:border-box;
- width:min(380px,calc(100vw - 28px));
- max-width:380px;
- padding:20px 20px 24px;
- border-radius:20px;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card{
- box-sizing:border-box;
- width:100%;
- min-width:0;
- padding:18px 12px 12px;
- background:transparent;
- border:0;
- box-shadow:none;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .track{
- font-size:16px;
- font-weight:400;
- line-height:1.5;
- overflow-wrap:anywhere;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .artist{
- font-size:11px;
- font-weight:400;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls{
- gap:10px;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl{
- box-sizing:border-box;
- border:0;
- background:transparent;
- box-shadow:none;
- color:#f5f5f6;
- transition:color .18s ease,background-color .18s ease;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl:not(.ctrl-play):hover{
- background:transparent;
- color:#c4b5fd;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play{
- flex:0 0 42px;
- width:42px;height:42px;
- border:0;border-radius:50%;
- background:#fff;color:#111;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play svg{
- fill:currentColor;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play:hover{
- background:#eeeaf5;color:#111;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-save{
- position:absolute;top:15px;left:16px;z-index:3;
- display:grid;place-items:center;
- width:28px;height:28px;
- padding:0;border:0;
- border-radius:8px;
- background:transparent;
- color:#9692a1;
- cursor:pointer;
- transition:color .18s ease,background-color .18s ease;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-save:hover,
-.v2-beat-overlay .v2-beat-widget .v2-beat-save.is-saved{
- color:#a78bfa;
- background:transparent;
-}
-.v2-beat-overlay .v2-beat-widget .beat-player-close{
- width:30px;height:30px;
- background:#232229;
- border:0;
-}
-@media(max-width:520px){
- .v2-beat-overlay .v2-beat-widget{padding:18px 14px 20px}
-}
-
-/* Beat modal only: mirror dock icon sizing, tones, and smooth hover.
-   Save control and bottom dock remain untouched. */
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls{
- gap:10px;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl{
- display:grid;place-items:center;
- width:32px;height:32px;flex:0 0 32px;
- padding:0;border:0;border-radius:50%;
- background:transparent;color:#b7b1c1;
- box-shadow:none;
- transition:color 220ms ease-in-out,background-color 220ms ease-in-out;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl svg{
- width:17px;height:17px;stroke-width:1.8;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl:not(.ctrl-play):hover{
- background:rgba(255,255,255,.035);
- color:#fff;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-toggle.is-active{
- color:#a78bfa;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play{
- width:42px;height:42px;flex:0 0 42px;
- border-radius:50%;background:#fff;color:#111;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play svg{
- width:19px;height:19px;fill:currentColor;stroke-width:1.2;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play:hover{
- background:#eeeaf5;color:#111;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-close,
-.v2-beat-overlay .v2-beat-widget .v2-beat-close:hover{
- display:grid;place-items:center;
- width:30px;height:30px;
- border:0;border-radius:50%;
- background:transparent;
- box-shadow:none;color:#a9a4b1;
- transform:none;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-close{
- transition:color 200ms ease,background-color 200ms ease;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-close:hover{
- background:rgba(255,255,255,.055);
- color:#fff;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-close:focus-visible{
- outline:2px solid #a78bfa;outline-offset:2px;
-}
-
-/* Modal close icon: same top alignment and purple hover as Save, no pill. */
-.v2-beat-overlay .v2-beat-widget .v2-beat-close,
-.v2-beat-overlay .v2-beat-widget .v2-beat-close:hover,
-.v2-beat-overlay .v2-beat-widget .v2-beat-close:active{
- position:absolute;
- top:15px;
- right:16px;
- z-index:3;
- display:grid;
- place-items:center;
- box-sizing:border-box;
- width:28px;
- height:28px;
- padding:0;
- border:0;
- border-radius:8px;
- background:transparent;
- box-shadow:none;
- transform:none;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-close{
- color:#9692a1;
- transition:color 180ms ease;
-}
-.v2-beat-overlay .v2-beat-widget .v2-beat-close:hover{
- color:#a78bfa;
- background:transparent;
-}
-
-/* Beat modal only: solid white play/pause glyph without a white button disk. */
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play,
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play:hover,
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play:active{
- background:transparent;
- border:0;
- box-shadow:none;
- color:#fff;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play svg{
- fill:currentColor;
- stroke:currentColor;
- stroke-width:1.2;
-}
-.v2-beat-overlay .v2-beat-widget .v2-music-card .controls .ctrl-play:hover{
- color:#c4b5fd;
-}
-
 /* Pack detail Play/Pause matches the Library artwork overlay button exactly. */
 .onece-v2-library .v2-pack-detail .library-pack-play-controls .library-pack-play{
  width:44px;height:44px;
@@ -985,7 +774,7 @@
 .v2-pack-detail-card.beat-profile.library-page.onece-v2-library{min-height:180px;padding:30px 26px;background:#101014}
 .v2-pack-detail-message{display:grid;place-items:center}
 @media(max-width:680px){
- .v2-beat-overlay,.v2-pack-detail-layer{--v2-detail-card-top:clamp(76px,14vh,120px)}
+ .v2-pack-detail-layer{--v2-detail-card-top:clamp(76px,14vh,120px)}
  .v2-pack-detail-overlay{padding:var(--v2-detail-card-top) 12px 100px}
  .v2-pack-detail-back{top:calc(var(--v2-detail-card-top) - 50px);left:12px}
  .v2-pack-detail-card.beat-profile.library-page.onece-v2-library{padding:20px 14px}

@@ -5,44 +5,31 @@ import {transformSync} from 'esbuild';
 
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const source=read('single-beat-detail-v2.tsx');
-const icons=source.match(/import \{([^}]+)\} from 'lucide-react'/)[1].split(',');
 const code=transformSync(source.replace(/^import .*;\r?\n/gm,'').replace('export default function','function'),{loader:'tsx'}).code;
 const React={createElement:(type,props,...children)=>({type,props,children}),useRef:current=>({current}),useLayoutEffect(){}};
 const queueTrackKeyV2=beat=>beat.owner_id+':'+beat.id;
-const render=new Function('React',...icons,'CopyLinkIconV2','RecordCoverV2','queueTrackKeyV2',code+';return SingleBeatDetailV2;')(React,...icons,'CopyLinkIconV2','RecordCoverV2',queueTrackKeyV2);
+const render=new Function('React','RecordCoverV2','queueTrackKeyV2',code+';return SingleBeatDetailV2;')(React,'RecordCoverV2',queueTrackKeyV2);
 function nodes(tree){
  if(Array.isArray(tree))return tree.flatMap(nodes);
  return tree&&typeof tree==='object'?[tree,...nodes(tree.children)]:[];
 }
-const props={
- beat:{id:'fixture',owner_id:1,title:'Fixture Beat'},published:false,saved:false,coverUrl:'',activeRecord:false,error:'',
- onClose(){},onPublish(){},onSave(){},onShare(){},onQueue(){},onDownload(){},onEdit(){},
-};
-const row=tree=>nodes(nodes(tree).find(node=>node.props?.className==='v2-single-beat-actions')).filter(node=>node.type==='button');
+const props={beat:{id:'fixture',owner_id:1,title:'Fixture Beat'},author:'@fixture',coverUrl:'',activeRecord:false,onClose(){}};
 
-test('visitor sees five icon actions in order, with no owner edit controls',()=>{
- const tree=render({...props,owner:false,onEdit:()=>assert.fail('visitor edit')});
- const buttons=row(tree);
- assert.deepEqual(buttons.map(b=>b.props['aria-label']),['Buy','Save','Copy Link','Add to Queue','Download MP3']);
- assert.ok(buttons.every(b=>b.props.title===b.props['aria-label']&&b.children.length===1&&typeof b.children[0]==='object'));
- assert.equal(buttons[0].props.disabled,true);
- assert.ok(buttons.slice(1).every(button=>!button.props.disabled));
- assert.ok(!nodes(tree).some(node=>/v2-beat-(cover|title)-edit/.test(node.props?.className??'')));
+test('immersive beat shows only record, author and title; outside click closes',()=>{
+ let closed=0,stopped=0;
+ const tree=render({...props,onClose:()=>closed++});
+ const all=nodes(tree);
+ assert.equal(all.filter(node=>node.type==='button').length,0);
+ assert.equal(all.find(node=>node.type==='p').children[0],'@fixture');
+ assert.equal(all.find(node=>node.type==='h2').children[0],'Fixture Beat');
+ assert.equal(all.filter(node=>node.type==='RecordCoverV2').length,1);
+ const dialog=all.find(node=>node.props?.role==='dialog');
+ assert.equal(dialog.props.tabIndex,-1);
+ dialog.props.onClick({stopPropagation(){stopped++}});
+ assert.equal(stopped,1);assert.equal(closed,0);
+ tree.props.onClick();assert.equal(closed,1);
+ assert.equal(nodes(render({...props,author:null})).filter(n=>n.type==='p').length,0);
 });
-
-test('owner edits the title and cover with native buttons and uses six separate icon actions',()=>{
- const edits=[];
- const tree=render({...props,owner:true,onEdit:action=>edits.push(action)});
- const buttons=row(tree);
- assert.deepEqual(buttons.map(b=>b.props['aria-label']),['Publish','Save','Copy Link','Add to Queue','Add To','Download']);
- const title=nodes(tree).find(node=>node.props?.className==='v2-beat-title-edit');
- const cover=nodes(tree).find(node=>node.props?.className==='v2-beat-cover-edit');
- assert.equal(title.type,'button');assert.equal(cover.type,'button');
- title.props.onClick();cover.props.onClick();buttons[4].props.onClick();
- assert.deepEqual(edits,['rename','cover','add']);
- assert.deepEqual(row(render({...props,owner:true,published:true,saved:true})).slice(0,2).map(b=>b.props['aria-label']),['Unpublish','Unsave']);
-});
-
 test('beat detail has no transport and leaves the single shared dock above the overlay',()=>{
  const tree=render({...props,owner:true});
  const dialog=nodes(tree).find(node=>node.props?.role==='dialog');
@@ -53,8 +40,15 @@ test('beat detail has no transport and leaves the single shared dock above the o
  const dock=css.match(/\.onece-player-dock\s*\{[^}]+\}/)[0];
  const layer=rule=>Number(rule.match(/z-index:\s*(\d+)/)[1]);
  assert.ok(layer(dock)>layer(overlay));
- assert.doesNotMatch(overlay,/backdrop-filter/);
+ assert.match(overlay,/backdrop-filter:blur\(18px\)/);
+ assert.match(overlay,/position:fixed;inset:0/);
+ const stage=css.match(/\.v2-beat-stage\{[^}]+\}/)[0];
+ assert.doesNotMatch(stage,/background:|border:|box-shadow:/);
+ assert.doesNotMatch(source,/v2-single-beat-actions|v2-beat-cover-edit|v2-beat-title-edit|v2-beat-close/);
  const library=read('library-items-v2.tsx');
+ assert.match(library,/if\(event.key==='Escape'\)setOpenedBeat\(null\)/);
+ assert.match(library,/useProjectAuthorV2\(openedBeat\?\.owner_id,userId,viewerName\)/);
+ assert.match(library,/function|const renderBeatActions=/);
  assert.equal([...library.matchAll(/<PlayerDockV2\b/g)].length,1);
  assert.equal([...library.matchAll(/<audio\b/g)].length,1);
  assert.match(library,/if\(!openedBeat\|\|current\)return;[\s\S]*?setCurrent\(track\)/);

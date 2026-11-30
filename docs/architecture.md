@@ -892,3 +892,10 @@ PRs #142–#145 introduced and iterated on an alternate Samply-inspired pack lay
 - Coverless opened packs retract their disc on pause using the same transform-only transition as closed cards, keeping the disc visible and mounted. Custom-cover opened packs retain their earlier reveal behavior.
 - The shared sleeve disc has a transparent center aperture. The player dock renders exactly that same CSS disc, including its color and audio-time rotation; standalone tracks use their own authorized cover palette and pack playback uses the pack cover palette (neutral #514c59 if absent). The beat detail retains its existing image/brand artwork. No independent animation timer.
 - Queue entries carry the source pack cover reference, not a second media object. This follows explicit play/shuffle/queue paths and owner cover updates, and uses the existing viewer-scoped cover lease and palette algorithm. No changes to API, R2, database, or audio transport. Validate desktop/mobile visual appearance and pause/next/previous behavior in an authenticated session.
+
+
+### Immersive single-beat detail (candidate)
+
+- Replace the framed standalone beat modal with a transparent focus stage: record, original project author (shared profile metadata resolver), and title only. All project actions remain in the existing contextual menus; no duplicate buttons, edit overlays or close icon.
+- Full-viewport blur (18px) and light dimming live in the existing body portal below the independent dock. Outside click/Escape dismiss; clicking the stage does not. Keyboard focus moves to the stage without trapping the dock. Existing audio element, playback queue, source cover and audio-time rotation are unchanged. Responsive record size leaves the dock clear.
+- Remove obsolete single-beat-specific card CSS and update regression tests; retain pack/detail and dock CSS. Frontend only; authenticated visual acceptance still needed.

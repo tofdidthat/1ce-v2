@@ -38,27 +38,12 @@ export function formatPackDurationV2(seconds:number):string{
 // Read only the existing authorized public profile and media routes. Probe
 // metadata sequentially (never play or decode audio); cancel on navigation.
 export function usePackDetailMetadataV2(pack:LibraryPackV2|null,tracks:LibraryBeatV2[],loading:boolean,viewerId?:number,viewerName?:string){
- const ownerId=pack?.owner_id;
- const [author,setAuthor]=useState<{ownerId:number;viewerId?:number;name:string}|null>(null);
+ const author=useProjectAuthorV2(pack?.owner_id,viewerId,viewerName);
  const [result,setResult]=useState<{key:string;total:number|null;viewerId?:number}|null>(null);
  const durationCache=useRef(new Map<string,number>());
  const trackKey=tracks.map(audioKey).sort().join(',');
  const key=pack?pack.owner_id+':'+pack.id+':'+trackKey:'';
  useEffect(()=>{durationCache.current.clear();},[viewerId]);
- useEffect(()=>{
-  if(!ownerId||ownerId===viewerId&&viewerName||!api)return;
-  const controller=new AbortController();
-  void fetch(api+'/api/public/profile/'+ownerId,{credentials:'include',cache:'no-store',signal:controller.signal})
-   .then(response=>{if(!response.ok)throw Error('Profile unavailable');return response.json();})
-   .then(data=>{
-    const p=data?.profile;
-    if(!controller.signal.aborted&&Number(p?.id)===ownerId){
-     const name=typeof p.username==='string'&&p.username?'@'+p.username:typeof p.name==='string'?p.name:'';
-     if(name)setAuthor({ownerId,viewerId,name});
-    }
-   }).catch(()=>{});
-  return()=>controller.abort();
- },[ownerId,viewerId,viewerName]);
  useEffect(()=>{
   if(!pack||loading)return;
   const controller=new AbortController();
@@ -84,7 +69,27 @@ export function usePackDetailMetadataV2(pack:LibraryPackV2|null,tracks:LibraryBe
  // The key includes the original owner, pack and sorted audio identities.
  },[key,loading,viewerId]);
  return {
-  author:ownerId===viewerId&&viewerName?viewerName:author&&author.ownerId===ownerId&&author.viewerId===viewerId?author.name:null,
+  author,
   duration:!loading&&result&&result.key===key&&result.viewerId===viewerId&&result.total!==null?formatPackDurationV2(result.total):null
  };
+}
+
+// Resolve the original project author without using another viewer's stale name.
+export function useProjectAuthorV2(ownerId?:number,viewerId?:number,viewerName?:string){
+ const [author,setAuthor]=useState<{ownerId:number;viewerId?:number;name:string}|null>(null);
+ useEffect(()=>{
+  if(!ownerId||ownerId===viewerId&&viewerName||!api)return;
+  const controller=new AbortController();
+  void fetch(api+'/api/public/profile/'+ownerId,{credentials:'include',cache:'no-store',signal:controller.signal})
+   .then(response=>{if(!response.ok)throw Error('Profile unavailable');return response.json();})
+   .then(data=>{
+    const p=data?.profile;
+    if(!controller.signal.aborted&&Number(p?.id)===ownerId){
+     const name=typeof p.username==='string'&&p.username?'@'+p.username:typeof p.name==='string'?p.name:'';
+     if(name)setAuthor({ownerId,viewerId,name});
+    }
+   }).catch(()=>{});
+  return()=>controller.abort();
+ },[ownerId,viewerId,viewerName]);
+ return ownerId===viewerId&&viewerName?viewerName:author&&author.ownerId===ownerId&&author.viewerId===viewerId?author.name:null;
 }
