@@ -29,8 +29,9 @@ test('queue appends authorized manifest tracks without replacing current audio',
 test('other-user Copy link uses stable public profile route without private token',()=>{
  assert.ok(profile.includes('publicProjectLinkV2(window.location.origin,project.owner_id,project.kind,project.id)'));
  assert.ok(actions.includes("url.searchParams.set('project'"));
- assert.ok(profile.includes("get('project')"));
- assert.ok(profile.includes("scrollIntoView({block:'center'})"));
+ assert.ok(workspace.includes('parseProjectDeepLinkV2(profileId,location.search)'));
+ assert.ok(workspace.includes('setOpenRequest(previous=>({...project,nonce:'));
+ assert.doesNotMatch(profile,/scrollIntoView\(\{block:'center'\}\)/);
 });
 test('MP3 uses existing authorized audio endpoint and a pack track picker',()=>{
  assert.ok(actions.includes('/api/public/audio/'));

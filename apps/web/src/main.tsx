@@ -8,7 +8,7 @@ import { LoginPage } from './login';
 import WorkspaceV2 from './workspace-v1';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
-import {setProjectSavedV2} from './project-requests-v2';
+import {validShareTokenV2,sharedProjectDestinationV2,rememberSharedReturnV2} from './shared-project-navigation-v2';
 
 function Header() { return <header className="site-header"><Link to="/" className="brand"><img src="/1ce-logo.png" alt="1CE" className="brand-logo"/></Link><nav><Link to="/">Home</Link><Link to="/login" className="button">Log in</Link></nav></header> }
 function Footer() { return <footer className="site-footer"><span>© 2026 1CE</span><nav><Link to="/terms">Terms of Service</Link><Link to="/privacy">Privacy Policy</Link></nav></footer> }
@@ -66,30 +66,37 @@ function WorkspaceRoute(){
 }
 function SharedProjectPage(){
  const {token}=useParams();
- const [status,setStatus]=useState('Checking shared project…');
- const [project,setProject]=useState<{owner_id:number;kind:'beat'|'pack';id:string}|null>(null);
+ const [result,setResult]=useState<{token:string;destination?:string;error?:string}|null>(null);
  useEffect(()=>{
   const api=import.meta.env.VITE_API_URL;
-  if(!api||!token)return;
-  fetch(api+'/api/public/redeem/'+token,{method:'POST',credentials:'include'}).then(async r=>{
-   const data=await r.json().catch(()=>({}));
-   if(!r.ok)throw Error(r.status===401?'Sign in to access this project':data.error||'Unable to access project');
-   setProject(data);setStatus('Access granted. You can save this project to your Home.');
-   notifyV2DataChanged(['shares']);
-  }).catch(e=>setStatus(e.message));
+  if(!validShareTokenV2(token)||!api)return;
+  const controller=new AbortController();
+  void (async()=>{
+   try{
+    const response=await fetch(api+'/api/public/redeem/'+encodeURIComponent(token),{method:'POST',credentials:'include',cache:'no-store',signal:controller.signal});
+    const data:unknown=await response.json().catch(()=>null);
+    if(controller.signal.aborted)return;
+    if(response.status===401){
+     if(rememberSharedReturnV2(token))setResult({token,destination:'/login'});
+     else setResult({token,error:'Sign in, then open the original link again.'});
+     return;
+    }
+    if(!response.ok)throw Error(response.status===404?'This shared project is no longer available.':'Unable to access this shared project.');
+    const destination=sharedProjectDestinationV2(data);
+    if(!destination)throw Error('Invalid shared project response.');
+    notifyV2DataChanged(['shares']);
+    setResult({token,destination});
+   }catch(error){
+    if(!controller.signal.aborted)setResult({token,error:error instanceof Error?error.message:'Unable to open shared project.'});
+   }
+  })();
+  return()=>controller.abort();
  },[token]);
- const save=async()=>{
-  if(!project)return;
-  try{
-   await setProjectSavedV2(project.owner_id,project.kind,project.id,false);
-   setStatus('Saved to your profile.');
-   notifyV2DataChanged(['saves']);
-  }catch{setStatus('Unable to save project.');}
- };
+ const current=result?.token===token?result:null;
+ if(current?.destination)return <Navigate to={current.destination} replace/>;
+ const error=!validShareTokenV2(token)?'Invalid share link.':!import.meta.env.VITE_API_URL?'Shared projects are unavailable.':current?.error;
  return <div style={{minHeight:'100vh',background:'#0b0911',color:'#f6f4fa',padding:'100px 24px',textAlign:'center'}}>
-  <h1>Shared project</h1><p>{status}</p>
-  {project&&<button type="button" onClick={()=>void save()} style={{padding:'12px 20px',borderRadius:10,cursor:'pointer'}}>Save to Home</button>}
-  <p><Link to="/app/profile">My profile</Link></p>
+  {error?<><p role="alert">{error}</p><p><Link to="/login">Sign in</Link></p></>:<p role="status">Opening project…</p>}
  </div>;
 }
 

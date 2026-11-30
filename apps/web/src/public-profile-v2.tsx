@@ -75,17 +75,6 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
   setMenu(null);setEditorOpen(false);setDownloadPicker(null);
   downloadRequest.current?.abort();
  },[active]);
- // Stable public profile project links do not mint grants. Query only navigates
- // to a card already returned by the existing authorized Catalog request.
- React.useEffect(()=>{
-  const project=new URLSearchParams(window.location.search).get('project');
-  if(!active||!project||!visibleProjects.catalog.some(p=>p.kind+':'+p.id===project)||profileStatus!=='ready')return;
-  setTab('catalog');
-  const element=visibleProjects.catalog.find(p=>p.kind+':'+p.id===project);
-  if(!element)return;
-  const frame=window.requestAnimationFrame(()=>document.getElementById('onece-project-'+element.kind+'-'+element.id)?.scrollIntoView({block:'center'}));
-  return()=>window.cancelAnimationFrame(frame);
- },[active,profileStatus,visibleProjects.catalog]);
  React.useEffect(()=>{setCopyStatus('');},[followKey]);
  React.useEffect(()=>{
   if(!active)return;

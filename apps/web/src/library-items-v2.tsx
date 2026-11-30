@@ -665,6 +665,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onDrop={event=>{if(!isAudioFileDrag(event))return;event.preventDefault();setPackDragging(false);if(canEditOpenedPack&&!packBusy)void addPackFiles(Array.from(event.dataTransfer.files))}}>
       <button type="button" className="library-pack-back" aria-label={detailOrigin==='profile'?'Back to Profile':'Back to Home'} onClick={closeProjectDetails}><ChevronLeft size={20}/></button>
        <div className="v2-pack-copy-link">
+        {userId&&openedPack.owner_id!==userId&&<button type="button" className="library-settings onece-profile-nav-copy" aria-label={saved.has(savedProjectKeyV2(openedPack.owner_id,'pack',openedPack.id))?'Unsave pack':'Save pack'} title={saved.has(savedProjectKeyV2(openedPack.owner_id,'pack',openedPack.id))?'Unsave pack':'Save pack'} disabled={flagsStatus!=='ready'} onClick={()=>{setActionError('');void toggleSaved(openedPack.owner_id,'pack',openedPack.id).catch(error=>setActionError(error instanceof Error?error.message:'Unable to save pack'));}}><Bookmark size={22} fill={saved.has(savedProjectKeyV2(openedPack.owner_id,'pack',openedPack.id))?'currentColor':'none'}/></button>}
         <button type="button" className="library-settings onece-profile-nav-copy" aria-label="Copy pack link" title="Copy pack link" onClick={()=>void copyOpenedPackLink(openedPack)}><CopyLinkIconV2 size={22}/></button>
         {packCopyStatus?.packId===openedPack.id&&<span className="onece-profile-copy-status" role="status">{packCopyStatus.message}</span>}
        </div>
