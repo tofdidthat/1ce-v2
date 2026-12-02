@@ -8,7 +8,7 @@ import {resolveAuthorizedMediaFile} from '../dist/project-media.js';
 function fixture({
  files=[{id:11,owner:1,kind:'audio',ready:true},{id:12,owner:1,kind:'cover',ready:true},{id:13,owner:1,kind:'stems',ready:true}],
  beats=[{id:'beat-a',owner:1,audio:11,cover:12,stems:13}],
- packs=[],published=[],grants=[],saves=[]
+ packs=[],published=[],grants=[],saves=[],shares=[]
 }={}){
  const calls=[];
  return {
@@ -21,7 +21,7 @@ function fixture({
     return {rowCount:f?1:0,rows:f?[{object_key:'users/'+owner+'/assets/'+kind+'/'+id,content_type:kind==='cover'?'image/png':'audio/mpeg',byte_size:2000}]:[]};
    }
    if(sql.startsWith('SELECT 1 FROM (')){
-    const [id,owner,kind,viewer]=params;
+    const [id,owner,kind,viewer,shareHash]=params;
     const linked=[
      ...beats.filter(x=>x.owner===owner&&(kind==='audio'&&x.audio===id||kind==='cover'&&x.cover===id)).map(x=>({kind:'beat',id:x.id})),
      ...packs.filter(x=>x.owner===owner&&kind==='cover'&&x.cover===id).map(x=>({kind:'pack',id:x.id})),
@@ -33,7 +33,8 @@ function fixture({
     const canRead=linked.some(p=>
      published.some(x=>x.owner===owner&&x.kind===p.kind&&x.id===p.id)||
      viewer!==null&&(grants.some(x=>x.owner===owner&&x.viewer===viewer&&x.kind===p.kind&&x.id===p.id)||
-      saves.some(x=>x.owner===owner&&x.saver===viewer&&x.kind===p.kind&&x.id===p.id))
+      saves.some(x=>x.owner===owner&&x.saver===viewer&&x.kind===p.kind&&x.id===p.id))||
+     shareHash!==null&&shares.some(x=>x.owner===owner&&x.hash===shareHash&&x.kind===p.kind&&x.id===p.id)
     );
     return {rowCount:canRead?1:0,rows:canRead?[{'?column?':1}]:[]};
    }
@@ -41,8 +42,11 @@ function fixture({
   }
  };
 }
-const read=(pool,kind,fileId,viewerId=null,ownerId=1)=>
- resolveAuthorizedMediaFile(pool,{ownerId,viewerId,fileId,kind});
+const read=(pool,kind,fileId,viewerId=null,ownerId=1,shareTokenHash=null)=>
+ resolveAuthorizedMediaFile(pool,{ownerId,viewerId,fileId,kind,shareTokenHash});
+const packId='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
+const otherPackId='7a1a1a1a-2e40-4cdf-a207-1ba6cc66cc2b';
+const tokenHash='a'.repeat(64);
 
 test('owner reads original audio, cover and stems through one resolver',async()=>{
  const pool=fixture();
@@ -143,6 +147,23 @@ test('a private pack share grants only authorized recipients its member media',a
  assert.equal(await read(pool,'audio',11,3),null);
 });
 
+test('a shared pack token grants its member audio and covers to a guest, never stems or another pack',async()=>{
+ const pool=fixture({
+  files:[{id:11,owner:1,kind:'audio',ready:true},{id:12,owner:1,kind:'cover',ready:true},{id:13,owner:1,kind:'stems',ready:true},
+   {id:31,owner:1,kind:'cover',ready:true}],
+  packs:[{id:packId,owner:1,cover:31,beatIds:['beat-a']},{id:otherPackId,owner:1,cover:31,beatIds:[]}],
+  shares:[{owner:1,kind:'pack',id:packId,hash:tokenHash}]
+ });
+ assert.ok(await read(pool,'audio',11,null,1,tokenHash));
+ assert.ok(await read(pool,'cover',12,null,1,tokenHash));
+ assert.ok(await read(pool,'cover',31,null,1,tokenHash));
+ assert.equal(await read(pool,'stems',13,null,1,tokenHash),null,'Share token never grants stems');
+ assert.equal(await read(pool,'audio',11,null,1,'b'.repeat(64)),null,'Another token is not a credential');
+ assert.match(pool.calls[1].sql,/v2_project_share_links link/);
+ assert.match(pool.calls[1].sql,/link\.token_hash=\$5/);
+ assert.equal(pool.calls[1].params[4],tokenHash);
+});
+
 test('owner, file type, missing file and readiness are checked before access grants',async()=>{
  const pool=fixture({files:[{id:12,owner:1,kind:'cover',ready:false}]});
  assert.equal(await read(pool,'cover',12,1),null);
@@ -169,7 +190,7 @@ test('authorization SQL binds published, granted and personal saved access to or
  }
  assert.match(authSql,/v2_public_saves saved/);
  assert.match(authSql,/saved\.user_id=\$4/);
- assert.deepEqual(pool.calls[1].params,[12,1,'cover',2]);
+ assert.deepEqual(pool.calls[1].params,[12,1,'cover',2,null]);
 });
 
 test('malformed viewer identifiers never confer owner, saved or share access to private media',async()=>{

@@ -63,6 +63,20 @@ const selectProjects=`SELECT pub.kind,pub.project_id AS id,pub.user_id AS owner_
  LEFT JOIN library_beats b ON pub.kind='beat' AND b.id=pub.project_id AND b.user_id=pub.user_id AND b.deleted_at IS NULL
  LEFT JOIN library_packs p ON pub.kind='pack' AND p.id=pub.project_id AND p.user_id=pub.user_id AND p.deleted_at IS NULL
  WHERE (b.id IS NOT NULL OR p.id IS NOT NULL)`;
+const shareTokenPattern=/^[A-Za-z0-9_-]{43}$/;
+type SharedPackV2={tokenHash:string;owner_id:number;project_id:string};
+// Link tokens are the only credential for a shared pack preview. Removing the
+// row revokes the page and every media request made with the same token.
+async function resolveSharedPack(pool:DatabasePoolV2,token:string):Promise<SharedPackV2|null>{
+ if(!shareTokenPattern.test(token))return null;
+ const hash=createHash('sha256').update(token).digest('hex');
+ const result=await pool.query('SELECT owner_id,kind,project_id FROM v2_project_share_links WHERE token_hash=$1',[hash]);
+ const row=result.rows[0];
+ if(!row||row.kind!=='pack'||typeof row.project_id!=='string')return null;
+ const ownerId=Number(row.owner_id);
+ if(!Number.isSafeInteger(ownerId)||ownerId<1)return null;
+ return {tokenHash:hash,owner_id:ownerId,project_id:row.project_id};
+}
 export async function handlePublicProfiles(req:IncomingMessage,res:ServerResponse,pathname:string,pool:DatabasePoolV2,currentUser:SessionLookupV2):Promise<boolean>{
  if(!pathname.startsWith('/api/public/'))return false;
  if(!['GET','POST','DELETE'].includes(req.method||'')){send(res,405,{error:'Method not allowed'});return true;}
@@ -93,6 +107,32 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   const cfg={account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME};
   if(!cfg.account||!cfg.key||!cfg.secret||!cfg.bucket){send(res,503,{error:'Storage unavailable'});return true;}
   const s3=new S3Client({region:'auto',endpoint:'https://'+cfg.account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:cfg.key,secretAccessKey:cfg.secret},forcePathStyle:true});
+  const obj=await s3.send(new GetObjectCommand({Bucket:cfg.bucket,Key:file.object_key}));
+  if(!isR2ReadableBody(obj.Body)){send(res,503,{error:'Storage unavailable'});return true;}
+  res.writeHead(200,{'Content-Type':file.content_type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+  for await(const chunk of obj.Body)res.write(chunk);
+  res.end();return true;
+ }
+ // Anonymous preview of a pack shared by link. Only the linked pack and its
+ // member audio/covers are reachable; the owner's library is never listed.
+ if(parts.length===4&&parts[2]==='shared'&&req.method==='GET'){
+  const share=await resolveSharedPack(pool,parts[3]);
+  if(!share){send(res,404,{error:'Shared pack not found'});return true;}
+  const project=await resolvePlayableProject(pool,{ownerId:share.owner_id,viewerId:user?.id??null,kind:'pack',projectId:share.project_id,shareTokenHash:share.tokenHash});
+  if(!project){send(res,404,{error:'Shared pack not found'});return true;}
+  send(res,200,{project});return true;
+ }
+ if(parts.length===6&&parts[2]==='shared'&&req.method==='GET'&&(parts[4]==='audio'||parts[4]==='cover')&&/^\d+$/.test(parts[5])){
+  const share=await resolveSharedPack(pool,parts[3]);
+  if(!share){send(res,404,{error:'Media not found'});return true;}
+  const kind=parts[4]==='audio'?'audio' as const:'cover' as const;
+  const fileId=parts[5];
+  const file=await resolveAuthorizedMediaFile(pool,{ownerId:share.owner_id,viewerId:user?.id??null,fileId,kind,shareTokenHash:share.tokenHash});
+  if(!file){send(res,404,{error:'Media not found'});return true;}
+  const cfg={account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME};
+  if(!cfg.account||!cfg.key||!cfg.secret||!cfg.bucket){send(res,503,{error:'Storage unavailable'});return true;}
+  const s3=new S3Client({region:'auto',endpoint:'https://'+cfg.account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:cfg.key,secretAccessKey:cfg.secret},forcePathStyle:true});
+  if(kind==='audio'){await streamAuthorizedAudio(req,res,{file,s3,bucket:cfg.bucket});return true;}
   const obj=await s3.send(new GetObjectCommand({Bucket:cfg.bucket,Key:file.object_key}));
   if(!isR2ReadableBody(obj.Body)){send(res,503,{error:'Storage unavailable'});return true;}
   res.writeHead(200,{'Content-Type':file.content_type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});

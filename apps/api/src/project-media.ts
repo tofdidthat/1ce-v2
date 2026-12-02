@@ -13,12 +13,14 @@ type MediaAccessInputV2={
  viewerId?:number|string|null;
  fileId:number|string;
  kind:MediaKindV2;
+ shareTokenHash?:string|null;
 };
 type PlayableProjectInputV2={
  ownerId:number|string;
  viewerId?:number|string|null;
  kind:ProjectKindV2;
  projectId:string;
+ shareTokenHash?:string|null;
 };
 type PlayableDbRowV2={
  id:string;
@@ -112,6 +114,12 @@ WHERE EXISTS (
   SELECT 1 FROM v2_public_saves saved
   WHERE saved.owner_id=$2 AND saved.user_id=$4
    AND saved.kind=project.kind AND saved.project_id=project.project_id
+ ) OR EXISTS (
+  -- A share link is the only credential for its own project. Deleting the
+  -- token row revokes access on the next request, including media streams.
+  SELECT 1 FROM v2_project_share_links link
+  WHERE link.token_hash=$5 AND link.owner_id=$2
+   AND link.kind=project.kind AND link.project_id=project.project_id
  )
 )
 LIMIT 1`;
@@ -136,10 +144,11 @@ function validId(id:unknown):id is number|string{
  * @param {import('pg').Pool} pool
  * @param {{ownerId:number|string,viewerId?:number|string|null,fileId:number|string,kind:'audio'|'cover'|'stems'}} options
  */
-export async function resolveAuthorizedMediaFile(pool:QueryableV2,{ownerId,viewerId=null,fileId,kind}:MediaAccessInputV2):Promise<OwnedReadyMediaV2|null>{
+export async function resolveAuthorizedMediaFile(pool:QueryableV2,{ownerId,viewerId=null,fileId,kind,shareTokenHash=null}:MediaAccessInputV2):Promise<OwnedReadyMediaV2|null>{
  if(!validId(ownerId)||!validId(fileId)||!mediaKinds.has(kind))return null;
  const owner=Number(ownerId);
  const viewer=validId(viewerId)?Number(viewerId):null;
+ const share=typeof shareTokenHash==='string'&&/^[a-f0-9]{64}$/.test(shareTokenHash)?shareTokenHash:null;
  const fileResult=await pool.query(fileSql,[Number(fileId),owner,kind]);
  const rawFile=fileResult.rows[0];
  if(!rawFile)return null;
@@ -150,7 +159,7 @@ export async function resolveAuthorizedMediaFile(pool:QueryableV2,{ownerId,viewe
  if(viewer===owner)return file;
  if(kind==='stems')return null;
 
- const access=await pool.query(authorizedProjectSql,[Number(fileId),owner,kind,viewer]);
+ const access=await pool.query(authorizedProjectSql,[Number(fileId),owner,kind,viewer,share]);
  return (access.rowCount??0)>0?file:null;
 }
 
@@ -190,6 +199,9 @@ const projectPermission=(alias:string,kind:ProjectKindV2)=>`
     OR ($3::integer IS NOT NULL AND EXISTS(SELECT 1 FROM v2_public_saves saved
        WHERE saved.owner_id=${alias}.user_id AND saved.user_id=$3
          AND saved.kind='${kind}' AND saved.project_id=${alias}.id))
+    OR ($4::text IS NOT NULL AND EXISTS(SELECT 1 FROM v2_project_share_links link
+       WHERE link.token_hash=$4 AND link.owner_id=${alias}.user_id
+         AND link.kind='${kind}' AND link.project_id=${alias}.id))
   )`;
 
 const playableBeatSql=`SELECT b.id,b.title,b.user_id AS owner_id,b.audio_file_id,b.cover_file_id,
@@ -213,19 +225,21 @@ const playablePackMembersSql=`SELECT b.id,b.title,b.user_id AS owner_id,b.audio_
 
 /**
  * Resolve a beat or pack for playback by canonical (ownerId, kind, projectId).
- * Private projects require ownership, an explicit share grant, or a personal
- * saved reference. Published projects remain playable to anonymous visitors.
- * A saver's private Saves listing is never exposed to another viewer.
+ * Private projects require ownership, an explicit share grant, a link token,
+ * or a personal saved reference. Published projects remain playable to
+ * anonymous visitors. A saver's private Saves listing is never exposed to
+ * another viewer.
  *
  * This check is repeated for each byte-stream request by resolveAuthorizedMediaFile,
  * so revoking access prevents subsequent reads even with a known file ID.
  */
-export async function resolvePlayableProject(pool:QueryableV2,{ownerId,viewerId=null,kind,projectId}:PlayableProjectInputV2):Promise<PlayableManifestV2|null>{
+export async function resolvePlayableProject(pool:QueryableV2,{ownerId,viewerId=null,kind,projectId,shareTokenHash=null}:PlayableProjectInputV2):Promise<PlayableManifestV2|null>{
  if(!validId(ownerId)||!['beat','pack'].includes(kind)||typeof projectId!=='string'||!projectUuid.test(projectId))return null;
  const owner=Number(ownerId);
  const viewer=validId(viewerId)?Number(viewerId):null;
+ const share=typeof shareTokenHash==='string'&&/^[a-f0-9]{64}$/.test(shareTokenHash)?shareTokenHash:null;
  const query=kind==='beat'?playableBeatSql:playablePackSql;
- const result=await pool.query(query,[owner,projectId,viewer]);
+ const result=await pool.query(query,[owner,projectId,viewer,share]);
  const rawProject=result.rows[0];
  if(!rawProject)return null;
  const project=kind==='beat'?decodePlayableBeatRow(rawProject,owner):decodePlayablePackRow(rawProject,owner);

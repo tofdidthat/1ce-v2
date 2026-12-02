@@ -9,6 +9,9 @@ import WorkspaceV2 from './workspace-v1';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {validShareTokenV2,sharedProjectDestinationV2,rememberSharedReturnV2} from './shared-project-navigation-v2';
+import SharedPackPageV2 from './shared-pack-page-v2';
+import {fetchSharedPackV2} from './public-project-actions-v2';
+import type {PlayableProjectV2} from './playable-manifest-v2';
 
 function Header() { return <header className="site-header"><Link to="/" className="brand"><img src="/1ce-logo.png" alt="1CE" className="brand-logo"/></Link><nav><Link to="/">Home</Link><Link to="/login" className="button">Log in</Link></nav></header> }
 function Footer() { return <footer className="site-footer"><span>© 2026 1CE</span><nav><Link to="/terms">Terms of Service</Link><Link to="/privacy">Privacy Policy</Link></nav></footer> }
@@ -67,9 +70,11 @@ function WorkspaceRoute(){
 function SharedProjectPage(){
  const {token}=useParams();
  const [result,setResult]=useState<{token:string;destination?:string;error?:string}|null>(null);
+ const [guest,setGuest]=useState<{token:string;manifest:PlayableProjectV2}|null>(null);
  useEffect(()=>{
   const api=import.meta.env.VITE_API_URL;
   if(!validShareTokenV2(token)||!api)return;
+  setGuest(null);
   const controller=new AbortController();
   void (async()=>{
    try{
@@ -77,6 +82,15 @@ function SharedProjectPage(){
     const data:unknown=await response.json().catch(()=>null);
     if(controller.signal.aborted)return;
     if(response.status===401){
+     // A guest opening a shared pack needs no account. Other share kinds keep
+     // the existing sign-in flow.
+     try{
+      const manifest=await fetchSharedPackV2(token,controller.signal);
+      if(controller.signal.aborted)return;
+      setGuest({token,manifest});return;
+     }catch{
+      if(controller.signal.aborted)return;
+     }
      if(rememberSharedReturnV2(token))setResult({token,destination:'/login'});
      else setResult({token,error:'Sign in, then open the original link again.'});
      return;
@@ -93,6 +107,8 @@ function SharedProjectPage(){
   return()=>controller.abort();
  },[token]);
  const current=result?.token===token?result:null;
+ const sharedPack=guest!==null&&guest.token===token?guest.manifest:null;
+ if(sharedPack&&token)return <SharedPackPageV2 token={token} manifest={sharedPack}/>;
  if(current?.destination)return <Navigate to={current.destination} replace/>;
  const error=!validShareTokenV2(token)?'Invalid share link.':!import.meta.env.VITE_API_URL?'Shared projects are unavailable.':current?.error;
  return <div style={{minHeight:'100vh',background:'#0b0911',color:'#f6f4fa',padding:'100px 24px',textAlign:'center'}}>

@@ -5,29 +5,31 @@ import {resolvePlayableProject} from '../dist/project-media.js';
 const beatId='bbf80bde-7b6a-4b18-8b1f-4e52eb98f776';
 const extraBeatId='aa01aa01-7b6a-4b18-8b1f-4e52eb98f776';
 const packId='e2c0e2e6-2e40-4cdf-a207-1ba6cc66cc2a';
-function fixture({published=[],grants=[],saves=[],ready=true,cover=12,stems=13}={}){
+const tokenHash='a'.repeat(64);
+function fixture({published=[],grants=[],saves=[],shares=[],ready=true,cover=12,stems=13}={}){
  const calls=[];
  const beats=[
   {id:beatId,title:'Original beat',user_id:1,owner_id:1,audio_file_id:11,cover_file_id:cover,stems_file_id:stems},
   {id:extraBeatId,title:'Original second beat',user_id:1,owner_id:1,audio_file_id:21,cover_file_id:null,stems_file_id:null}
  ];
  const packs=[{id:packId,title:'Original pack',user_id:1,owner_id:1,cover_file_id:30,beatIds:[beatId,extraBeatId]}];
- function allowed(kind,id,viewer){
+ function allowed(kind,id,viewer,shareHash=null){
   return viewer===1||published.some(p=>p.kind===kind&&p.id===id)||
    (viewer!=null&&(grants.some(g=>g.kind===kind&&g.id===id&&g.viewer===viewer)||
-      saves.some(s=>s.kind===kind&&s.id===id&&s.saver===viewer)));
+      saves.some(s=>s.kind===kind&&s.id===id&&s.saver===viewer)))||
+   (shareHash!==null&&shares.some(s=>s.kind===kind&&s.id===id&&s.hash===shareHash));
  }
  return {calls,async query(sql,args){
   calls.push({sql,args});
   if(sql.includes('FROM library_beats b')&&sql.includes('JOIN library_files file')){
-   const [owner,id,viewer]=args;
+   const [owner,id,viewer,share]=args;
    const beat=beats.find(b=>b.id===id&&b.user_id===owner);
-   const match=ready&&beat&&allowed('beat',id,viewer);
+   const match=ready&&beat&&allowed('beat',id,viewer,share??null);
    return {rowCount:match?1:0,rows:match?[{...beat,stems_file_id:viewer===owner?beat.stems_file_id:null}]:[]};
   }
   if(sql.includes('FROM library_packs p')&&sql.includes('WHERE p.user_id=')){
-   const [owner,id,viewer]=args;
-   const pack=packs.find(p=>p.id===id&&p.user_id===owner&&allowed('pack',id,viewer));
+   const [owner,id,viewer,share]=args;
+   const pack=packs.find(p=>p.id===id&&p.user_id===owner&&allowed('pack',id,viewer,share??null));
    return {rowCount:pack?1:0,rows:pack?[pack]:[]};
   }
   if(sql.includes('FROM library_pack_beats pb')){
@@ -110,6 +112,19 @@ test('shared pack is playable only for authorized recipient',async()=>{
  assert.equal((await resolve(pool,'pack',packId,2)).tracks.length,2);
  assert.equal(await resolve(pool,'pack',packId,3),null);
 });
+test('a link token resolves a private pack for a guest without a login or library listing',async()=>{
+ const pool=fixture({shares:[{kind:'pack',id:packId,hash:tokenHash}]});
+ const pack=await resolvePlayableProject(pool,{ownerId:1,viewerId:null,kind:'pack',projectId:packId,shareTokenHash:tokenHash});
+ assert.equal(pack.id,packId);
+ assert.deepEqual(pack.tracks.map(t=>t.id),[beatId,extraBeatId]);
+ assert.ok(pack.tracks.every(t=>t.stems_file_id===null));
+ assert.deepEqual(pool.calls[0].args,[1,packId,null,tokenHash]);
+ assert.match(pool.calls[0].sql,/v2_project_share_links link/);
+ assert.match(pool.calls[0].sql,/link\.token_hash=\$4/);
+ assert.equal(await resolvePlayableProject(pool,{ownerId:1,viewerId:null,kind:'pack',projectId:packId,shareTokenHash:'b'.repeat(64)}),null);
+ assert.equal(await resolvePlayableProject(pool,{ownerId:1,viewerId:null,kind:'pack',projectId:packId,shareTokenHash:'not-a-hash'}),null);
+});
+
 test('invalid and nonexistent references never expose private media',async()=>{
  const pool=fixture({ready:false});
  assert.equal(await resolve(pool,'beat',beatId,1),null);
