@@ -47,3 +47,15 @@ export function parsePlayableProjectV2(payload:unknown,expected:ExpectedProjectV
  return {id:expected.id,kind:expected.kind,owner_id:expected.ownerId,
   title:project.title,cover_file_id:project.cover_file_id,tracks};
 }
+
+// A share token endpoint returns its own canonical owner/kind/id, so the
+// response is validated once to derive the expected identity.
+export function parseSharedPlayableProjectV2(payload:unknown):PlayableProjectV2{
+ const root=record(payload),project=record(root?.project);
+ if(!project||typeof project.id!=='string'||!uuid(project.id)||
+    (project.kind!=='beat'&&project.kind!=='pack')||
+    typeof project.owner_id!=='number'||!positiveId(project.owner_id)){
+  throw Error('Invalid shared project manifest');
+ }
+ return parsePlayableProjectV2(payload,{ownerId:project.owner_id,kind:project.kind,id:project.id});
+}

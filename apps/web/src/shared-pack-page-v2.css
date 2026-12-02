@@ -1,0 +1,84 @@
+.onece-shared-page{
+ min-height:100vh;
+ background:
+  radial-gradient(900px 520px at 78% -10%,#4b3b7a55,transparent 70%),
+  radial-gradient(700px 480px at 8% 105%,#1e4d5a44,transparent 70%),
+  #09080d;
+ color:#f4f1fa;
+ font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;
+ display:flex;
+ flex-direction:column;
+}
+.onece-shared-header,.onece-shared-main,.onece-shared-footer{width:100%;max-width:760px;margin-inline:auto;padding-inline:22px}
+.onece-shared-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px}
+.onece-shared-brand{display:inline-flex;align-items:center;text-decoration:none}
+.onece-shared-brand img{height:26px;width:auto;display:block}
+.onece-shared-badge{
+ font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#cfc6ea;
+ border:1px solid #ffffff22;background:#ffffff0d;border-radius:999px;padding:5px 11px;
+}
+.onece-shared-main{flex:1;padding-block:14px 40px}
+.onece-shared-pack{
+ display:grid;grid-template-columns:168px minmax(0,1fr);gap:22px;align-items:center;
+ padding:20px;border:1px solid #ffffff1a;border-radius:22px;
+ background:linear-gradient(150deg,#ffffff12,#ffffff05 62%);
+ box-shadow:0 24px 60px #0007;
+}
+.onece-shared-cover{
+ aspect-ratio:1;border-radius:16px;overflow:hidden;
+ background:linear-gradient(145deg,#3a2f63,#151220);
+ border:1px solid #ffffff1f;
+ display:grid;place-items:center;
+ box-shadow:0 12px 30px #0008;
+}
+.onece-shared-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.onece-shared-cover-fallback{color:#ffffff70}
+.onece-shared-info{min-width:0}
+.onece-shared-eyebrow{margin:0 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#a9a0c8}
+.onece-shared-info h1{margin:0;font-size:clamp(24px,4.4vw,34px);line-height:1.1;letter-spacing:-.02em;overflow-wrap:anywhere}
+.onece-shared-note{margin:10px 0 18px;color:#c9c3de;font-size:13px}
+.onece-shared-download-all{
+ display:inline-flex;align-items:center;gap:8px;
+ border:1px solid #ffffff2b;border-radius:999px;padding:9px 16px;
+ background:#ffffff14;color:inherit;font:inherit;font-weight:600;cursor:pointer;
+ transition:background .15s,border-color .15s,opacity .15s;
+}
+.onece-shared-download-all:hover:not(:disabled){background:#ffffff24;border-color:#ffffff40}
+.onece-shared-download-all:disabled{opacity:.6;cursor:progress}
+.onece-shared-tracks{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:8px}
+.onece-shared-tracks li{
+ display:flex;align-items:center;gap:12px;
+ padding:9px 12px;border:1px solid #ffffff14;border-radius:14px;
+ background:#ffffff08;
+}
+.onece-shared-tracks li.is-active{background:#ffffff11;border-color:#ffffff2c}
+.onece-shared-track-play,.onece-shared-track-download{
+ flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+ width:34px;height:34px;border-radius:50%;
+ border:1px solid #ffffff24;background:#ffffff10;color:inherit;cursor:pointer;
+ transition:background .15s,border-color .15s;
+}
+.onece-shared-track-play:hover,.onece-shared-track-download:hover:not(:disabled){background:#ffffff22;border-color:#ffffff3d}
+.onece-shared-track-download{border-radius:10px}
+.onece-shared-track-download:disabled{cursor:progress;opacity:.6}
+.onece-shared-track-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.onece-shared-error{
+ margin:16px 0 0;padding:10px 13px;border-radius:12px;
+ border:1px solid #ff8d8d40;background:#ff575715;color:#ffd6d6;font-size:13px;
+}
+.onece-shared-spin{animation:onece-shared-rotate 1s linear infinite}
+.onece-shared-footer{
+ display:flex;align-items:center;justify-content:space-between;gap:16px;
+ padding-block:18px 26px;color:#8d87a2;font-size:12px;
+}
+.onece-shared-footer nav{display:flex;gap:16px}
+.onece-shared-footer a{color:inherit;text-decoration:none}
+.onece-shared-footer a:hover{color:#e6e1f5}
+@keyframes onece-shared-rotate{to{transform:rotate(1turn)}}
+@media(max-width:560px){
+ .onece-shared-pack{grid-template-columns:1fr;gap:16px;padding:16px}
+ .onece-shared-cover{width:min(58vw,200px);margin-inline:auto}
+ .onece-shared-info{text-align:center}
+ .onece-shared-info h1{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){.onece-shared-spin{animation:none}}
