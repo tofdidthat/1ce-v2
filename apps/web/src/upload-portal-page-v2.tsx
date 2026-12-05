@@ -78,7 +78,7 @@ export default function UploadPortalPageV2({token}:{token:string|undefined}){
  };
  const again=()=>{setTracks([]);setStates([]);setTitle(null);setSkipped(0);setResult(null);setError('');setPhase('edit');};
  const owner=info?.owner.username?'@'+info.owner.username:info?.owner.name||'the owner';
- const progress=Math.min(tracks.length,states.filter(state=>state.status==='added'||state.status==='duplicate'||state.status==='failed').length+1);
+ const progress=Math.min(tracks.length,states.filter(state=>state.status==='sent'||state.status==='failed').length+1);
 
  return <main className="v2-portal-page">
   <header className="v2-portal-top"><a href="/" aria-label="1CE home"><img src="/1ce-logo.png" alt="1CE"/></a></header>
@@ -89,9 +89,8 @@ export default function UploadPortalPageV2({token}:{token:string|undefined}){
     </div>
    :phase==='done'&&result?<div className="v2-portal-state">
      <Check size={24} aria-hidden="true"/>
-     <h1>{result.added?'Sent!':result.duplicates?'Already there':'Nothing was sent'}</h1>
-     <p>{result.added?result.added+' file'+(result.added===1?' is':'s are')+' now in “'+info.folder.title+'” for '+owner+'.':''}
-      {result.duplicates?' '+result.duplicates+' file'+(result.duplicates===1?' was':'s were')+' already with the owner.':''}
+     <h1>{result.sent?'Sent!':'Nothing was sent'}</h1>
+     <p>{result.sent?result.sent+' file'+(result.sent===1?'':'s')+' sent to “'+info.folder.title+'” for '+owner+'.':''}
       {result.failed?' '+result.failed+' file'+(result.failed===1?'':'s')+' could not be sent.':''}</p>
      {result.failed>0&&<ul className="v2-portal-list">{tracks.map((track,index)=>states[index]?.status==='failed'?<li key={index} className="is-failed"><Music2 size={15} aria-hidden="true"/><span>{track.name}</span><small>{states[index].message}</small></li>:null)}</ul>}
      <button type="button" className="v2-portal-primary" onClick={again}>Send more files</button>
@@ -116,7 +115,7 @@ export default function UploadPortalPageV2({token}:{token:string|undefined}){
      {tracks.length>0&&<>
       <ul className="v2-portal-list">
        {tracks.map((track,index)=>{const state=states[index]||{status:'waiting'};return <li key={index} className={'is-'+state.status}>
-        {state.status==='sending'?<LoaderCircle className="v2-portal-spin" size={15} aria-hidden="true"/>:state.status==='added'||state.status==='duplicate'?<Check size={15} aria-hidden="true"/>:state.status==='failed'?<X size={15} aria-hidden="true"/>:<Music2 size={15} aria-hidden="true"/>}
+        {state.status==='sending'?<LoaderCircle className="v2-portal-spin" size={15} aria-hidden="true"/>:state.status==='sent'?<Check size={15} aria-hidden="true"/>:state.status==='failed'?<X size={15} aria-hidden="true"/>:<Music2 size={15} aria-hidden="true"/>}
         <span>{track.name}</span><small>{state.message||formatPortalSizeV2(track.size)}</small>
         {!busy&&<button type="button" aria-label={'Remove '+track.name} onClick={()=>remove(index)}><X size={13}/></button>}
        </li>;})}

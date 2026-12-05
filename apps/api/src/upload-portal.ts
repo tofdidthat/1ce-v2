@@ -52,6 +52,8 @@ const cleanText=(value:unknown,max:number)=>{
 };
 const titleFromName=(name:string)=>cleanText(name.replace(/\.[A-Za-z0-9]{1,5}$/,'').replace(/[_]+/g,' '),400).slice(0,180).trim()||'Untitled';
 const gone={error:'This upload link is off or no longer exists.'};
+// Senders never learn whether the owner already had a file.
+const received=Object.freeze({ok:true,received:true});
 
 async function readBody(req:IncomingMessage,limit=16384):Promise<Record<string,unknown>|null>{
  let raw='';
@@ -197,7 +199,9 @@ async function openSubmission(db:QueryableV2,portal:PortalV2,submissionId:string
  * Puts one verified file into the submission's item, under the owner lock:
  * a single-file submission becomes a beat; 2+ files become a pack (created on
  * the first file). The item joins the folder and notifies the owner once.
- * Audio the owner already has is never relabeled as submitted.
+ * Audio the owner already has (only reachable by uploading the very same
+ * bytes) stays where it is: never relabeled, never added to the sender's pack.
+ * The outcome is for the owner only; senders always get the same answer.
  */
 async function attachFile(db:TxClientV2,portal:PortalV2,submission:SubmissionV2,file:{fileId:string;position:number;title:string}):Promise<ResultV2>{
  const owner=portal.ownerId;
@@ -216,8 +220,6 @@ async function attachFile(db:TxClientV2,portal:PortalV2,submission:SubmissionV2,
  let beatId:string|null=null,outcome:'added'|'duplicate'='added';
  if(existing){
   outcome='duplicate';
-  // A live beat the owner already has can still complete a submitted pack.
-  if(pack&&!existing.deleted_at)beatId=String(existing.id);
  }else{
   beatId=randomUUID();
   await db.query('INSERT INTO library_beats(id,user_id,title,audio_file_id,library_visible) VALUES($1,$2,$3,$4,$5)',[beatId,owner,file.title,file.fileId,!pack]);
@@ -317,14 +319,16 @@ async function publicRoutes(req:IncomingMessage,res:ServerResponse,parts:string[
   const pending=await pool.query(`SELECT count(*)::int AS total FROM v2_portal_submission_files sf JOIN library_files f ON f.id=sf.file_id
    WHERE f.user_id=$1 AND f.status='pending' AND f.created_at>now()-interval '30 minutes'`,[portal.ownerId]);
   if(Number(pending.rows[0]?.total||0)>=portalLimitsV2.maxPendingPerOwner){send(res,429,{error:'Many people are sending files right now. Try again in a minute.'});return;}
-  const out=await initLibraryUploadV2(uploadDeps,portal.ownerId,{kind:'audio',name:name.slice(-240),contentType:body.contentType,size,sha256:body.sha256},{initScope:'portal-upload-init'});
+  const out=await initLibraryUploadV2(uploadDeps,portal.ownerId,{kind:'audio',name:name.slice(-240),contentType:body.contentType,size,sha256:body.sha256},{initScope:'portal-upload-init',allowReuse:false});
   if(out.status===429&&out.data.error==='Account upload quota reached'){send(res,507,{error:'This folder cannot receive files right now. Ask the owner to free up space.'});return;}
   if(out.status!==200){send(res,out.status,out.data);return;}
   const fileId=String(out.data.id);
   const claimed=await pool.query(`INSERT INTO v2_portal_submission_files(submission_id,file_id,position,title,byte_size) VALUES($1,$2,$3,$4,$5)
    ON CONFLICT DO NOTHING RETURNING file_id`,[submission.id,fileId,position,titleFromName(name),size]);
   if(!claimed.rowCount){send(res,409,{error:'This file is already in this upload'});return;}
-  send(res,200,{fileId,uploadUrl:out.data.uploadUrl??null,reused:out.data.reused===true,expiresIn:out.data.expiresIn??null});return;
+  // Always a fresh reservation: the sender must PUT the bytes, whatever the hash.
+  if(typeof out.data.uploadUrl!=='string')throw Error('Portal upload reservation without a signed URL');
+  send(res,200,{fileId,uploadUrl:out.data.uploadUrl,expiresIn:out.data.expiresIn??null});return;
  }
 
  if(parts.length===9&&parts[6]==='files'&&/^[1-9]\d{0,15}$/.test(parts[7])&&parts[8]==='complete'){
@@ -340,17 +344,18 @@ async function publicRoutes(req:IncomingMessage,res:ServerResponse,parts:string[
    await pool.query('DELETE FROM v2_portal_submission_files WHERE submission_id=$1 AND file_id=$2',[submission.id,fileId]);
    const moved=await pool.query(`INSERT INTO v2_portal_submission_files(submission_id,file_id,position,title,byte_size) VALUES($1,$2,$3,$4,$5)
     ON CONFLICT DO NOTHING RETURNING file_id`,[submission.id,readyId,Number(row.position),String(row.title),Number(row.byte_size)]);
-   if(!moved.rowCount){send(res,200,{ok:true,outcome:'duplicate',item:submission.projectId?{kind:submission.kind,id:submission.projectId}:null});return;}
+   if(!moved.rowCount){send(res,200,received);return;}
   }
   const out=await ownerTx(pool,portal.ownerId,db=>attachFile(db,portal,submission,{fileId:readyId,position:Number(row.position),title:String(row.title)}));
-  send(res,out.status,out.data);return;
+  // New or already in the owner's library: the sender sees the same answer.
+  send(res,out.status,out.status===200?received:out.data);return;
  }
 
  if(parts.length===7&&parts[6]==='finish'){
-  const counts=(await pool.query(`SELECT count(*) FILTER (WHERE outcome='added')::int AS added,count(*) FILTER (WHERE outcome='duplicate')::int AS duplicates
+  const counts=(await pool.query(`SELECT count(*) FILTER (WHERE outcome IS NOT NULL)::int AS received
    FROM v2_portal_submission_files WHERE submission_id=$1`,[submission.id])).rows[0];
   await pool.query("UPDATE v2_portal_submissions SET status='done',finished_at=now() WHERE id=$1 AND status='open'",[submission.id]);
-  send(res,200,{ok:true,added:Number(counts?.added||0),duplicates:Number(counts?.duplicates||0),item:submission.projectId?{kind:submission.kind,id:submission.projectId}:null});return;
+  send(res,200,{ok:true,received:Number(counts?.received||0)});return;
  }
  send(res,404,{error:'Not found'});
 }

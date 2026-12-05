@@ -91,23 +91,24 @@ test('sending: reserve, PUT to private storage, verify, then finish; no cookies'
   if(url===base)return {status:201,body:{id:'s1',ticket:'k'.repeat(43)}};
   if(url.endsWith('/files')){
    if(body.position===1&&busy-->0)return {status:429,body:{error:'Many people are sending files right now. Try again in a minute.'}};
-   return {status:200,body:{fileId:String(10+body.position),uploadUrl:body.position===2?null:'https://acct.r2.cloudflarestorage.com/b/k',reused:body.position===2}};
+   // A fresh reservation and signed URL for every file, whatever its hash.
+   return {status:200,body:{fileId:String(10+body.position),uploadUrl:'https://acct.r2.cloudflarestorage.com/b/k',expiresIn:600}};
   }
-  if(url.endsWith('/complete'))return {status:200,body:{ok:true,outcome:url.includes('/12/')?'duplicate':'added'}};
-  if(url.endsWith('/finish'))return {status:200,body:{ok:true}};
+  if(url.endsWith('/complete'))return {status:200,body:{ok:true,received:true}};
+  if(url.endsWith('/finish'))return {status:200,body:{ok:true,received:3}};
   return {status:500,body:{}};
  });
  const states=[];
  const result=await portal.sendPortalTracksV2({api:'https://api.invalid',token:'T'.repeat(43),sender:{name:'Ana',email:' '},title:'Summer',tracks:tracks(['a.mp3','b.wav','c.mp3']),
   signal:new AbortController().signal,onTrack:(i,s)=>states.push([i,s.status]),fetcher:api.fetcher,
   put:async(url,file)=>{puts.push([url,file.type]);return {ok:true,status:200};},hash:async()=>'a'.repeat(64),pause:async()=>{}});
- assert.deepEqual(result,{added:2,duplicates:1,failed:0});
+ assert.deepEqual(result,{sent:3,failed:0});
  assert.deepEqual(api.calls[0].body,{name:'Ana',email:null,title:'Summer',files:[{name:'a.mp3',size:4},{name:'b.wav',size:4},{name:'c.mp3',size:4}]});
  assert.ok(api.calls.every(call=>call.credentials==='omit'),'the portal never sends the visitor cookies');
- assert.deepEqual(puts,[['https://acct.r2.cloudflarestorage.com/b/k','audio/mpeg'],['https://acct.r2.cloudflarestorage.com/b/k','audio/wav']],'reused audio is not uploaded again');
+ assert.deepEqual(puts,[['https://acct.r2.cloudflarestorage.com/b/k','audio/mpeg'],['https://acct.r2.cloudflarestorage.com/b/k','audio/wav'],['https://acct.r2.cloudflarestorage.com/b/k','audio/mpeg']],'every file uploads its own bytes');
  assert.equal(api.calls.filter(call=>call.url.endsWith('/files')).length,4,'one wait-and-retry for a busy slot');
  assert.ok(api.calls.at(-1).url.endsWith('/s1/finish'));
- assert.deepEqual(states.filter(([,s])=>s!=='sending'),[[0,'added'],[1,'added'],[2,'duplicate']]);
+ assert.deepEqual(states.filter(([,s])=>s!=='sending'),[[0,'sent'],[1,'sent'],[2,'sent']]);
 });
 
 test('sending stops when the link is off or the owner has no space; bad storage URLs are refused',async()=>{
@@ -120,7 +121,7 @@ test('sending stops when the link is off or the owner has no space; bad storage 
  const states={};
  const result=await portal.sendPortalTracksV2({api:'https://api.invalid',token:'T'.repeat(43),sender:{name:'Ana',email:''},title:null,tracks:tracks(['a.mp3','b.mp3','c.mp3']),
   signal:new AbortController().signal,onTrack:(i,s)=>{states[i]=s;},fetcher:api.fetcher,put:async()=>{throw Error('no PUT expected');},hash:async()=>'a'.repeat(64),pause:async()=>{}});
- assert.deepEqual(result,{added:0,duplicates:0,failed:3});
+ assert.deepEqual(result,{sent:0,failed:3});
  assert.match(states[0].message,/Invalid storage address/);
  assert.match(states[2].message,/cannot receive/,'the rest stop with the same reason');
  assert.equal(api.calls.filter(call=>call.url.endsWith('/files')).length,2);

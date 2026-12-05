@@ -191,9 +191,11 @@ type UploadResultV2={status:number;data:Record<string,unknown>};
 type UploadDepsV2={pool:TransactionPoolV2;s3:S3Client;bucket:string;signUrl?:typeof getSignedUrl};
 /**
  * Per-owner budgets. The upload portal (T123) passes its own scopes so link
- * senders never use up the owner's own upload rate limits.
+ * senders never use up the owner's own upload rate limits. allowReuse:false
+ * (portal) never answers from the declared hash: no ready or pending row of
+ * the owner is reused, every call reserves a new key and needs the bytes.
  */
-type UploadOptionsV2={desktop?:boolean;initScope?:string;completeScope?:string};
+type UploadOptionsV2={desktop?:boolean;initScope?:string;completeScope?:string;allowReuse?:boolean};
 const uploadResult=(status:number,data:Record<string,unknown>):UploadResultV2=>({status,data});
 
 /**
@@ -201,7 +203,7 @@ const uploadResult=(status:number,data:Record<string,unknown>):UploadResultV2=>(
  * signs one PUT for it. Shared by owner uploads and the T123 upload portal.
  */
 export async function initLibraryUploadV2({pool,s3,bucket,signUrl=getSignedUrl}:UploadDepsV2,ownerId:number,data:Record<string,unknown>|null,
- {desktop=false,initScope='upload-init'}:UploadOptionsV2={}):Promise<UploadResultV2>{
+ {desktop=false,initScope='upload-init',allowReuse=true}:UploadOptionsV2={}):Promise<UploadResultV2>{
  const {kind,name,contentType,size,sha256}=data||{};
  const ext=typeof name==='string'?name.toLowerCase().split('.').pop()||'':'';
  if(!isMediaKindV2(kind)||typeof name!=='string'||name.length>240||name.length<1||/[\\/\x00-\x1f]/.test(name)||
@@ -220,11 +222,11 @@ export async function initLibraryUploadV2({pool,s3,bucket,signUrl=getSignedUrl}:
  try{
   await db.query('BEGIN');
   await db.query('SELECT pg_advisory_xact_lock($1::bigint)',[ownerId]);
-  const existing=await db.query("SELECT id FROM library_files WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='ready' LIMIT 1",[ownerId,kind,sha256]);
-  if(existing.rows[0]){
+  const existing=allowReuse?await db.query("SELECT id FROM library_files WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='ready' LIMIT 1",[ownerId,kind,sha256]):null;
+  if(existing?.rows[0]){
    await db.query('COMMIT');return uploadResult(200,{id:existing.rows[0].id,reused:true});
   }
-  const pending=desktop?await db.query(`SELECT id,object_key FROM library_files
+  const pending=desktop&&allowReuse?await db.query(`SELECT id,object_key FROM library_files
    WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='pending'
    AND content_type=$4 AND byte_size=$5 AND created_at>now()-interval '30 minutes'
    ORDER BY id LIMIT 1`,[ownerId,kind,sha256,contentType,size]):null;

@@ -6,8 +6,9 @@ import {readZipAudioV2} from './zip-reader-v2';
 export type PortalLimitsV2={maxFileMb:number;maxSubmissionMb:number;maxFiles:number};
 export type PortalInfoV2={folder:{title:string};owner:{username:string|null;name:string|null};limits:PortalLimitsV2};
 export type PortalTrackV2={name:string;size:number;load:()=>Promise<File>};
-export type PortalTrackStateV2={status:'waiting'|'sending'|'added'|'duplicate'|'failed';message?:string};
-export type PortalResultV2={added:number;duplicates:number;failed:number};
+// The API answers "received" for every verified file: senders never learn what the owner already has.
+export type PortalTrackStateV2={status:'waiting'|'sending'|'sent'|'failed';message?:string};
+export type PortalResultV2={sent:number;failed:number};
 type Fetcher=(input:string,init?:RequestInit)=>Promise<Pick<Response,'ok'|'status'|'json'>>;
 
 const MB=1024*1024;
@@ -86,7 +87,7 @@ export async function sendPortalTracksV2({api,token,sender,title,tracks,signal,o
   throw Error(message);
  }
  const id=String(started.data.id),ticket=String(started.data.ticket);
- let added=0,duplicates=0,failed=0,stopped:string|null=null;
+ let sentCount=0,failed=0,stopped:string|null=null;
  for(const [index,track] of tracks.entries()){
   signal.throwIfAborted();
   if(stopped){failed++;onTrack(index,{status:'failed',message:stopped});continue;}
@@ -104,13 +105,12 @@ export async function sendPortalTracksV2({api,token,sender,title,tracks,signal,o
     throw Error(message);
    }
    const fileId=String(init.data.fileId);
-   if(init.data.reused!==true){
-    let signed:URL;
-    try{signed=new URL(String(init.data.uploadUrl));}catch{throw Error('Invalid storage address');}
-    if(signed.protocol!=='https:'||!signed.hostname.endsWith('.r2.cloudflarestorage.com')||signed.username||signed.password)throw Error('Invalid storage address');
-    const sent=await put(signed.href,new File([file],track.name,{type}),signal);
-    if(!sent.ok)throw Error('The storage refused this file (HTTP '+sent.status+')');
-   }
+   // Every file is uploaded: the server never answers from the declared hash.
+   let signed:URL;
+   try{signed=new URL(String(init.data.uploadUrl));}catch{throw Error('Invalid storage address');}
+   if(signed.protocol!=='https:'||!signed.hostname.endsWith('.r2.cloudflarestorage.com')||signed.username||signed.password)throw Error('Invalid storage address');
+   const stored=await put(signed.href,new File([file],track.name,{type}),signal);
+   if(!stored.ok)throw Error('The storage refused this file (HTTP '+stored.status+')');
    let done=await post('/'+id+'/files/'+fileId+'/complete',{ticket});
    for(let attempt=0;(done.status===409&&/retry/i.test(String(done.data.error))||done.status===503)&&attempt<5;attempt++){await pause(2000,signal);done=await post('/'+id+'/files/'+fileId+'/complete',{ticket});}
    if(!done.ok){
@@ -118,8 +118,7 @@ export async function sendPortalTracksV2({api,token,sender,title,tracks,signal,o
     if([404,410].includes(done.status))throw new PortalStopV2(message);
     throw Error(message);
    }
-   if(done.data.outcome==='duplicate'){duplicates++;onTrack(index,{status:'duplicate',message:'The owner already has this file'});}
-   else{added++;onTrack(index,{status:'added'});}
+   sentCount++;onTrack(index,{status:'sent'});
   }catch(error){
    if(signal.aborted)throw error;
    failed++;
@@ -129,5 +128,5 @@ export async function sendPortalTracksV2({api,token,sender,title,tracks,signal,o
   }
  }
  await post('/'+id+'/finish',{ticket}).catch(()=>null);
- return {added,duplicates,failed};
+ return {sent:sentCount,failed};
 }
