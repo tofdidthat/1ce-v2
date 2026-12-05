@@ -216,6 +216,10 @@
   z-index: 1;
 }
 .onece-video-el-cover .onece-video-handle { right: 4px; bottom: 4px; }
+.onece-video-el-art { aspect-ratio: 1; line-height: normal; white-space: normal; text-align: left; }
+.onece-video-el-art::before { inset: 0; }
+.onece-video-el-art .v2-tpl { pointer-events: none; }
+.onece-video-el-art .onece-video-handle { right: 4px; bottom: 4px; }
 .onece-video-guide { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #a78bfa; pointer-events: none; z-index: 2; }
 .onece-video-preview-empty { color: #938ba6; font-size: 12px; }
 
@@ -305,3 +309,27 @@
 .onece-video-media-remove { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid #ffffff15; background: #17151e; color: #d0c9db; cursor: pointer; }
 .onece-video-media-remove svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .onece-video-media-remove:hover { border-color: #9a80d2; color: #fff; }
+
+/* Template picker (1CE cover templates, T121) */
+.onece-video-label small { margin-left: 6px; color: #938ba6; font-size: 11px; }
+.onece-video-art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+.onece-video-art-grid button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid #ffffff12;
+  border-radius: 10px;
+  background: #121018;
+  cursor: pointer;
+  overflow: hidden;
+}
+.onece-video-art-grid button:hover { border-color: #ffffff30; }
+.onece-video-art-grid button[aria-checked="true"] { border-color: #9a80d2; background: #211a30; box-shadow: 0 0 0 1px #9a80d2; }
+.onece-video-art-grid .onece-video-art-none { color: #a69db8; font: inherit; font-size: 11px; }
+.onece-video-art-motion { position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px; border-radius: 50%; background: #a78bfa; pointer-events: none; }
+.onece-video-art-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.onece-video-art-colors button { width: 26px; height: 26px; padding: 0; border: 1px solid #ffffff1f; border-radius: 50%; cursor: pointer; }
+.onece-video-art-colors button.is-auto { width: auto; padding: 0 10px; border-radius: 999px; background: #17151e; color: #d0c9db; font: inherit; font-size: 11px; }
+.onece-video-art-colors button[aria-checked="true"] { box-shadow: 0 0 0 2px #0d0b12, 0 0 0 3.5px #a78bfa; }
+.onece-video-art-title { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #c2b8d1; cursor: pointer; }
+.onece-video-art-title input { accent-color: #a78bfa; margin: 0; }
