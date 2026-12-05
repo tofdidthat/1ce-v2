@@ -18,7 +18,8 @@ import {ProjectMergeDragProviderV2} from './project-merge-drag-v2';
 import AccountSettingsV2 from './account-settings-v2';
 import {profilePictureV2} from './profile-picture-v2';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
-import {SidebarV2,AvatarMenuV2,MobileTabBarV2,readSidebarCollapsedV2,saveSidebarCollapsedV2,type NavFolderV2} from './workspace-nav-v2';
+import type {NavFolderV2} from './workspace-nav-v2';
+import {TopNavV2,readNavDraftV2,type NavDraftV2} from './workspace-topnav-v2';
 type WorkspaceView='library'|'discover'|'upload'|'account'|'edit-profile'|'profile';
 function HomeMark() {
   // Home navigation uses a house. The Catalog tab retains its own 3-stroke glyph.
@@ -32,7 +33,8 @@ function UploadMark() {
 }
 function SettingsMark(){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831 2.34 2.34 0 0 1 2.33-4.033 2.34 2.34 0 0 0 3.32-1.915" /><circle cx="12" cy="12" r="3" /></svg>}
 
-function HeaderV2({view,user,onNavigate,showBack,onBack,onLogout}:{view:WorkspaceView;user:AccountUserV2|null;onNavigate:(next:WorkspaceView)=>void;showBack:boolean;onBack:()=>void;onLogout:()=>Promise<void>}){
+type TopNavPropsV2={draft:NavDraftV2;folders:NavFolderV2[];activeFolder:string|null;onFolder:(id:string|null)=>void;onCreateFolder:(title:string)=>Promise<void>;query:string;onQuery:(value:string)=>void};
+function HeaderV2({view,user,onNavigate,showBack,onBack,nav}:{view:WorkspaceView;user:AccountUserV2|null;onNavigate:(next:WorkspaceView)=>void;showBack:boolean;onBack:()=>void;nav:TopNavPropsV2}){
  const picture=profilePictureV2(user);
  return <>
  <style>{`.onece-workspace-header {
@@ -91,19 +93,10 @@ function HeaderV2({view,user,onNavigate,showBack,onBack,onLogout}:{view:Workspac
   .onece-workspace-brand, .onece-workspace-actions { transform: translateY(4px); }
 }
 `}</style>
- {view==='profile'?null:<header className="onece-workspace-header" aria-label="Workspace header">
- <div className="onece-workspace-brand">{view==='edit-profile'&&showBack&&<button type="button" className="library-settings onece-workspace-back" aria-label="Go back" title="Back" onClick={onBack}><ChevronLeft aria-hidden="true"/></button>}<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick={()=>onNavigate('library')}><img src="/1ce-logo.png" alt="1CE"/></button></div>
- <div className="onece-workspace-actions">
- <NotificationsBellV2 userId={user?.id} onNavigate={()=>onNavigate('library')}/>
- {/* T121: only the bell and the photo; the photo opens Profile, Settings and Log out. */}
- <AvatarMenuV2 user={user} picture={picture} onNavigate={onNavigate} onLogout={onLogout}/></div></header>}</>;
+ {/* T124 draft: the top bar carries the navigation (no sidebar, no phone tab bar). */}
+ {view==='profile'?null:<TopNavV2 {...nav} view={view} userId={user?.id} picture={picture} onNavigate={onNavigate} showBack={showBack} onBack={onBack}
+  icons={{home:<HomeMark/>,world:<GlobeMark/>,upload:<UploadMark/>,settings:<SettingsMark/>}}/>}</>;
 }
-// Sidebar (desktop) and tab bar (phone): Home, World, Upload. Settings lives in the photo menu.
-const NAV_ITEMS:Array<{id:WorkspaceView;label:string;icon:React.ReactNode}>=[
-    { id: 'library', label: 'Home', icon: <HomeMark /> },
-    { id: 'discover', label: 'World', icon: <GlobeMark /> },
-    { id: 'upload', label: 'Upload', icon: <UploadMark /> }
-];
 function EmptyLibrary({onUpload}:{onUpload:()=>void}){
  return <section className="beat-profile library-page onece-v2-library">
   <div className="beat-profile-content">
@@ -198,15 +191,17 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  // (player dock) leave room for the sidebar and the tab bar.
  const [folders,setFolders]=useState<NavFolderV2[]>([]);
  const [activeFolder,setActiveFolder]=useState<string|null>(null);
- const [sidebarCollapsed,setSidebarCollapsed]=useState(readSidebarCollapsedV2);
- useEffect(()=>{setFolders([]);setActiveFolder(null);},[account?.id]);
+ const [navDraft]=useState(readNavDraftV2);
+ const [homeQuery,setHomeQuery]=useState('');
+ const [worldQuery,setWorldQuery]=useState('');
+ useEffect(()=>{setFolders([]);setActiveFolder(null);setHomeQuery('');setWorldQuery('');},[account?.id]);
  const signedIn=Boolean(account?.id);
  useEffect(()=>{
   if(!signedIn)return;
-  document.body.classList.add('v2-nav-shell');
-  document.body.classList.toggle('v2-sidebar-collapsed',sidebarCollapsed);
-  return()=>{document.body.classList.remove('v2-nav-shell','v2-sidebar-collapsed');};
- },[signedIn,sidebarCollapsed]);
+  const classes=['v2-topnav-shell','v2-topnav-shell-'+navDraft];
+  document.body.classList.add(...classes);
+  return()=>{document.body.classList.remove(...classes);};
+ },[signedIn,navDraft]);
  const createFolder=async(title:string)=>{
   const api=import.meta.env.VITE_API_URL;
   if(!api)throw Error('API is not configured');
@@ -220,13 +215,13 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  const packDetailVisible=(view==='library'&&homePackVisible)||(view==='profile'&&profilePackVisible);
  return <ProjectCoverCacheProviderV2 viewerId={Number(account?.id)||null}><ProjectFlagsProviderV2 viewerId={Number(account?.id)||null}><ProjectMergeDragProviderV2 viewerId={account?.id}><div className={'onece-workspace-shell'+(view==='library'&&!homePackVisible?' onece-library-view':'')+(packDetailVisible?' onece-pack-scroll-contained':'')+(packDetailVisible&&playerVisible?' onece-pack-player-visible':'')}>
  <style>{`.onece-library-inactive{position:static!important;padding:0!important;margin:0!important;min-height:0!important;height:0!important;overflow:visible!important}.onece-library-inactive>.beat-profile-content{display:none!important}`}</style>
- {signedIn&&<SidebarV2 items={NAV_ITEMS} view={view} folders={folders} activeFolder={activeFolder} collapsed={sidebarCollapsed}
-  onToggle={()=>setSidebarCollapsed(value=>{saveSidebarCollapsedV2(!value);return !value;})} onNavigate={onNavigate} onFolder={setActiveFolder} onCreateFolder={createFolder}/>}
- {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack} onLogout={logout}/>}
- {packDetailVisible&&<div className="v2-pack-header-surface" aria-hidden="true"/>}
+ <HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack}
+  nav={{draft:navDraft,folders,activeFolder,onFolder:setActiveFolder,onCreateFolder:createFolder,
+   query:view==='discover'?worldQuery:homeQuery,onQuery:view==='discover'?setWorldQuery:setHomeQuery}}/>
  <main className="onece-v2-workspace-main">
  <LibraryItemsV2 active={view==='library'} packImport={ownedImport} playRequest={playRequest} queueRequest={queueRequest} openRequest={openRequest} profileRouteKey={view==='profile'?(profileId||'own'):null} onProfilePackVisibility={setProfilePackVisible} onHomePackVisibility={setHomePackVisible} userId={account?.id} viewerName={account?.username?'@'+account.username:account?.name||undefined} onUpload={()=>onNavigate('upload')} onPlayerVisibility={setPlayerVisible} onPlaybackChange={setPlayback}
-  activeFolder={activeFolder} onActiveFolder={setActiveFolder} onFolders={setFolders}/>
+  activeFolder={activeFolder} onActiveFolder={setActiveFolder} onFolders={setFolders}
+  navDraft={navDraft} homeQuery={navDraft==='a'?undefined:homeQuery} onHomeQuery={navDraft==='a'?undefined:setHomeQuery}/>
  {visibleProfileKeys.map(profileKey=><PublicProfileV2 key={String(account?.id||'anonymous')+':'+profileKey}
   active={activeProfileKey===profileKey&&!profilePackVisible} user={account} showBack profileId={profileKey==='own'?undefined:profileKey.slice('public:'.length)}
   playback={playback} onPlayProject={requestPlayback} onQueueProject={requestQueue} onOpenProject={requestOpen}
@@ -242,7 +237,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
   onBack={()=>{const index=window.history.state?.idx;if(typeof index==='number'&&index>0)navigate(-1);else navigate(account?.id?'/app/library':'/');}}
   onLogin={()=>navigate('/login')}
   onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>)}
- <WorldV2 active={view==='discover'} userId={account?.id} onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})} onOpenProject={({ownerId,kind,id})=>{onNavigate('library');requestOpen(ownerId,kind,id);}}/>
+ <WorldV2 active={view==='discover'} userId={account?.id} query={navDraft==='a'?undefined:worldQuery} onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})} onOpenProject={({ownerId,kind,id})=>{onNavigate('library');requestOpen(ownerId,kind,id);}}/>
  {(view==='upload'||ownedImport?.pending||ownedImport?.retry)&&<LibraryUploadV2 active={view==='upload'} userId={account?.id} key={account?.id||'anonymous'} onPackImport={(value,open)=>{
   setPackImport(value);
   if(open)navigate('/app/library',{replace:true});
@@ -252,8 +247,6 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
 view==='edit-profile'?<section className="onece-workspace-placeholder"><h1>Edit Profile</h1><p>Profile editing is not yet available in v2.</p></section>:
  <section className="onece-workspace-placeholder"><h1>Settings</h1><p>Sign in to manage account settings.</p></section>}
  </main>
- {signedIn&&<MobileTabBarV2 view={view} picture={profilePictureV2(account)} folders={folders} activeFolder={activeFolder} onNavigate={onNavigate}
-  onFolder={setActiveFolder} onCreateFolder={createFolder} onLogout={logout} homeIcon={<HomeMark/>} worldIcon={<GlobeMark/>}/>}
  {view==='library'&&!playerVisible&&<div className="onece-player-dock" aria-label="Add audio"><button type="button" className="onece-global-player" style={{display:'flex',justifyContent:'center',gap:10,width:'fit-content',maxWidth:'100%',marginInline:'auto',padding:'7px 26px',color:'inherit',font:'inherit',fontSize:13,cursor:'pointer'}} onClick={()=>onNavigate('upload')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add file</span></button></div>}
  </div></ProjectMergeDragProviderV2></ProjectFlagsProviderV2></ProjectCoverCacheProviderV2>;
 }

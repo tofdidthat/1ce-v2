@@ -20,14 +20,16 @@ const readJson=async(response:Response)=>{const data=await response.json().catch
 
 // The World feed is the public community surface: newest published beats and
 // packs, likes and inline comments. Following remains account-scoped.
-export default function WorldV2({userId,onOpenProfile,onOpenProject,active=true}:{userId?:number;onOpenProfile:(identifier:string)=>void;onOpenProject:(project:{ownerId:number;kind:'beat'|'pack';id:string})=>void;active?:boolean}){
+export default function WorldV2({userId,onOpenProfile,onOpenProject,active=true,query:barQuery}:{query?:string;userId?:number;onOpenProfile:(identifier:string)=>void;onOpenProject:(project:{ownerId:number;kind:'beat'|'pack';id:string})=>void;active?:boolean}){
  const [tab,setTab]=useState<WorldTab>('for-you');
  const [refresh,setRefresh]=useState(0);
  const [following,setFollowing]=useState<FollowingState>(EMPTY);
  const [feed,setFeed]=useState<WorldProjectV2[]>([]);
  const [feedStatus,setFeedStatus]=useState<'idle'|'loading'|'ready'|'error'>('idle');
  const [feedError,setFeedError]=useState('');
- const [query,setQuery]=useState('');
+ // T124 draft: options b and c search World from the top bar.
+ const [ownQuery,setQuery]=useState('');
+ const query=barQuery??ownQuery;
  const [search,setSearch]=useState<WorldSearchV2|null>(null);
  const [searchStatus,setSearchStatus]=useState<'idle'|'loading'|'error'>('idle');
  const [searchError,setSearchError]=useState('');
@@ -155,7 +157,7 @@ export default function WorldV2({userId,onOpenProfile,onOpenProject,active=true}
   <div className="onece-world-panel" id="onece-world-panel" role="tabpanel" aria-labelledby={'onece-world-tab-'+tab}>
    {tab==='for-you'?
     <section className="onece-world-content" aria-label="For you">
-     <label className="onece-world-searchbar"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search World" placeholder="Search artists, beats and packs" value={query} onChange={event=>setQuery(event.target.value)}/>{searchStatus==='loading'&&<LoaderCircle size={15} className="onece-world-spin"/>}</label>
+     {barQuery===undefined&&<label className="onece-world-searchbar"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search World" placeholder="Search artists, beats and packs" value={query} onChange={event=>setQuery(event.target.value)}/>{searchStatus==='loading'&&<LoaderCircle size={15} className="onece-world-spin"/>}</label>}
      {searchError&&<p className="onece-world-status" role="alert">{searchError}</p>}
      {query.trim().length>=2?searchPanel:
       feedStatus==='loading'&&!feed.length?<p className="onece-world-status" role="status">Loading the feed…</p>:
