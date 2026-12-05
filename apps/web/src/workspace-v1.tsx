@@ -11,6 +11,7 @@ import LibraryItemsV2 from './library-items-v2';
 import {parseProjectDeepLinkV2} from './shared-project-navigation-v2';
 import PublicProfileV2 from './public-profile-v2';
 import WorldV2 from './world-v2';
+import NotificationsBellV2 from './notifications-bell-v2';
 import {ProjectFlagsProviderV2} from './project-flags-v2';
 import {ProjectCoverCacheProviderV2} from './project-cover-v2';
 import {ProjectMergeDragProviderV2} from './project-merge-drag-v2';
@@ -239,6 +240,20 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
 @media (prefers-reduced-motion: reduce) {
   .onece-nav-reveal { transition: none; }
 }
+.v2-mobile-tabbar { display: none; }
+@media (max-width: 600px) {
+  .v2-mobile-tabbar {
+    position: fixed; inset: auto 0 0; z-index: 55;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    border-top: 1px solid #ffffff12; background: #0b0a0ef2;
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  }
+  .v2-mobile-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; padding: 4px 2px; border: 0; border-radius: 10px; background: transparent; color: #8f899e; font: inherit; font-size: 9.5px; cursor: pointer; }
+  .v2-mobile-tab svg { width: 21px; height: 21px; }
+  .v2-mobile-tab.is-active { color: #f7f4fc; }
+  .v2-mobile-tab:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+}
 `}</style>
  {view==='profile'?null:<header className="onece-workspace-header" aria-label="Workspace header">
  <div className="onece-workspace-brand">{view==='edit-profile'&&showBack&&<button type="button" className="library-settings onece-workspace-back" aria-label="Go back" title="Back" onClick={onBack}><ChevronLeft aria-hidden="true"/></button>}<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick={()=>onNavigate('library')}><img src="/1ce-logo.png" alt="1CE"/></button></div>
@@ -246,7 +261,22 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
  {view!=='account'&&<button type="button" className="library-settings library-profile-trigger" title="My Profile" aria-label="My Profile" onClick={()=>onNavigate('profile')}>
  {picture ? <img src={picture} alt="" referrerPolicy="no-referrer"/> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z"/></svg>}
  </button>}
+ <NotificationsBellV2 userId={user?.id} onNavigate={()=>onNavigate('library')}/>
  <CompactWorkspaceNav view={view} disabled={false} onNavigate={onNavigate}/></div></header>}</>;
+}
+function MobileTabBarV2({view,onNavigate}:{view:WorkspaceView;onNavigate:(next:WorkspaceView)=>void}){
+ const items:Array<{id:WorkspaceView;label:string;icon:React.ReactNode}>=[
+  {id:'library',label:'Home',icon:<HomeMark/>},
+  {id:'discover',label:'World',icon:<GlobeMark/>},
+  {id:'upload',label:'Upload',icon:<UploadMark/>},
+  {id:'profile',label:'Profile',icon:<AdjustMark/>},
+  {id:'account',label:'Settings',icon:<SettingsMark/>}
+ ];
+ return <nav className="v2-mobile-tabbar" aria-label="Primary">
+  {items.map(item=><button key={item.id} type="button" className={'v2-mobile-tab'+(view===item.id?' is-active':'')} aria-current={view===item.id?'page':undefined} onClick={()=>onNavigate(item.id)}>
+   {item.icon}<span>{item.label}</span>
+  </button>)}
+ </nav>;
 }
 function EmptyLibrary({onUpload}:{onUpload:()=>void}){
  return <section className="beat-profile library-page onece-v2-library">
@@ -359,7 +389,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
   onBack={()=>{const index=window.history.state?.idx;if(typeof index==='number'&&index>0)navigate(-1);else navigate(account?.id?'/app/library':'/');}}
   onLogin={()=>navigate('/login')}
   onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>)}
- <WorldV2 active={view==='discover'} userId={account?.id} onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})}/>
+ <WorldV2 active={view==='discover'} userId={account?.id} onOpenProfile={identifier=>navigate('/u/'+encodeURIComponent(identifier),{state:{oneceFromPath:location.pathname}})} onOpenProject={({ownerId,kind,id})=>{onNavigate('library');requestOpen(ownerId,kind,id);}}/>
  {(view==='upload'||ownedImport?.pending||ownedImport?.retry)&&<LibraryUploadV2 active={view==='upload'} userId={account?.id} key={account?.id||'anonymous'} onPackImport={(value,open)=>{
   setPackImport(value);
   if(open)navigate('/app/library',{replace:true});
@@ -369,6 +399,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
 view==='edit-profile'?<section className="onece-workspace-placeholder"><h1>Edit Profile</h1><p>Profile editing is not yet available in v2.</p></section>:
  <section className="onece-workspace-placeholder"><h1>Settings</h1><p>Sign in to manage account settings.</p></section>}
  </main>
+ <MobileTabBarV2 view={view} onNavigate={onNavigate}/>
  {view==='library'&&!playerVisible&&<div className="onece-player-dock" aria-label="Add audio"><button type="button" className="onece-global-player" style={{display:'flex',justifyContent:'center',gap:10,width:'fit-content',maxWidth:'100%',marginInline:'auto',padding:'7px 26px',color:'inherit',font:'inherit',fontSize:13,cursor:'pointer'}} onClick={()=>onNavigate('upload')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add file</span></button></div>}
  </div></ProjectMergeDragProviderV2></ProjectFlagsProviderV2></ProjectCoverCacheProviderV2>;
 }

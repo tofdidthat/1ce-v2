@@ -1,5 +1,7 @@
 import React from 'react';
 import RecordCoverV2 from './record-cover-v2';
+import CoverTemplateV2 from './cover-template-v2';
+import {normalizeCoverStyleV2,resolveCoverColorV2} from './cover-templates-v2';
 import {queueTrackKeyV2} from './playback-queue-v2';
 import type {LibraryBeatV2} from './project-read-v2';
 
@@ -23,10 +25,12 @@ export default function SingleBeatDetailV2({beat,author,coverUrl,activeRecord,on
   const animation=coverNode.current?.animate([{opacity:.35,transform:'translateX(18px) rotate(-6deg) scale(.94)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.22,1,.36,1)'});
   return()=>animation?.cancel();
  },[coverIdentity]);
+ const coverStyle=normalizeCoverStyleV2(beat.cover_style,'cd');
+ const coverColor=resolveCoverColorV2(coverStyle.color,beat.id+':'+beat.owner_id);
  return <div className="v2-beat-overlay" onClick={onClose}>
   <div ref={stage} className="v2-beat-stage" role="dialog" aria-label={beat.title} tabIndex={-1} onClick={event=>event.stopPropagation()}>
    <div className="v2-beat-record" ref={coverNode}>
-    <RecordCoverV2 src={coverUrl} alt={beat.title+' cover'} active={activeRecord}/>
+    {!coverUrl&&coverStyle.template?<div className="v2-beat-template" aria-label={beat.title+' cover'}><CoverTemplateV2 kind="cd" templateId={coverStyle.template} color={coverColor} title={beat.title} author={author} showTitle={coverStyle.showTitle} playing={activeRecord} fit="disc" label={beat.title+' cover'}/></div>:<RecordCoverV2 src={coverUrl} alt={beat.title+' cover'} active={activeRecord}/>}
    </div>
    {author&&<p className="v2-beat-author">{author}</p>}
    <h2 className="v2-beat-title">{beat.title}</h2>

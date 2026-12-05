@@ -8,7 +8,9 @@ const source=read('single-beat-detail-v2.tsx');
 const code=transformSync(source.replace(/^import .*;\r?\n/gm,'').replace('export default function','function'),{loader:'tsx'}).code;
 const React={createElement:(type,props,...children)=>({type,props,children}),useRef:current=>({current}),useLayoutEffect(){}};
 const queueTrackKeyV2=beat=>beat.owner_id+':'+beat.id;
-const render=new Function('React','RecordCoverV2','queueTrackKeyV2',code+';return SingleBeatDetailV2;')(React,'RecordCoverV2',queueTrackKeyV2);
+const normalizeCoverStyleV2=()=>({color:'auto',template:null,showTitle:true});
+const resolveCoverColorV2=()=>({h:0,s:0,l:50});
+const render=new Function('React','RecordCoverV2','CoverTemplateV2','normalizeCoverStyleV2','resolveCoverColorV2','queueTrackKeyV2',code+';return SingleBeatDetailV2;')(React,'RecordCoverV2','CoverTemplateV2',normalizeCoverStyleV2,resolveCoverColorV2,queueTrackKeyV2);
 function nodes(tree){
  if(Array.isArray(tree))return tree.flatMap(nodes);
  return tree&&typeof tree==='object'?[tree,...nodes(tree.children)]:[];

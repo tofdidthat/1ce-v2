@@ -32,7 +32,7 @@ test('owner profiles can download originals while nonowner MP3 picker stays as b
  assert.match(profile,/onDownload=\{downloadBusy\?undefined:\(\)=>void beginDownload\(menu.project\)\}/);
 });
 test('stems action uses verified existing upload protocol and transactional owner-only reference',()=>{
- assert.match(dialog,/export type ProjectAction='add'\|'rename'\|'cover'\|'stems'\|'delete'/);
+ assert.match(dialog,/export type ProjectAction='add'\|'folder'\|'edit'\|'share'\|'versions'\|'rename'\|'cover'\|'stems'\|'delete'/);
  assert.match(stems,/ownedBeatFilesV2\(beatId,request.signal\)/);
  assert.match(stems,/result.beatId===beatId&&result.revision===revision/);
  assert.match(download,/row.stems_file_id!==null&&!stems/);

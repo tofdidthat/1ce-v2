@@ -5,6 +5,9 @@ import type {ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 
 type SendLibraryJson=(res:ServerResponse,status:number,data:unknown)=>void;
+// The active version number of a beat (null until it has a second version).
+const activeVersionSql=(alias:string)=>`(SELECT max(v.version) FROM library_beat_versions v
+  WHERE v.beat_id=${alias}.id AND v.user_id=${alias}.user_id AND v.audio_file_id=${alias}.audio_file_id)`;
 
 // A false result preserves the facade's existing generic 404 fallback.
 export async function handlePrivateLibraryMetadataRead(
@@ -25,10 +28,11 @@ export async function handlePrivateLibraryMetadataRead(
   // tracks. Missing, deleted and other-owner packs yield no rows (same 404).
   // This single PostgreSQL snapshot avoids a check-then-read ownership race.
   const q=await pool.query(`SELECT p.id AS pack_id,
-    tracks.id,tracks.title,tracks.audio_file_id,tracks.cover_file_id,tracks.stems_file_id,tracks.library_visible
+    tracks.id,tracks.title,tracks.audio_file_id,tracks.cover_file_id,tracks.stems_file_id,tracks.library_visible,
+    tracks.cover_style,tracks.version
    FROM library_packs p
    LEFT JOIN LATERAL (
-    SELECT b.id,b.title,b.audio_file_id,b.library_visible,
+    SELECT b.id,b.title,b.audio_file_id,b.library_visible,b.cover_style,${activeVersionSql('b')} AS version,
       cover.id AS cover_file_id,stems.id AS stems_file_id,pb.position
     FROM library_pack_beats pb
     JOIN library_beats b ON b.id=pb.beat_id AND b.user_id=p.user_id AND b.deleted_at IS NULL
@@ -46,23 +50,27 @@ export async function handlePrivateLibraryMetadataRead(
   const beats=q.rows.filter(row=>row.id!=null).map(row=>({
    id:row.id,title:row.title,audio_file_id:row.audio_file_id,
    cover_file_id:row.cover_file_id,stems_file_id:row.stems_file_id,
-   library_visible:row.library_visible
+   library_visible:row.library_visible,cover_style:row.cover_style??null,version:row.version??null
   }));
   send(res,200,{beats});return true;
  }
  if(segments.length===4&&segments[3]==='items'){
-  const [beats,packs]=await Promise.all([
-   pool.query(`SELECT b.id,b.title,b.created_at,b.audio_file_id,b.cover_file_id,b.stems_file_id,b.library_visible,
+  const [beats,packs,folders]=await Promise.all([
+   pool.query(`SELECT b.id,b.title,b.created_at,b.audio_file_id,b.cover_file_id,b.stems_file_id,b.library_visible,b.cover_style,
      a.original_name AS audio_name,a.byte_size AS audio_size,
-     (SELECT count(*)::int FROM library_pack_beats pb JOIN library_packs p2 ON p2.id=pb.pack_id AND p2.deleted_at IS NULL WHERE pb.beat_id=b.id) AS pack_count
+     (SELECT count(*)::int FROM library_pack_beats pb JOIN library_packs p2 ON p2.id=pb.pack_id AND p2.deleted_at IS NULL WHERE pb.beat_id=b.id) AS pack_count,
+     ${activeVersionSql('b')} AS version,
+     (SELECT COALESCE(array_agg(fi.folder_id::text ORDER BY fi.added_at),'{}') FROM library_folder_items fi WHERE fi.user_id=b.user_id AND fi.kind='beat' AND fi.project_id=b.id) AS folder_ids
      FROM library_beats b JOIN library_files a ON a.id=b.audio_file_id AND a.status='ready'
      WHERE b.user_id=$1 AND b.deleted_at IS NULL ORDER BY b.created_at DESC LIMIT 200`,[ownerId]),
-   pool.query(`SELECT p.id,p.title,p.created_at,p.cover_file_id,
-     COUNT(bactive.id)::int AS track_count
+   pool.query(`SELECT p.id,p.title,p.created_at,p.cover_file_id,p.cover_style,
+     COUNT(bactive.id)::int AS track_count,
+     (SELECT COALESCE(array_agg(fi.folder_id::text ORDER BY fi.added_at),'{}') FROM library_folder_items fi WHERE fi.user_id=p.user_id AND fi.kind='pack' AND fi.project_id=p.id) AS folder_ids
      FROM library_packs p LEFT JOIN library_pack_beats pb ON pb.pack_id=p.id LEFT JOIN library_beats bactive ON bactive.id=pb.beat_id AND bactive.deleted_at IS NULL
-     WHERE p.user_id=$1 AND p.deleted_at IS NULL GROUP BY p.id ORDER BY p.created_at DESC LIMIT 100`,[ownerId])
+     WHERE p.user_id=$1 AND p.deleted_at IS NULL GROUP BY p.id ORDER BY p.created_at DESC LIMIT 100`,[ownerId]),
+   pool.query('SELECT id,title,created_at FROM library_folders WHERE user_id=$1 ORDER BY created_at ASC LIMIT 200',[ownerId])
   ]);
-  send(res,200,{beats:beats.rows,packs:packs.rows});return true;
+  send(res,200,{beats:beats.rows,packs:packs.rows,folders:folders.rows});return true;
  }
  if(segments.length===3){
   const q=await pool.query("SELECT id,kind,original_name,content_type,byte_size,created_at FROM library_files WHERE user_id=$1 AND status='ready' ORDER BY created_at DESC LIMIT 100",[ownerId]);

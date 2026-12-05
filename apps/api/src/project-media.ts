@@ -115,11 +115,25 @@ WHERE EXISTS (
   WHERE saved.owner_id=$2 AND saved.user_id=$4
    AND saved.kind=project.kind AND saved.project_id=project.project_id
  ) OR EXISTS (
+  -- People the owner added by @username (any permission can listen).
+  SELECT 1 FROM v2_project_collaborators collaborator
+  WHERE collaborator.owner_id=$2 AND collaborator.user_id=$4
+   AND collaborator.kind=project.kind AND collaborator.project_id=project.project_id
+ )
+) OR (
+ $5::text IS NOT NULL AND EXISTS (
   -- A share link is the only credential for its own project. Deleting the
-  -- token row revokes access on the next request, including media streams.
+  -- token row, or turning the project's link off, revokes access on the next
+  -- request, including media streams. Password unlocks are checked by the
+  -- link routes before they reach this query.
   SELECT 1 FROM v2_project_share_links link
   WHERE link.token_hash=$5 AND link.owner_id=$2
    AND link.kind=project.kind AND link.project_id=project.project_id
+   AND NOT EXISTS (
+    SELECT 1 FROM v2_project_share_settings link_off
+    WHERE link_off.owner_id=link.owner_id AND link_off.kind=link.kind
+     AND link_off.project_id=link.project_id AND link_off.link_active=false
+   )
  )
 )
 LIMIT 1`;
@@ -199,9 +213,15 @@ const projectPermission=(alias:string,kind:ProjectKindV2)=>`
     OR ($3::integer IS NOT NULL AND EXISTS(SELECT 1 FROM v2_public_saves saved
        WHERE saved.owner_id=${alias}.user_id AND saved.user_id=$3
          AND saved.kind='${kind}' AND saved.project_id=${alias}.id))
+    OR ($3::integer IS NOT NULL AND EXISTS(SELECT 1 FROM v2_project_collaborators collaborator
+       WHERE collaborator.owner_id=${alias}.user_id AND collaborator.user_id=$3
+         AND collaborator.kind='${kind}' AND collaborator.project_id=${alias}.id))
     OR ($4::text IS NOT NULL AND EXISTS(SELECT 1 FROM v2_project_share_links link
        WHERE link.token_hash=$4 AND link.owner_id=${alias}.user_id
-         AND link.kind='${kind}' AND link.project_id=${alias}.id))
+         AND link.kind='${kind}' AND link.project_id=${alias}.id
+         AND NOT EXISTS(SELECT 1 FROM v2_project_share_settings link_off
+          WHERE link_off.owner_id=link.owner_id AND link_off.kind=link.kind
+            AND link_off.project_id=link.project_id AND link_off.link_active=false)))
   )`;
 
 const playableBeatSql=`SELECT b.id,b.title,b.user_id AS owner_id,b.audio_file_id,b.cover_file_id,

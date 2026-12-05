@@ -137,6 +137,11 @@
 }
 
 
+/* A chosen cover template replaces the fallback logo and the app's spindle
+   overlay (the template draws its own). */
+.v2-cover-template>.v2-tpl{position:absolute;inset:0}
+.v2-project-disc .v2-project-disc-media.v2-cover-template::after{display:none}
+
 /* Square pack fallback only; do not resize beat disc artwork or custom images. */
 .is-cover-fallback.v2-pack-logo-fallback{position:relative}
 .is-cover-fallback.v2-pack-logo-fallback>.v2-brand-pack-fallback-logo{position:absolute;inset:0;display:block;width:50%;height:50%;object-fit:contain;margin:auto;filter:none}

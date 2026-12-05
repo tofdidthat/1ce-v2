@@ -4,7 +4,7 @@ import ProjectCoverV2 from './project-cover-v2';
 import {useProjectMergeCardV2} from './project-merge-drag-v2';
 import './project-grid-tokens-v2.css';
 
-export type ProjectCardModel={id:string;kind:'beat'|'pack';title:string;cover_file_id?:number|null;owner_id?:number|null};
+export type ProjectCardModel={id:string;kind:'beat'|'pack';title:string;cover_file_id?:number|null;owner_id?:number|null;cover_style?:unknown};
 type Props={
  id?:string;project:ProjectCardModel;ownerId?:number|null;variant:'library'|'profile';
  secondary:string;playing:boolean;spinning?:boolean;packCurrent?:boolean;mergeEnabled?:boolean;onPlay?:()=>void;onOpen?:()=>void;
@@ -25,7 +25,7 @@ export default function ProjectCardV2({id,project,ownerId,variant,secondary,play
  const sleevePlaying=!disc&&playing;
  const sleeveCurrent=!disc&&(packCurrent??playing);
  const merge=useProjectMergeCardV2({kind:project.kind,id:project.id,title:project.title,ownerId:ownerId??project.owner_id??0,coverFileId:project.cover_file_id},mergeEnabled);
- const art=<ProjectCoverV2 ownerId={ownerId??project.owner_id} fileId={project.cover_file_id} title={project.title} className={(library?'v2-item-cover':'onece-profile-project-cover')+(disc?' v2-project-disc-media':'')} alt={library?project.title+' cover':''} fallbackLogo={disc} fallbackPackLogo={!disc}/>;
+ const art=<ProjectCoverV2 ownerId={ownerId??project.owner_id} fileId={project.cover_file_id} title={project.title} className={(library?'v2-item-cover':'onece-profile-project-cover')+(disc?' v2-project-disc-media':'')} alt={library?project.title+' cover':''} fallbackLogo={disc} fallbackPackLogo={!disc} coverStyle={project.cover_style} kind={project.kind} projectId={project.id} playing={playing} animateOnHover={library}/>;
  const play=onPlay?<button type="button" className={library?'v2-card-play':'v2-card-play onece-profile-project-play'} aria-label={(playing?'Pause ':'Play ')+project.title} title={playing?'Pause':'Play'} onClick={event=>{event.stopPropagation();onPlay()}}>{playing?<PauseIcon/>:<PlayIcon/>}</button>:null;
  return <article id={id} className={(library?'v2-library-card':'onece-profile-project')+(onOpen?' v2-project-openable':'')+(merge.draggable?' v2-merge-card':'')+(merge.source?' v2-merge-source':'')+(merge.target?' v2-merge-target':'')+(className?' '+className:'')+(selected?' v2-multi-selected':'')}
   data-v2-home-project={library?project.kind+':'+project.id:undefined} data-v2-selected={library&&selected?'true':undefined} draggable={merge.draggable} data-v2-merge-key={merge.mergeKey} data-v2-merge-owner={merge.owner} data-v2-merge-kind={merge.kind} data-v2-merge-title={merge.title}

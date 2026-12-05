@@ -73,6 +73,7 @@ test('Following uses current users real relationships; For you never invents pos
  assert.match(world,/subscribeV2DataChanges\(\['follows'\]/);
  assert.match(world,/return\(\)=>controller\.abort\(\)/);
  assert.match(world,/viewerId===viewerId\?following:EMPTY/);
- assert.match(world,/Recommendations will appear here when the World feed is available/);
+ assert.match(world,/No public projects yet/);
+ assert.match(world,/\/api\/world\/feed/);
  assert.doesNotMatch(world,/\/api\/public\/publish|fakeProject|mockArtist/);
 });

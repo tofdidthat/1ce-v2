@@ -284,3 +284,73 @@
 .onece-multi-current-job>p,.onece-multi-current-job div p{margin:0}
 .onece-multi-current-job a{display:inline-block;margin-left:8px;color:#c4b5fd}
 .onece-multi-current-job button{width:auto;min-height:28px;padding:4px 12px;margin:4px 0;font-size:11px}
+
+/* T116: thin video editor column to the right of the preview. Opening it
+   widens the page and slides it left so the preview sits near the centre. */
+.onece-multi-upload {
+  margin-left: max(0px, calc((100% - 1080px) / 2));
+  margin-right: auto;
+  transition: max-width .45s cubic-bezier(.2, .8, .2, 1), margin-left .45s cubic-bezier(.2, .8, .2, 1);
+}
+.onece-multi-upload.editing {
+  max-width: 1460px;
+  margin-left: max(0px, calc((100% - 1460px) / 2));
+}
+.onece-multi-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, .78fr) 0px;
+  margin-right: -20px;
+  transition: grid-template-columns .45s cubic-bezier(.2, .8, .2, 1), margin-right .45s cubic-bezier(.2, .8, .2, 1);
+}
+.onece-multi-upload.editing .onece-multi-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, .78fr) 340px;
+  margin-right: 0;
+}
+.onece-multi-video-column {
+  min-width: 0;
+  position: sticky;
+  top: 20px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-gutter: stable;
+  border-radius: 22px;
+  opacity: 0;
+  transform: translateX(18px);
+  transition: opacity .25s ease, transform .45s cubic-bezier(.2, .8, .2, 1);
+}
+.onece-multi-upload.editing .onece-multi-video-column { opacity: 1; transform: none; transition-delay: .08s, 0s; }
+.onece-multi-video-column {
+  box-sizing: border-box;
+  height: var(--preview-height, auto);
+  border: 1px solid #ffffff10;
+  background: #100f16;
+}
+/* The column draws the card so its bottom edge stays aligned while the content scrolls. */
+.onece-multi-video-column .onece-video-editor { box-sizing: border-box; width: 338px; padding: 20px; border: 0; border-radius: 0; background: none; }
+.onece-multi-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
+.onece-multi-preview-heading h2 { margin: 0 !important; }
+.onece-multi-edit-video {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #ffffff18;
+  background: #1c1925;
+  color: #f2eefa;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.onece-multi-edit-video svg { flex: 0 0 auto; width: 14px; height: 14px; }
+.onece-multi-edit-video:hover, .onece-multi-edit-video[aria-expanded="true"] { border-color: #9a80d2; background: #211a30; }
+@media (prefers-reduced-motion: reduce) {
+  .onece-multi-upload, .onece-multi-grid, .onece-multi-video-column { transition: none; }
+}
+@media (max-width: 760px) {
+  .onece-multi-upload, .onece-multi-upload.editing { margin-left: auto; max-width: none; }
+  .onece-multi-grid, .onece-multi-upload.editing .onece-multi-grid { grid-template-columns: 1fr; margin-right: 0; }
+  .onece-multi-video-column { display: none; position: static; height: auto; }
+  .onece-multi-upload.editing .onece-multi-video-column { display: block; }
+  .onece-multi-video-column .onece-video-editor { width: 100%; }
+}

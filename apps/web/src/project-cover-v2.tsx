@@ -1,6 +1,8 @@
 import React,{createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ProjectCoverCacheV2} from './project-cover-cache-v2';
 import {subscribeV2DataChanges} from './data-refresh-v2';
+import CoverTemplateV2 from './cover-template-v2';
+import {coverTemplateKindForProjectV2,normalizeCoverStyleV2,resolveCoverColorV2,type CoverColorV2} from './cover-templates-v2';
 import './project-grid-tokens-v2.css';
 
 const api=import.meta.env.VITE_API_URL;
@@ -110,11 +112,30 @@ export function useRecordDiscColorV2(src:string):string|null{
  return sample?.src===src?sample.color:null;
 }
 
+function coverColorBackground(color:CoverColorV2,kind:'beat'|'pack'):string{
+ if(kind==='beat')return 'radial-gradient(circle at 35% 30%,hsl('+color.h+' '+color.s+'% '+Math.min(82,color.l+14)+'%) 0%,hsl('+color.h+' '+color.s+'% '+color.l+'%) 55%,hsl('+color.h+' '+color.s+'% '+Math.max(6,color.l-10)+'%) 100%)';
+ return 'linear-gradient(150deg,hsl('+color.h+' '+color.s+'% '+Math.min(80,color.l+12)+'%) 0%,hsl('+color.h+' '+color.s+'% '+color.l+'%) 55%,hsl('+color.h+' '+color.s+'% '+Math.max(6,color.l-10)+'%) 100%)';
+}
+
 // One cover component across Library, Catalog, Saves and pack/beat details.
-// A missing or unauthorized image has the same fallback in every view.
-export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false,fallbackPackLogo=false}:{ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;fallbackLogo?:boolean;fallbackPackLogo?:boolean}){
+// A missing or unauthorized image has the same fallback in every view: the
+// item's fixed palette colour, optionally with one of the 40 cover templates.
+export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallbackLogo=false,fallbackPackLogo=false,
+ coverStyle,kind,projectId,author,playing=false,animateOnHover=false,fields}:{
+ ownerId?:number|null;fileId?:number|null;title:string;className:string;alt?:string;
+ fallbackLogo?:boolean;fallbackPackLogo?:boolean;
+ coverStyle?:unknown;kind?:'beat'|'pack';projectId?:string|null;author?:string|null;
+ playing?:boolean;animateOnHover?:boolean;fields?:{bpm?:string|number|null;key?:string|null;count?:number|null};
+}) {
  const src=useProjectCoverUrlV2(ownerId,fileId);
  const root=useRef<HTMLDivElement|null>(null);
+ const resolvedKind: 'beat'|'pack'=kind??(fallbackPackLogo?'pack':'beat');
+ const templateKind=coverTemplateKindForProjectV2(resolvedKind);
+ const style=normalizeCoverStyleV2(coverStyle,templateKind);
+ // Stable per item: the same colour in Home, the open pack, the player and the
+ // shared link, on every device.
+ const color=resolveCoverColorV2(style.color,(projectId??title)+':'+(ownerId??0));
+ const hasTemplate=!src&&style.template!==null;
  // Never carry the previous cover's palette across account, pack, or asset changes.
  useLayoutEffect(()=>{
   const sleeve=root.current?.closest<HTMLElement>('.v2-pack-sleeve');
@@ -127,5 +148,16 @@ export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallb
   const color=dominantPackCoverColorV2(event.currentTarget);
   if(color)sleeve.style.setProperty('--v2-pack-disc-color',color);
  };
- return <div ref={root} className={className+(!src?' is-cover-fallback':'')+(!src&&!fallbackLogo&&fallbackPackLogo?' v2-pack-logo-fallback':'')}>{src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:fallbackPackLogo?<img className="v2-brand-pack-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:<span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}</div>;
+ const colored=!src&&!hasTemplate;
+ return <div ref={root}
+  className={className+(!src?' is-cover-fallback':'')+(!src&&!fallbackLogo&&fallbackPackLogo?' v2-pack-logo-fallback':'')+(hasTemplate?' v2-cover-template':'')}
+  style={colored?{backgroundImage:coverColorBackground(color,resolvedKind)}:undefined}>
+  {src?<img src={src} alt={alt??(title+' cover')} onLoad={onCoverLoad}/>:
+   hasTemplate?<CoverTemplateV2 kind={templateKind} templateId={style.template} color={color} title={title}
+    author={author??null} showTitle={style.showTitle} playing={playing} animateOnHover={animateOnHover}
+    fit={resolvedKind==='pack'?'sleeve':'disc'} fields={fields} label={alt??(title+' cover')}/>:
+   fallbackLogo?<img className="v2-brand-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:
+   fallbackPackLogo?<img className="v2-brand-pack-fallback-logo" src="/1ce-logo.png" alt="1CE"/>:
+   <span>{title.trim().charAt(0).toUpperCase()||'♪'}</span>}
+ </div>;
 }

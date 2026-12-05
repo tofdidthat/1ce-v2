@@ -24,7 +24,9 @@ test('Library and Profile use the same card, context menu and mutation dialog',(
  }
  assert.match(card,/import ProjectCoverV2 from '\.\/project-cover-v2'/);
  assert.match(card,/variant:'library'\|'profile'/);
- assert.match(menu,/onAction\('rename'\)/);
+ assert.match(menu,/onAction\('edit'\)/);
+ assert.doesNotMatch(menu,/onAction\('rename'\)/);
+ assert.doesNotMatch(menu,/onAction\('cover'\)/);
  assert.match(menu,/onAction\('delete'\)/);
 });
 

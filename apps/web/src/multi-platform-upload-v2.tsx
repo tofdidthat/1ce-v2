@@ -1,11 +1,13 @@
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
-import {ArrowLeft,Check,ChevronDown,ChevronUp,Globe2,ImagePlus,Instagram,MessageCircle,MoreHorizontal,Music2,Send,UploadCloud,Video,Youtube} from 'lucide-react';
+import {ArrowLeft,Check,ChevronDown,ChevronUp,Globe2,ImagePlus,Instagram,MessageCircle,MoreHorizontal,Music2,Send,SlidersHorizontal,UploadCloud,Video,Youtube} from 'lucide-react';
 import './multi-platform-upload-v2.css';
 import {publishingRequest,publishingAuthorizationUrl,canRetryPublishingTarget,publishingErrorMessage,type PublishingStatus,type PublishingPayload} from './publishing-api-v2';
 import {tiktokDraftForSubmission,tikTokMinDuration,tikTokMaxDuration} from './tiktok-draft-v2';
 import {uploadPublishingFile} from './upload-file-v2';
 import {beginAnotherPublishingRequest,reconcilePublishingRequestIds,requestIdForPublishingIntent} from './publishing-idempotency-v2';
+import {VideoEditorPanel,VideoTemplatePreview,isVideoFile,parseBeatFileName,renderTemplatePng,defaultSegmentLength,defaultLayout,defaultBackground,type VideoEditorState,type VideoElementId} from './video-editor-v2';
+import {loadUploadDraftV2,saveUploadMediaV2,saveUploadSettingsV2} from './upload-draft-v2';
 
 type Platform='YouTube'|'TikTok'|'Instagram'|'Telegram'|'Discord';
 type Format='vertical'|'horizontal';
@@ -160,6 +162,8 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  const [video,setVideo]=useState<File|null>(null);
  const [audio,setAudio]=useState<File|null>(null);
  const [videoAudioMode,setVideoAudioMode]=useState<'original'|'replace'>('original');
+ // Own background image or video of the 9:16 editor.
+ const [backgroundFile,setBackgroundFile]=useState<File|null>(null);
  const [title,setTitle]=useState(initialTitle);
  const [description,setDescription]=useState('');
  const [hashtags,setHashtags]=useState('#shorts #music');
@@ -170,6 +174,47 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  useEffect(()=>{if(initialTitle)setTitle(current=>current||initialTitle)},[initialTitle]);
  const image=video?null:(visual||initialCover);
  const audioFile=audio||initialAudio;
+ const [editor,setEditor]=useState<VideoEditorState>({font:'script',beatName:'',bpm:'',musicalKey:'',credit:'',start:0,length:defaultSegmentLength,layout:defaultLayout,background:defaultBackground});
+ const [selectedElement,setSelectedElement]=useState<VideoElementId|null>(null);
+ const restoredAudio=useRef<File|null>(null);
+ const [draftReady,setDraftReady]=useState<number|null>(null);
+ const [editorOpen,setEditorOpen]=useState(false);
+ const editorVisible=editorOpen;
+ // With a video, the clip is the editor's base layer; its own sound is used unless replaced.
+ const editorBase=video||image;
+ const editorAudio=video&&videoAudioMode==='original'?video:audioFile;
+ const videoStart=video&&videoAudioMode==='original'?editor.start:0;
+ const editorPanelId=useId();
+ // The editor column ends exactly where the preview column ends and scrolls inside.
+ const previewColumn=useRef<HTMLElement|null>(null);
+ const [previewHeight,setPreviewHeight]=useState<number|null>(null);
+ useEffect(()=>{
+  const node=previewColumn.current;
+  if(!node||typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(()=>setPreviewHeight(node.offsetHeight));
+  observer.observe(node);
+  return()=>observer.disconnect();
+ },[]);
+ const patchEditor=(patch:Partial<VideoEditorState>)=>setEditor(current=>({...current,...patch}));
+ const [segmentPosition,setSegmentPosition]=useState<number|null>(null);
+ const [waveform,setWaveform]=useState<{peaks:number[];duration:number}|null>(null);
+ const segmentPeaks=useMemo(()=>{
+  if(!waveform?.duration)return [];
+  const perSecond=waveform.peaks.length/waveform.duration;
+  return waveform.peaks.slice(Math.floor(editor.start*perSecond),Math.ceil((editor.start+editor.length)*perSecond));
+ },[waveform,editor.start,editor.length]);
+ useEffect(()=>{
+  setWaveform(null);setSegmentPosition(null);
+  // A restored draft keeps its own name, BPM, key, credits and segment.
+  if(!editorAudio||editorAudio===restoredAudio.current)return;
+  // A clip's file name is rarely a beat name; only audio files fill the fields.
+  setEditor(current=>({...current,...(editorAudio===video?{}:parseBeatFileName(editorAudio.name)),start:0}));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[editorAudio]);
+ const blackTemplate=!video;
+ type Details={title:string;description:string;hashtags:string};
+ const [detailTab,setDetailTab]=useState<'all'|Platform>('all');
+ const [detailOverrides,setDetailOverrides]=useState<Partial<Record<Platform,Details>>>({});
  const api=import.meta.env.VITE_API_URL||'';
  const [privacy,setPrivacy]=useState<PublishingPayload['privacy']>('private');
  const [status,setStatus]=useState<{viewer:number;value:PublishingStatus}|null>(null);
@@ -193,14 +238,44 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  const operation=useRef<AbortController|null>(null);
  const pending=useRef<PublishingPayload|null>(null);
  const viewer=useRef(userId);viewer.current=userId;
- useEffect(()=>{pending.current=null;setAccepted(false);},[title,description,hashtags,privacy,audioFile,image,video,selectedPlatforms,selectedYouTubeFormats]);
+ useEffect(()=>{pending.current=null;setAccepted(false);},[title,description,hashtags,privacy,audioFile,image,video,selectedPlatforms,selectedYouTubeFormats,editor]);
  useEffect(()=>{
   operation.current?.abort();operation.current=null;pending.current=null;
   setConsentedScope(null);
   setStatus(null);setBusy(false);setAccepted(false);setNotice('');setFailure('');
-  setAudio(null);setVisual(null);setVideo(null);setTitle(initialTitle);setDescription('');setHashtags('#shorts #music');setPrivacy('private');setSelectedPlatforms([]);setSelectedYouTubeFormats(['vertical']);
+  setAudio(null);setVisual(null);setVideo(null);setBackgroundFile(null);setTitle(initialTitle);setDescription('');setHashtags('#shorts #music');setPrivacy('private');setSelectedPlatforms([]);setSelectedYouTubeFormats(['vertical']);
   return()=>{operation.current?.abort();};
  },[userId]);
+ // Restore the video draft saved in this browser (cover, audio, editor settings).
+ useEffect(()=>{
+  setDraftReady(null);restoredAudio.current=null;
+  if(!userId)return;
+  if(initialAudio||initialCover){setDraftReady(userId);return;}
+  let alive=true;
+  void loadUploadDraftV2(userId).then(draft=>{
+   if(!alive)return;
+   if(draft){
+    restoredAudio.current=draft.video&&draft.videoAudioMode==='original'?draft.video:draft.audio;
+    if(draft.video){setVideo(draft.video);setVideoAudioMode(draft.videoAudioMode);}
+    else if(draft.cover)setVisual(draft.cover);
+    if(draft.audio)setAudio(draft.audio);
+    if(draft.background)setBackgroundFile(draft.background);
+    setEditor(current=>({...current,...draft.editor,layout:{...defaultLayout,...draft.editor.layout},background:{...defaultBackground,...draft.editor.background}}));
+   }
+   setDraftReady(userId);
+  });
+  return()=>{alive=false};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[userId]);
+ useEffect(()=>{
+  if(!userId||draftReady!==userId)return;
+  void saveUploadMediaV2(userId,{cover:image,video,audio:audioFile,background:backgroundFile});
+ },[userId,draftReady,image,video,audioFile,backgroundFile]);
+ useEffect(()=>{
+  if(!userId||draftReady!==userId)return;
+  const timer=setTimeout(()=>void saveUploadSettingsV2(userId,{editor,videoAudioMode}),400);
+  return()=>clearTimeout(timer);
+ },[userId,draftReady,editor,videoAudioMode]);
  useEffect(()=>{
   const result=new URLSearchParams(window.location.search).get('publishing');
   if(result==='youtube-connected')setNotice('YouTube connected. Choose media and confirm a submission.');
@@ -242,12 +317,15 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
   finally{if(operation.current===controller){operation.current=null;setBusy(false);}}
  };
  const submit=()=>void act(async signal=>{
-  if(!userId||accepted||video||!audioFile||!image||!title.trim()||
+  if(!userId||accepted||video||!audioFile||!(image||blackTemplate)||!title.trim()||
    !destinationsValid||!youtubeReady||!instagramReady||!tiktokReady)return;
   if(pending.current?.tiktok?.connectionId!==tiktokDraft?.connectionId)pending.current=null;
   if(!pending.current){
    setNotice('Uploading audio…');const audioFileId=await uploadPublishingFile(api,audioFile,'audio',signal,setNotice);
-   signal.throwIfAborted();setNotice('Uploading image…');const coverFileId=await uploadPublishingFile(api,image,'cover',signal,setNotice);
+   signal.throwIfAborted();setNotice('Uploading image…');
+   const cover=blackTemplate?await renderTemplatePng(editor,image,segmentPeaks,0,backgroundFile):image;
+   if(!cover)throw Error('Choose an image');
+   const coverFileId=await uploadPublishingFile(api,cover,'cover',signal,setNotice);
    signal.throwIfAborted();
    const targets:PublishingPayload['targets']=[];
    if(youtubeSelected)for(const format of selectedYouTubeFormats)
@@ -271,6 +349,9 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  useEffect(()=>()=>{if(visualUrl)URL.revokeObjectURL(visualUrl)},[visualUrl]);
  const audioUrl=useMemo(()=>audioFile?URL.createObjectURL(audioFile):'',[audioFile]);
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl)},[audioUrl]);
+ const editorAudioUrl=editorAudio&&editorAudio===video?visualUrl:audioUrl;
+ const backgroundUrl=useMemo(()=>backgroundFile?URL.createObjectURL(backgroundFile):'',[backgroundFile]);
+ useEffect(()=>()=>{if(backgroundUrl)URL.revokeObjectURL(backgroundUrl)},[backgroundUrl]);
 
  const selectVisual=(file:File|undefined)=>{
   if(!file)return;
@@ -327,11 +408,21 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  const youtubePreviewFormats=youtubeSelected
   ? formats.filter(format=>selectedYouTubeFormats.includes(format.id)).reverse()
   : formats.filter(format=>format.id==='vertical');
+ const activeDetailTab=detailTab!=='all'&&selectedPlatforms.includes(detailTab)?detailTab:'all';
+ const activeOverride=activeDetailTab==='all'?undefined:detailOverrides[activeDetailTab];
+ const shownDetails=activeOverride||{title,description,hashtags};
+ const editDetails=(patch:Partial<Details>)=>{
+  if(activeDetailTab==='all'){
+   if(patch.title!==undefined)setTitle(patch.title);
+   if(patch.description!==undefined)setDescription(patch.description);
+   if(patch.hashtags!==undefined)setHashtags(patch.hashtags);
+  }else setDetailOverrides(current=>({...current,[activeDetailTab]:{...(current[activeDetailTab]||{title,description,hashtags}),...patch}}));
+ };
  const tiktokExtraPreview=tiktokSelected&&youtubeSelected&&!selectedYouTubeFormats.includes('vertical')&&!!image;
  const previewFormats=tiktokExtraPreview?[...youtubePreviewFormats,formats[0]]:youtubePreviewFormats;
 
  return (
-  <section className="onece-multi-upload" aria-label="1CE Upload" hidden={!active}>
+  <section className={'onece-multi-upload'+(editorVisible?' editing':'')} aria-label="1CE Upload" hidden={!active}>
    <header className="onece-multi-heading">
     <button type="button" className="onece-multi-back" onClick={onBack}>
      <ArrowLeft size={18}/> Back to Home upload
@@ -374,9 +465,24 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
 
      <div className="onece-multi-panel onece-multi-metadata">
       <h2>Details</h2>
-      <label>Title<input maxLength={100} value={title} onChange={event=>setTitle(event.target.value)} placeholder="Title"/></label>
-      <label>Description<textarea rows={3} maxLength={2000} value={description} onChange={event=>setDescription(event.target.value)} placeholder="Description shown on platforms"/></label>
-      <label>Hashtags<input maxLength={500} value={hashtags} onChange={event=>setHashtags(event.target.value)} placeholder="#music #beats"/></label>
+      {selectedPlatforms.length>0&&<div className="onece-detail-tabs" role="tablist" aria-label="Details for">
+       {(['all',...selectedPlatforms] as const).map(tab=><button key={tab} type="button" role="tab"
+        aria-selected={activeDetailTab===tab} onClick={()=>setDetailTab(tab)}>
+        {tab==='all'?'All destinations':<><DestinationSymbol platform={tab}/>{tab}{detailOverrides[tab]&&<i title="Custom details"/>}</>}
+       </button>)}
+      </div>}
+      {activeDetailTab!=='all'&&!activeOverride?<div className="onece-detail-custom">
+       <span>{activeDetailTab} uses the same details as all destinations.</span>
+       <button type="button" onClick={()=>setDetailOverrides(current=>({...current,[activeDetailTab]:{title,description,hashtags}}))}>Customize for {activeDetailTab}</button>
+      </div>:<>
+       {activeDetailTab!=='all'&&<div className="onece-detail-custom">
+        <span>Custom details for {activeDetailTab} only.</span>
+        <button type="button" onClick={()=>setDetailOverrides(current=>{const next={...current};delete next[activeDetailTab];return next;})}>Use same as all</button>
+       </div>}
+       <label>Title<input maxLength={100} value={shownDetails.title} onChange={event=>editDetails({title:event.target.value})} placeholder="Title"/></label>
+       <label>Description<textarea rows={3} maxLength={2000} value={shownDetails.description} onChange={event=>editDetails({description:event.target.value})} placeholder="Description shown on platforms"/></label>
+       <label>Hashtags<input maxLength={500} value={shownDetails.hashtags} onChange={event=>editDetails({hashtags:event.target.value})} placeholder="#music #beats"/></label>
+      </>}
       {youtubeSelected&&<label>YouTube visibility<select value={privacy} onChange={event=>setPrivacy(event.target.value as PublishingPayload['privacy'])}><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></label>}
      </div>
 
@@ -401,12 +507,12 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
      </div>}
      </fieldset>
      <div className="onece-multi-publish">
-      <button type="button" onClick={submit} disabled={accepted||busy||!active||!userId||!audioFile||!image||!!video||!title.trim()||!destinationsValid||!youtubeReady||!instagramReady||!tiktokReady}>{accepted?'Submitted':
+      <button type="button" onClick={submit} disabled={accepted||busy||!active||!userId||!audioFile||!(image||blackTemplate)||!!video||!title.trim()||!destinationsValid||!youtubeReady||!instagramReady||!tiktokReady}>{accepted?'Submitted':
        tiktokSelected&&!youtubeSelected&&!instagramSelected?'Send TikTok draft':
        (youtubeSelected&&instagramSelected?'Publish to YouTube + public Instagram Reel':
         instagramSelected?'Publish public Instagram Reel':'Publish to YouTube')+(tiktokSelected?' + send TikTok draft':'')}</button>
       {notice&&<p role="status">{notice}</p>}{failure&&<p role="alert">{failure}</p>}
-      {video&&<p>Original video publishing is unavailable. Choose an image and MP3/WAV audio.</p>}
+      {video&&<p>Original video publishing is unavailable. Use Download MP4 in the video editor, or choose an image and MP3/WAV audio to publish.</p>}
       {instagramSelected&&!currentStatus?.instagram?.publishingEnabled&&<p>Instagram account connected, but public Reels publishing is not enabled on this server yet. You can submit YouTube-only jobs.</p>}
       {tiktokSelected&&!tiktokStatus?.available&&<p>TikTok connection is unavailable.</p>}
       {tiktokSelected&&tiktokStatus?.available&&!tiktokStatus.connected&&<p>Connect TikTok in Destinations before sending a draft.</p>}
@@ -446,13 +552,23 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
      </div>
     </div>
 
-    <aside className="onece-multi-preview" aria-label="Media preview">
-     <h2>Preview</h2>
+    <aside ref={previewColumn} className="onece-multi-preview" aria-label="Media preview">
+     <div className="onece-multi-preview-heading">
+      <h2>Preview</h2>
+      <button type="button" className="onece-multi-edit-video" aria-expanded={editorVisible}
+       aria-controls={editorPanelId} onClick={()=>setEditorOpen(open=>!open)}>
+       <SlidersHorizontal size={14}/>{editorVisible?'Close editor':'Edit video'}
+      </button>
+     </div>
      <div className="onece-multi-preview-items">
       {previewFormats.map(format=>
        <div className="onece-multi-preview-item" key={format.id}>
         <div className={'onece-multi-preview-frame '+format.id}>
-         {video&&visualUrl?<video src={visualUrl} controls playsInline muted={videoAudioMode==='replace'}/>:
+         {format.id==='vertical'?<VideoTemplatePreview state={editor} coverUrl={editorBase?visualUrl:''} progress={segmentPosition}
+           selected={selectedElement} onSelect={setSelectedElement} onLayout={layout=>patchEditor({layout})}
+           peaks={segmentPeaks} coverIsVideo={!!video} videoStart={videoStart}
+           backgroundUrl={backgroundUrl} backgroundIsVideo={isVideoFile(backgroundFile)}/>:
+          video&&visualUrl?<video src={visualUrl} controls playsInline muted={videoAudioMode==='replace'}/>:
           image&&visualUrl?<img src={visualUrl} alt="Selected cover preview"/>:
           <span><ImagePlus size={28}/>No media selected</span>}
         </div>
@@ -467,8 +583,18 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
        onDurationChange={event=>{if(audioFile)setDurationByFile({file:audioFile,seconds:event.currentTarget.duration});}}
        onError={()=>{if(audioFile)setDurationByFile({file:audioFile,seconds:NaN});}} aria-label="Selected audio preview"/>}
      </div>}
-     {video&&videoAudioMode==='replace'&&<p className="onece-multi-hint">Replacement audio is previewed separately until the v2 video renderer is ready.</p>}
+     {video&&<p className="onece-multi-hint">Open Edit video to place the text over the clip, pick the segment and download the MP4.</p>}
      <p className="onece-multi-preview-note">YouTube image + audio is rendered by the server. Other combinations remain previews.</p>
+    </aside>
+
+    <aside id={editorPanelId} className="onece-multi-video-column" aria-label="Video editor"
+     aria-hidden={!editorVisible} inert={!editorVisible}
+     style={previewHeight?{['--preview-height' as string]:previewHeight+'px'}:undefined}>
+     <VideoEditorPanel audioFile={editorAudio} audioUrl={editorAudioUrl} state={editor} onChange={patchEditor}
+      onPlayback={setSegmentPosition} onWaveform={setWaveform} onClose={()=>setEditorOpen(false)}
+      hasCover={!!editorBase} selected={selectedElement} onSelect={setSelectedElement}
+      cover={editorBase} keepSegment={!!editorAudio&&editorAudio===restoredAudio.current} videoStart={videoStart}
+      backgroundFile={backgroundFile} onBackgroundFile={setBackgroundFile} onFrontFile={selectVisual}/>
     </aside>
    </div>
   </section>
