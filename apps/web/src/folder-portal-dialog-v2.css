@@ -1,0 +1,15 @@
+/* T123 "Receive files" window: reuses the share window surface and switches. */
+.v2-portal-limits{display:flex;gap:8px;width:100%}
+.v2-portal-limits select{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #ffffff1a;border-radius:10px;background:#0c0c0e99;color:#f4f4f5;font:inherit;font-size:12px}
+.v2-portal-limits select:disabled{opacity:.5}
+.v2-portal-received{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.v2-portal-received li{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:10px;background:#ffffff07}
+.v2-portal-received li>svg{flex:0 0 auto;margin-top:2px;color:#a78bfa}
+.v2-portal-received li div{min-width:0}
+.v2-portal-received b{display:block;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2-portal-received small{display:block;margin-top:2px;color:#a1a1a6;font-size:11px;overflow-wrap:anywhere}
+.v2-portal-dialog .v2-portal-spin{animation:v2-portal-dialog-spin 900ms linear infinite}
+@keyframes v2-portal-dialog-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.v2-portal-dialog .v2-portal-spin{animation:none}}
+@media (max-width:520px){.v2-portal-dialog .v2-share-opt{flex-wrap:wrap}}
+.v2-portal-overlay{z-index:1000}

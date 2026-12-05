@@ -60,12 +60,14 @@ export async function handlePrivateLibraryMetadataRead(
      a.original_name AS audio_name,a.byte_size AS audio_size,
      (SELECT count(*)::int FROM library_pack_beats pb JOIN library_packs p2 ON p2.id=pb.pack_id AND p2.deleted_at IS NULL WHERE pb.beat_id=b.id) AS pack_count,
      ${activeVersionSql('b')} AS version,
-     (SELECT COALESCE(array_agg(fi.folder_id::text ORDER BY fi.added_at),'{}') FROM library_folder_items fi WHERE fi.user_id=b.user_id AND fi.kind='beat' AND fi.project_id=b.id) AS folder_ids
+     (SELECT COALESCE(array_agg(fi.folder_id::text ORDER BY fi.added_at),'{}') FROM library_folder_items fi WHERE fi.user_id=b.user_id AND fi.kind='beat' AND fi.project_id=b.id) AS folder_ids,
+     (SELECT s.sender_name FROM v2_portal_submissions s WHERE s.owner_id=b.user_id AND s.kind='beat' AND s.project_id=b.id LIMIT 1) AS submitted_by
      FROM library_beats b JOIN library_files a ON a.id=b.audio_file_id AND a.status='ready'
      WHERE b.user_id=$1 AND b.deleted_at IS NULL ORDER BY b.created_at DESC LIMIT 200`,[ownerId]),
    pool.query(`SELECT p.id,p.title,p.created_at,p.cover_file_id,p.cover_style,
      COUNT(bactive.id)::int AS track_count,
-     (SELECT COALESCE(array_agg(fi.folder_id::text ORDER BY fi.added_at),'{}') FROM library_folder_items fi WHERE fi.user_id=p.user_id AND fi.kind='pack' AND fi.project_id=p.id) AS folder_ids
+     (SELECT COALESCE(array_agg(fi.folder_id::text ORDER BY fi.added_at),'{}') FROM library_folder_items fi WHERE fi.user_id=p.user_id AND fi.kind='pack' AND fi.project_id=p.id) AS folder_ids,
+     (SELECT s.sender_name FROM v2_portal_submissions s WHERE s.owner_id=p.user_id AND s.kind='pack' AND s.project_id=p.id LIMIT 1) AS submitted_by
      FROM library_packs p LEFT JOIN library_pack_beats pb ON pb.pack_id=p.id LEFT JOIN library_beats bactive ON bactive.id=pb.beat_id AND bactive.deleted_at IS NULL
      WHERE p.user_id=$1 AND p.deleted_at IS NULL GROUP BY p.id ORDER BY p.created_at DESC LIMIT 100`,[ownerId]),
    pool.query('SELECT id,title,created_at FROM library_folders WHERE user_id=$1 ORDER BY created_at ASC LIMIT 200',[ownerId])

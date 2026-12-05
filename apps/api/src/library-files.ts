@@ -69,6 +69,8 @@ function client():S3Client|null{
  return new S3Client({region:'auto',endpoint:'https://'+c.account+'.r2.cloudflarestorage.com',
  credentials:{accessKeyId:c.key,secretAccessKey:c.secret},forcePathStyle:true});
 }
+/** The private R2 bucket used for library media (null client when unconfigured). */
+export const libraryStorageV2=():StorageV2=>({s3:client(),bucket:config().bucket as string});
 const send=(res:ServerResponse,status:number,data:unknown):void=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 async function bodyJSON(req:IncomingMessage):Promise<Record<string,unknown>|null>{
  let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw new Error('Request too large');}
@@ -82,7 +84,7 @@ async function bodyJSON(req:IncomingMessage):Promise<Record<string,unknown>|null
 export async function handleLibraryFiles(
  req:IncomingMessage,res:ServerResponse,pathname:string,
  pool:TransactionPoolV2,currentUser:CurrentUserV2,{
-  storageFactory=()=>({s3:client(),bucket:config().bucket as string}),
+  storageFactory=libraryStorageV2,
   signUrl=getSignedUrl,desktopUser
  }:DependencyOverridesV2={}
 ):Promise<boolean>{
@@ -175,177 +177,196 @@ export async function handleLibraryFiles(
  if(req.method==='GET'&&await handlePrivateLibraryMetadataRead(res,segments,pool,user.id,send))return true;
  if(req.method==='POST'&&segments.length===4&&segments[3]==='init'){
   let data:Record<string,unknown>|null;try{data=await bodyJSON(req)}catch{send(res,400,{error:'Invalid request'});return true;}
-  const {kind,name,contentType,size,sha256}=data||{};
-  const ext=typeof name==='string'?name.toLowerCase().split('.').pop()||'':'';
-  if(!isMediaKindV2(kind)||typeof name!=='string'||name.length>240||name.length<1||/[\\/\x00-\x1f]/.test(name)||
-   typeof contentType!=='string'||!types[kind]?.[contentType]?.includes(ext)||
-   typeof size!=='number'||!Number.isSafeInteger(size)||size<=0||size>limits[kind]||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256)){
-   send(res,400,{error:'Unsupported file type or size'});return true;
-  }
-  if(desktop&&kind==='cover'){send(res,403,{error:'Desktop uploads cannot upload covers'});return true;}
-  // Serialize per-owner reservations across replicas. Only pending keys
-  // receive signed PUT URLs; verified keys are never writable by clients.
-  if(await rateLimitExceeded(pool,'upload-init',user.id,uploadLimits.initPerHour,60)){
-   send(res,429,{error:'Upload rate limit reached'});return true;
-  }
-  const db=await pool.connect();
-  let inserted!:DbQueryResultV2,objectKey!:string;
-  try{
-   await db.query('BEGIN');
-   await db.query('SELECT pg_advisory_xact_lock($1::bigint)',[user.id]);
-   const existing=await db.query("SELECT id FROM library_files WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='ready' LIMIT 1",[user.id,kind,sha256]);
-   if(existing.rows[0]){
-    await db.query('COMMIT');send(res,200,{id:existing.rows[0].id,reused:true});return true;
-   }
-   const pending=desktop?await db.query(`SELECT id,object_key FROM library_files
-    WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='pending'
-    AND content_type=$4 AND byte_size=$5 AND created_at>now()-interval '30 minutes'
-    ORDER BY id LIMIT 1`,[user.id,kind,sha256,contentType,size]):null;
-   if(pending?.rows[0]){
-    inserted=pending;
-    objectKey=decodePendingUploadRow({...pending.rows[0],kind,sha256,content_type:contentType,byte_size:size,status:'pending'},user.id).object_key;
-   }else{
-    const quota=await db.query(`SELECT
-     count(*) FILTER (WHERE status='pending' AND created_at>now()-interval '30 minutes')::int AS pending_count,
-     COALESCE(sum(byte_size) FILTER (WHERE status='ready' OR
-       (status='pending' AND created_at>now()-interval '30 minutes')),0)::text AS reserved_bytes
-     FROM library_files WHERE user_id=$1`,[user.id]);
-    const maxStoredBytes=await accountStorageQuota(db,user.id);
-    const count=Number(quota.rows[0]?.pending_count||0);
-    const reserved=Number(quota.rows[0]?.reserved_bytes||0);
-    if(count>=uploadLimits.maxPending||reserved+size>maxStoredBytes){
-     await db.query('ROLLBACK');
-     send(res,429,{error:'Account upload quota reached'});return true;
-    }
-    objectKey='staging/users/'+user.id+'/assets/'+kind+'/'+randomUUID()+'.'+ext;
-    inserted=await db.query("INSERT INTO library_files(user_id,kind,object_key,original_name,content_type,byte_size,status,sha256) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING id",[user.id,kind,objectKey,name,contentType,size,sha256]);
-   }
-   await db.query('COMMIT');
-  }catch(err){try{await db.query('ROLLBACK');}catch{}throw err;}
-  finally{db.release();}
-  try{
-   const uploadUrl=await signUrl(s3,new PutObjectCommand({Bucket:cfg.bucket,Key:objectKey,ContentType:contentType,ContentLength:size}),{expiresIn:300});
-   send(res,200,{id:inserted.rows[0].id,uploadUrl,expiresIn:300});
-  }catch(err){
-   if(!desktop)await pool.query("DELETE FROM library_files WHERE id=$1 AND user_id=$2 AND status='pending'",[inserted.rows[0].id,user.id]);
-   throw err;
-  }
-  return true;
+  const out=await initLibraryUploadV2({pool,s3,bucket:cfg.bucket,signUrl},user.id,data,{desktop});
+  send(res,out.status,out.data);return true;
  }
  if(req.method==='POST'&&segments.length===5&&segments[4]==='complete'&&/^\d+$/.test(segments[3])){
-  const id=segments[3];
-  if(desktop&&!validStoredFileId(id)){send(res,404,{error:'File not found'});return true;}
-  const q=await pool.query('SELECT id,kind,sha256,object_key,content_type,byte_size,status FROM library_files WHERE id=$1 AND user_id=$2',[id,user.id]);
-  const rawFile=q.rows[0];
-  if(!rawFile){send(res,404,{error:'File not found'});return true;}
-  if(desktop&&rawFile.kind!=='audio'&&rawFile.kind!=='stems'){
-   send(res,404,{error:'File not found'});return true;
-  }
-  if(rawFile.status==='ready'){
-   if(!validStoredFileId(rawFile.id))throw Error('Invalid ready upload metadata');
-   send(res,200,{ok:true,id:rawFile.id});return true;
-  }
-  if(rawFile.status!=='pending'){send(res,409,{error:'Invalid upload state'});return true;}
-  // Corrupt staging metadata must not acquire a completion lease or reach R2.
-  const file=decodePendingUploadRow(rawFile,user.id);
-  if(await rateLimitExceeded(pool,'upload-complete',user.id,uploadLimits.completePerHour,60)){
-   send(res,429,{error:'Upload completion rate limit reached'});return true;
-  }
-  const pending=await pool.query("SELECT created_at>now()-interval '30 minutes' AS valid FROM library_files WHERE id=$1 AND user_id=$2 AND status='pending'",[id,user.id]);
-  if(!pending.rows[0]?.valid){send(res,410,{error:'Upload expired; start a new upload'});return true;}
-  const leaseToken=await acquireCompletionLease(pool,id,user.id);
-  if(!leaseToken){
-   // The first request still owns the finalization. Do not make redundant R2
-   // HEAD, COPY or GET requests while it runs on another API replica.
-   const current=await pool.query('SELECT status FROM library_files WHERE id=$1 AND user_id=$2',[id,user.id]);
-   if(current.rows[0]?.status==='ready'){send(res,200,{ok:true,id:file.id});return true;}
-   send(res,409,{error:'Upload finalization in progress; retry shortly'});return true;
-  }
-  try{
-  const stagingKey=file.object_key;
-  const extension=stagingKey.split('.').pop();
-  const finalKey='users/'+user.id+'/assets/'+file.kind+'/verified/'+randomUUID()+'.'+extension;
-  const deleteObject=async (key:string):Promise<void>=>{
-   try{await s3.send(new DeleteObjectCommand({Bucket:cfg.bucket,Key:key}),{abortSignal:AbortSignal.timeout(15000)});}
-   catch(err){console.error('R2 cleanup deferred',redactSensitiveLogText(String((err as {message?:string}|null)?.message||'')));}
-  };
-  const lostLease=async()=>{
-   const current=await pool.query('SELECT status FROM library_files WHERE id=$1 AND user_id=$2',[id,user.id]);
-   if(current.rows[0]?.status==='ready')send(res,200,{ok:true,id:file.id});
-   else send(res,409,{error:'Upload finalization ownership changed; retry shortly'});
-   return true;
-  };
-  const rejectInvalid=async (error:string):Promise<boolean>=>{
-   // A former owner may be resuming after its lease expired. Only the current
-   // token may mark the row failed, and only then may staging be deleted.
-   const failed=await failPendingWithLease(pool,{fileId:id,ownerId:user.id,token:leaseToken});
-   if(!failed.rowCount)return lostLease();
-   await deleteObject(stagingKey);
-   send(res,422,{error});return true;
-  };
-  try{
-   const head=await s3.send(new HeadObjectCommand({Bucket:cfg.bucket,Key:stagingKey}),{abortSignal:AbortSignal.timeout(15000)});
-   if(Number(head.ContentLength)!==Number(file.byte_size)||head.ContentType!==file.content_type)
-    return await rejectInvalid('Uploaded file metadata did not match');
-   // Source-conditional copy must fail closed when HEAD lacks a usable ETag.
-   if(typeof head.ETag!=='string'||!head.ETag.trim())
-    throw new VerificationUnavailable('Storage ETag unavailable for conditional copy');
-   // Source can change while a signed PUT remains live. Copy with server
-   // credentials to a never-signed final key and verify FINAL bytes.
-   await s3.send(new CopyObjectCommand({
-    Bucket:cfg.bucket,Key:finalKey,CopySource:cfg.bucket+'/'+stagingKey,
-    CopySourceIfMatch:head.ETag
-   }),{abortSignal:AbortSignal.timeout(180000)});
-   await verifyUploadedObject({s3,bucket:cfg.bucket,key:finalKey,file});
-  }catch(err){
-   const failure=err as {name?:string;$metadata?:{httpStatusCode?:number};code?:string}|null;
-   await deleteObject(finalKey);
-   if(err instanceof InvalidMedia)return await rejectInvalid(err.message);
-   if(failure?.name==='NotFound'||failure?.$metadata?.httpStatusCode===404){
-    send(res,409,{error:'Upload not found in storage'});return true;
-   }
-   if(failure?.$metadata?.httpStatusCode===412){
-    send(res,409,{error:'Upload changed during verification; retry'});return true;
-   }
-   if(err instanceof VerificationUnavailable||failure?.name==='AbortError'){
-    send(res,503,{error:'Storage verification unavailable; retry'});return true;
-   }
-   throw err;
-  }
-  try{
-   const updated=await promoteReadyWithLease(pool,{
-    fileId:id,ownerId:user.id,finalKey,token:leaseToken
-   });
-   if(!updated.rowCount){
-    await deleteObject(finalKey);
-    const current=await pool.query('SELECT id,status FROM library_files WHERE id=$1 AND user_id=$2',[id,user.id]);
-    if(current.rows[0]?.status==='ready'){send(res,200,{ok:true,id:file.id});return true;}
-    send(res,409,{error:'Upload state changed; retry'});return true;
-   }
-  }catch(err){
-   if((err as {code?:string}|null)?.code==='23505'){
-    const existing=await pool.query("SELECT id FROM library_files WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='ready'",[user.id,file.kind,file.sha256]);
-    if(existing.rows[0]){
-     // The original lease may have expired while handling the 23505; never
-     // delete a newer finalizer's pending DB row or its staging object.
-     const discarded=await discardPendingWithLease(pool,{fileId:id,ownerId:user.id,token:leaseToken});
-     await deleteObject(finalKey);
-     if(!discarded.rowCount)return await lostLease();
-     await deleteObject(stagingKey);
-     send(res,200,{ok:true,id:existing.rows[0].id,reused:true});return true;
-    }
-   }
-   // A committed DB write with a lost response must retain its final object.
-   const current=await pool.query('SELECT object_key,status FROM library_files WHERE id=$1 AND user_id=$2',[id,user.id]);
-   if(current.rows[0]?.object_key!==finalKey)await deleteObject(finalKey);
-   throw err;
-  }
-  // Staging can be recreated by a still-live PUT but cannot affect READY.
-  await deleteObject(stagingKey);
-  send(res,200,{ok:true,id:file.id});return true;
-  }finally{
-   await releaseCompletionLease(pool,id,leaseToken);
-  }
+  const out=await completeLibraryUploadV2({pool,s3,bucket:cfg.bucket},user.id,segments[3],{desktop});
+  send(res,out.status,out.data);return true;
  }
  send(res,404,{error:'Not found'});return true;
+}
+
+type UploadResultV2={status:number;data:Record<string,unknown>};
+type UploadDepsV2={pool:TransactionPoolV2;s3:S3Client;bucket:string;signUrl?:typeof getSignedUrl};
+/**
+ * Per-owner budgets. The upload portal (T123) passes its own scopes so link
+ * senders never use up the owner's own upload rate limits.
+ */
+type UploadOptionsV2={desktop?:boolean;initScope?:string;completeScope?:string};
+const uploadResult=(status:number,data:Record<string,unknown>):UploadResultV2=>({status,data});
+
+/**
+ * Reserves a private staging key in the owner's account (owner quota) and
+ * signs one PUT for it. Shared by owner uploads and the T123 upload portal.
+ */
+export async function initLibraryUploadV2({pool,s3,bucket,signUrl=getSignedUrl}:UploadDepsV2,ownerId:number,data:Record<string,unknown>|null,
+ {desktop=false,initScope='upload-init'}:UploadOptionsV2={}):Promise<UploadResultV2>{
+ const {kind,name,contentType,size,sha256}=data||{};
+ const ext=typeof name==='string'?name.toLowerCase().split('.').pop()||'':'';
+ if(!isMediaKindV2(kind)||typeof name!=='string'||name.length>240||name.length<1||/[\\/\x00-\x1f]/.test(name)||
+  typeof contentType!=='string'||!types[kind]?.[contentType]?.includes(ext)||
+  typeof size!=='number'||!Number.isSafeInteger(size)||size<=0||size>limits[kind]||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256)){
+  return uploadResult(400,{error:'Unsupported file type or size'});
+ }
+ if(desktop&&kind==='cover')return uploadResult(403,{error:'Desktop uploads cannot upload covers'});
+ // Serialize per-owner reservations across replicas. Only pending keys
+ // receive signed PUT URLs; verified keys are never writable by clients.
+ if(await rateLimitExceeded(pool,initScope,ownerId,uploadLimits.initPerHour,60)){
+  return uploadResult(429,{error:'Upload rate limit reached'});
+ }
+ const db=await pool.connect();
+ let inserted!:DbQueryResultV2,objectKey!:string;
+ try{
+  await db.query('BEGIN');
+  await db.query('SELECT pg_advisory_xact_lock($1::bigint)',[ownerId]);
+  const existing=await db.query("SELECT id FROM library_files WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='ready' LIMIT 1",[ownerId,kind,sha256]);
+  if(existing.rows[0]){
+   await db.query('COMMIT');return uploadResult(200,{id:existing.rows[0].id,reused:true});
+  }
+  const pending=desktop?await db.query(`SELECT id,object_key FROM library_files
+   WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='pending'
+   AND content_type=$4 AND byte_size=$5 AND created_at>now()-interval '30 minutes'
+   ORDER BY id LIMIT 1`,[ownerId,kind,sha256,contentType,size]):null;
+  if(pending?.rows[0]){
+   inserted=pending;
+   objectKey=decodePendingUploadRow({...pending.rows[0],kind,sha256,content_type:contentType,byte_size:size,status:'pending'},ownerId).object_key;
+  }else{
+   const quota=await db.query(`SELECT
+    count(*) FILTER (WHERE status='pending' AND created_at>now()-interval '30 minutes')::int AS pending_count,
+    COALESCE(sum(byte_size) FILTER (WHERE status='ready' OR
+      (status='pending' AND created_at>now()-interval '30 minutes')),0)::text AS reserved_bytes
+    FROM library_files WHERE user_id=$1`,[ownerId]);
+   const maxStoredBytes=await accountStorageQuota(db,ownerId);
+   const count=Number(quota.rows[0]?.pending_count||0);
+   const reserved=Number(quota.rows[0]?.reserved_bytes||0);
+   if(count>=uploadLimits.maxPending||reserved+size>maxStoredBytes){
+    await db.query('ROLLBACK');
+    return uploadResult(429,{error:'Account upload quota reached'});
+   }
+   objectKey='staging/users/'+ownerId+'/assets/'+kind+'/'+randomUUID()+'.'+ext;
+   inserted=await db.query("INSERT INTO library_files(user_id,kind,object_key,original_name,content_type,byte_size,status,sha256) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING id",[ownerId,kind,objectKey,name,contentType,size,sha256]);
+  }
+  await db.query('COMMIT');
+ }catch(err){try{await db.query('ROLLBACK');}catch{}throw err;}
+ finally{db.release();}
+ try{
+  const uploadUrl=await signUrl(s3,new PutObjectCommand({Bucket:bucket,Key:objectKey,ContentType:contentType,ContentLength:size}),{expiresIn:300});
+  return uploadResult(200,{id:inserted.rows[0].id,uploadUrl,expiresIn:300});
+ }catch(err){
+  if(!desktop)await pool.query("DELETE FROM library_files WHERE id=$1 AND user_id=$2 AND status='pending'",[inserted.rows[0].id,ownerId]);
+  throw err;
+ }
+}
+
+/**
+ * Verifies a staged upload of the owner (size, type, magic bytes) and promotes
+ * it to a never-signed final key. Shared by owner uploads and the T123 portal.
+ */
+export async function completeLibraryUploadV2({pool,s3,bucket}:UploadDepsV2,ownerId:number,id:string,
+ {desktop=false,completeScope='upload-complete'}:UploadOptionsV2={}):Promise<UploadResultV2>{
+ const send=(status:number,data:Record<string,unknown>)=>uploadResult(status,data);
+ if(desktop&&!validStoredFileId(id))return send(404,{error:'File not found'});
+ const q=await pool.query('SELECT id,kind,sha256,object_key,content_type,byte_size,status FROM library_files WHERE id=$1 AND user_id=$2',[id,ownerId]);
+ const rawFile=q.rows[0];
+ if(!rawFile)return send(404,{error:'File not found'});
+ if(desktop&&rawFile.kind!=='audio'&&rawFile.kind!=='stems')return send(404,{error:'File not found'});
+ if(rawFile.status==='ready'){
+  if(!validStoredFileId(rawFile.id))throw Error('Invalid ready upload metadata');
+  return send(200,{ok:true,id:rawFile.id});
+ }
+ if(rawFile.status!=='pending')return send(409,{error:'Invalid upload state'});
+ // Corrupt staging metadata must not acquire a completion lease or reach R2.
+ const file=decodePendingUploadRow(rawFile,ownerId);
+ if(await rateLimitExceeded(pool,completeScope,ownerId,uploadLimits.completePerHour,60)){
+  return send(429,{error:'Upload completion rate limit reached'});
+ }
+ const pending=await pool.query("SELECT created_at>now()-interval '30 minutes' AS valid FROM library_files WHERE id=$1 AND user_id=$2 AND status='pending'",[id,ownerId]);
+ if(!pending.rows[0]?.valid)return send(410,{error:'Upload expired; start a new upload'});
+ const leaseToken=await acquireCompletionLease(pool,id,ownerId);
+ if(!leaseToken){
+  // The first request still owns the finalization. Do not make redundant R2
+  // HEAD, COPY or GET requests while it runs on another API replica.
+  const current=await pool.query('SELECT status FROM library_files WHERE id=$1 AND user_id=$2',[id,ownerId]);
+  if(current.rows[0]?.status==='ready')return send(200,{ok:true,id:file.id});
+  return send(409,{error:'Upload finalization in progress; retry shortly'});
+ }
+ try{
+ const stagingKey=file.object_key;
+ const extension=stagingKey.split('.').pop();
+ const finalKey='users/'+ownerId+'/assets/'+file.kind+'/verified/'+randomUUID()+'.'+extension;
+ const deleteObject=async (key:string):Promise<void>=>{
+  try{await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(15000)});}
+  catch(err){console.error('R2 cleanup deferred',redactSensitiveLogText(String((err as {message?:string}|null)?.message||'')));}
+ };
+ const lostLease=async():Promise<UploadResultV2>=>{
+  const current=await pool.query('SELECT status FROM library_files WHERE id=$1 AND user_id=$2',[id,ownerId]);
+  if(current.rows[0]?.status==='ready')return send(200,{ok:true,id:file.id});
+  return send(409,{error:'Upload finalization ownership changed; retry shortly'});
+ };
+ const rejectInvalid=async (error:string):Promise<UploadResultV2>=>{
+  // A former owner may be resuming after its lease expired. Only the current
+  // token may mark the row failed, and only then may staging be deleted.
+  const failed=await failPendingWithLease(pool,{fileId:id,ownerId,token:leaseToken});
+  if(!failed.rowCount)return lostLease();
+  await deleteObject(stagingKey);
+  return send(422,{error});
+ };
+ try{
+  const head=await s3.send(new HeadObjectCommand({Bucket:bucket,Key:stagingKey}),{abortSignal:AbortSignal.timeout(15000)});
+  if(Number(head.ContentLength)!==Number(file.byte_size)||head.ContentType!==file.content_type)
+   return await rejectInvalid('Uploaded file metadata did not match');
+  // Source-conditional copy must fail closed when HEAD lacks a usable ETag.
+  if(typeof head.ETag!=='string'||!head.ETag.trim())
+   throw new VerificationUnavailable('Storage ETag unavailable for conditional copy');
+  // Source can change while a signed PUT remains live. Copy with server
+  // credentials to a never-signed final key and verify FINAL bytes.
+  await s3.send(new CopyObjectCommand({
+   Bucket:bucket,Key:finalKey,CopySource:bucket+'/'+stagingKey,
+   CopySourceIfMatch:head.ETag
+  }),{abortSignal:AbortSignal.timeout(180000)});
+  await verifyUploadedObject({s3,bucket,key:finalKey,file});
+ }catch(err){
+  const failure=err as {name?:string;$metadata?:{httpStatusCode?:number};code?:string}|null;
+  await deleteObject(finalKey);
+  if(err instanceof InvalidMedia)return await rejectInvalid(err.message);
+  if(failure?.name==='NotFound'||failure?.$metadata?.httpStatusCode===404)return send(409,{error:'Upload not found in storage'});
+  if(failure?.$metadata?.httpStatusCode===412)return send(409,{error:'Upload changed during verification; retry'});
+  if(err instanceof VerificationUnavailable||failure?.name==='AbortError')return send(503,{error:'Storage verification unavailable; retry'});
+  throw err;
+ }
+ try{
+  const updated=await promoteReadyWithLease(pool,{
+   fileId:id,ownerId,finalKey,token:leaseToken
+  });
+  if(!updated.rowCount){
+   await deleteObject(finalKey);
+   const current=await pool.query('SELECT id,status FROM library_files WHERE id=$1 AND user_id=$2',[id,ownerId]);
+   if(current.rows[0]?.status==='ready')return send(200,{ok:true,id:file.id});
+   return send(409,{error:'Upload state changed; retry'});
+  }
+ }catch(err){
+  if((err as {code?:string}|null)?.code==='23505'){
+   const existing=await pool.query("SELECT id FROM library_files WHERE user_id=$1 AND kind=$2 AND sha256=$3 AND status='ready'",[ownerId,file.kind,file.sha256]);
+   if(existing.rows[0]){
+    // The original lease may have expired while handling the 23505; never
+    // delete a newer finalizer's pending DB row or its staging object.
+    const discarded=await discardPendingWithLease(pool,{fileId:id,ownerId,token:leaseToken});
+    await deleteObject(finalKey);
+    if(!discarded.rowCount)return await lostLease();
+    await deleteObject(stagingKey);
+    return send(200,{ok:true,id:existing.rows[0].id,reused:true});
+   }
+  }
+  // A committed DB write with a lost response must retain its final object.
+  const current=await pool.query('SELECT object_key,status FROM library_files WHERE id=$1 AND user_id=$2',[id,ownerId]);
+  if(current.rows[0]?.object_key!==finalKey)await deleteObject(finalKey);
+  throw err;
+ }
+ // Staging can be recreated by a still-live PUT but cannot affect READY.
+ await deleteObject(stagingKey);
+ return send(200,{ok:true,id:file.id});
+ }finally{
+  await releaseCompletionLease(pool,id,leaseToken);
+ }
 }
