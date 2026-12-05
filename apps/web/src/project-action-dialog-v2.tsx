@@ -7,8 +7,8 @@ import {GlassDialogOverlayV2,GlassDialogSurfaceV2,GlassFileInputV2} from './glas
 import ProjectCoverV2 from './project-cover-v2';
 import {Check,Plus} from 'lucide-react';
 
-export type ContextProject={kind:'beat'|'pack';id:string;title:string;cover_file_id?:number|null};
-export type ProjectAction='add'|'rename'|'cover'|'stems'|'delete';
+export type ContextProject={kind:'beat'|'pack';id:string;title:string;cover_file_id?:number|null;cover_style?:unknown;author?:string|null};
+export type ProjectAction='add'|'folder'|'edit'|'share'|'versions'|'rename'|'cover'|'stems'|'delete';
 export type ChangedProject={action:ProjectAction;source:ContextProject;title?:string;coverFileId?:number|null;targetPackId?:string;newPackId?:string};
 type PackOption={id:string;title:string;track_count:number;cover_file_id?:number|null};
 const api=import.meta.env.VITE_API_URL;
@@ -23,7 +23,7 @@ async function jsonRequest(path:string,method:string,body?:unknown){
  if(!response.ok)throw Error(data.error||'Unable to update project');
  return data;
 }
-async function sendCover(file:File){
+export async function sendCover(file:File){
  const extension=file.name.toLowerCase().split('.').pop();
  const allowed:Record<string,string[]>={'image/jpeg':['jpg','jpeg'],'image/png':['png'],'image/webp':['webp']};
  if(!allowed[file.type]?.includes(extension||''))throw Error('Use a JPG, PNG or WebP image with the matching file extension');

@@ -34,9 +34,11 @@ test('T095 target artwork blurs with a muted gray Plus, never a border, label or
 test('T094 drag uses native ghost and long-press touch preview without blocking scrolling',()=>{
  assert.match(card,/draggable=\{merge.draggable\}/);
  assert.match(card,/onDragStart=\{merge.onDragStart\}/);
- assert.match(card,/onDragOver=\{merge.onDragOver\}/);
- assert.match(card,/onDragLeave=\{merge.onDragLeave\}/);
- assert.match(card,/onDrop=\{merge.onDrop\}/);
+ // T121: computer files go to onFileDrop (new version); card merges still reach merge.*.
+ assert.match(card,/onDragOver=\{event=>\{if\(fileDrag\(event\)\)\{[^}]*\}merge\.onDragOver\(event\)\}\}/);
+ assert.match(card,/merge\.onDragLeave\(event\)\}\}/);
+ assert.match(card,/onDrop=\{event=>\{if\(fileDrag\(event\)\)\{[^}]*\}merge\.onDrop\(event\)\}\}/);
+ assert.match(card,/const fileDrag=\(event:React\.DragEvent\)=>Boolean\(onFileDrop\)&&Array\.from\(event\.dataTransfer\.types\)\.includes\('Files'\)/);
  assert.match(card,/onDragEnd=\{merge.onDragEnd\}/);
  assert.match(card,/onTouchStart=\{merge.onTouchStart\}/);
  assert.match(drag,/event.dataTransfer.setDragImage\(source,source.clientWidth\/2,source.clientHeight\/2\)/);

@@ -1,7 +1,7 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search} from 'lucide-react';
 import './library-items-v2.css';
 import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
 import PlayerDockV2 from './player-dock-v2';
@@ -24,6 +24,11 @@ import {downloadOwnedProjectV2,downloadOwnedSelectionV2} from './owner-download-
 import {useHomeMultiSelectionV2,type HomeSelectionProjectV2,type MultiActionV2} from './home-multi-selection-v2';
 import {appendDistinctQueueV2,upcomingQueueV2,queueTrackKeyV2,nextQueueTrackV2,nextPreviewQueueTrackV2,tracksFromPlayableProjectV2,type PlaybackQueueTrackV2} from './playback-queue-v2';
 import ProjectActionDialogV2,{type ContextProject,type ProjectAction,type ChangedProject} from './project-action-dialog-v2';
+import ProjectEditDialogV2,{type EditProjectV2,type EditResultV2} from './project-edit-dialog-v2';
+import SharePanelV2,{type ShareProjectV2} from './share-panel-v2';
+import FolderPickerV2,{type FolderTargetV2} from './folder-picker-v2';
+import BeatVersionsV2,{isVersionAudioFileV2,type VersionBeatV2} from './beat-versions-v2';
+import BeatWaveToolsV2,{useAudioLoopV2,type AudioLoopV2} from './beat-wave-tools-v2';
 import {findOwnProjectV2,OwnedPackCacheV2} from './owned-pack-cache-v2';
 import {addFilesToOwnedPack,isAudioFileDrag} from './pack-drop-upload-v2';
 import PackTrackListV2 from './pack-track-list-v2';
@@ -34,7 +39,9 @@ const recordTurnSeconds=75;
 type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
-export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
+/** Case- and accent-insensitive key for the Home search. */
+export const homeSearchKeyV2=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility,activeFolder:folderProp,onActiveFolder,onFolders}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void;activeFolder?:string|null;onActiveFolder?:(id:string|null)=>void;onFolders?:(folders:{id:string;title:string;count:number}[])=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -85,18 +92,39 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [contextBeat,setContextBeat]=useState<{beat:BeatItem;x:number;y:number;packId?:string}|null>(null);
  const [contextPack,setContextPack]=useState<{pack:PackItem;x:number;y:number}|null>(null);
  const [actionDialog,setActionDialog]=useState<{project:ContextProject;action:ProjectAction}|null>(null);
+ const [editProject,setEditProject]=useState<EditProjectV2|null>(null);
+ const [shareProject,setShareProject]=useState<ShareProjectV2|null>(null);
+ const [folderPicker,setFolderPicker]=useState<FolderTargetV2|null>(null);
+ const [versionBeat,setVersionBeat]=useState<VersionBeatV2|null>(null);
+ // The workspace sidebar can own the folder filter (T121); Home alone keeps its own.
+ const [ownFolder,setOwnFolder]=useState<string|null>(null);
+ const activeFolder=folderProp!==undefined?folderProp:ownFolder;
+ const setActiveFolder=onActiveFolder??setOwnFolder;
+ const [homeQuery,setHomeQuery]=useState('');
+ const homeSearch=useRef<HTMLInputElement|null>(null);
+ const [folderForm,setFolderForm]=useState(false);
+ const [folderName,setFolderName]=useState('');
+ const [folderBusy,setFolderBusy]=useState(false);
  // A hidden, persistent Library must not retain another viewer's open metadata panels.
  useEffect(()=>{
   packRequest.current?.abort();
   setOpenedPack(null);setOpenedTracks([]);setOpenedBeat(null);
   setContextBeat(null);setContextPack(null);setActionDialog(null);
+  setEditProject(null);setShareProject(null);
+  setFolderPicker(null);setActiveFolder(null);setHomeQuery('');
+  setVersionBeat(null);
   detailRequest.current?.abort();setDetailOrigin(null);setDetailPending(false);setDetailError('');
   // Account switching must clear old private audio and queue state.
   audioRef.current?.pause();setCurrent(null);setQueue([]);setPlaying(false);
   setActivePackId(null);setPopup(null);setPlayerError('');
  },[userId]);
  const showProjectAction=(action:ProjectAction,project:ContextProject)=>{
-  setContextBeat(null);setContextPack(null);setActionDialog({action,project});
+  setContextBeat(null);setContextPack(null);
+  if(action==='edit'){setEditProject({kind:project.kind,id:project.id,title:project.title,cover_file_id:project.cover_file_id??null,cover_style:project.cover_style,author:project.author??null});return;}
+  if(action==='share'){setShareProject({kind:project.kind,id:project.id,title:project.title});return;}
+  if(action==='folder'){setFolderPicker({kind:project.kind,id:project.id,title:project.title});return;}
+  if(action==='versions'){setVersionBeat({id:project.id,title:project.title});return;}
+  setActionDialog({action,project});
  };
  const onProjectChanged=(change:ChangedProject)=>{
   ownPackCache.current.clear();
@@ -135,6 +163,21 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    }
   }
   setActionDialog(null);
+ };
+ const onProjectEdited=(source:EditProjectV2,result:EditResultV2)=>{
+  ownPackCache.current.clear();
+  const {title,coverFileId,coverStyle}=result;
+  if(source.kind==='beat'){
+   setCurrent(previous=>previous?.id===source.id&&previous.owner_id===userId?{...previous,title,cover_file_id:coverFileId,cover_style:coverStyle}:previous);
+   setQueue(previous=>previous.map(item=>item.id===source.id&&item.owner_id===userId?{...item,title,cover_file_id:coverFileId,cover_style:coverStyle}:item));
+   setOpenedBeat(previous=>previous?.id===source.id?{...previous,title,cover_file_id:coverFileId,cover_style:coverStyle}:previous);
+   setOpenedTracks(previous=>previous.map(item=>item.id===source.id?{...item,title,cover_file_id:coverFileId,cover_style:coverStyle}:item));
+  }else{
+   setOpenedPack(previous=>previous?.id===source.id?{...previous,title,cover_file_id:coverFileId,cover_style:coverStyle}:previous);
+   setCurrent(previous=>previous?.queue_pack_id===source.id&&previous.owner_id===userId?{...previous,queue_pack_cover_file_id:coverFileId}:previous);
+   setQueue(previous=>previous.map(item=>item.queue_pack_id===source.id&&item.owner_id===userId?{...item,queue_pack_cover_file_id:coverFileId}:item));
+  }
+  setEditProject(null);
  };
  const showBeatMenu=(event:React.MouseEvent,beat:BeatItem,packId?:string)=>{
   event.preventDefault();event.stopPropagation();
@@ -299,6 +342,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{if(audioRef.current){audioRef.current.volume=volume;audioRef.current.muted=muted}},[volume,muted,current?.id]);
  useEffect(()=>{if(!popup)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setPopup(null)};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[popup]);
  const audioRef=useRef<HTMLAudioElement|null>(null);
+ // T121: A-B loop of the playing track (set on the beat's waveform). A new track clears it.
+ const [audioLoop,setAudioLoop]=useState<AudioLoopV2|null>(null);
+ useEffect(()=>{setAudioLoop(previous=>previous&&previous.key!==currentTrackKey?null:previous)},[currentTrackKey]);
+ useAudioLoopV2(audioRef,audioLoop,currentTrackKey);
  const playerSurfaces=useRef<HTMLDivElement|null>(null);
  useLayoutEffect(()=>{
   const audio=audioRef.current;
@@ -511,9 +558,60 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  },[userId,libraryRevision]);
  const visibleData=loadedViewerId===Number(userId)?data:{beats:[],packs:[]};
  const standaloneBeats=visibleData.beats.filter(b=>b.library_visible!==false);
+ const folders=visibleData.folders??[];
+ const inFolder=(item:{folder_ids?:string[]})=>!activeFolder||Boolean(item.folder_ids?.includes(activeFolder));
+ // Home search (T121): this library only — beats, packs and folders by name.
+ const query=homeSearchKeyV2(homeQuery);
+ const matches=(title:string)=>!query||homeSearchKeyV2(title).includes(query);
+ const shownPacks=visibleData.packs.filter(item=>inFolder(item)&&matches(item.title));
+ const shownBeats=standaloneBeats.filter(item=>inFolder(item)&&matches(item.title));
+ const shownFolders=folders.filter(folder=>matches(folder.title)||folder.id===activeFolder);
+ const folderSize=(folderId:string)=>[...visibleData.packs,...standaloneBeats].filter(item=>item.folder_ids?.includes(folderId)).length;
+ const folderSummary=JSON.stringify(folders.map(folder=>[folder.id,folder.title,folderSize(folder.id)]));
+ useEffect(()=>{if(loadedViewerId===Number(userId))onFolders?.(JSON.parse(folderSummary).map(([id,title,count]:[string,string,number])=>({id,title,count})));},[folderSummary,loadedViewerId,userId,onFolders]);
+ useEffect(()=>{
+  if(!active)return;
+  const focus=(event:KeyboardEvent)=>{
+   const target=event.target as HTMLElement|null;
+   if(event.key!=='/'||event.metaKey||event.ctrlKey||event.altKey||target?.closest('input,textarea,select,[contenteditable=true]'))return;
+   event.preventDefault();homeSearch.current?.focus();
+  };
+  document.addEventListener('keydown',focus);
+  return()=>document.removeEventListener('keydown',focus);
+ },[active]);
  // Warm the first standalone waveform while the user browses the Library.
  useEffect(()=>{const first=visibleData.beats.find(b=>b.library_visible!==false);if(first&&userId)void loadWaveform(first.audio_file_id,userId).catch(()=>{})},[data.beats,loadedViewerId,userId]);
  const empty=!standaloneBeats.length&&!visibleData.packs.length;
+ const folderRequest=async(path:string,method:string,body?:unknown)=>{
+  if(!api)throw Error('API is not configured');
+  const response=await fetch(api+path,{method,credentials:'include',cache:'no-store',
+   ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(payload.error||'Unable to update folder');
+ };
+ const createFolder=async(event:React.FormEvent)=>{
+  event.preventDefault();
+  const title=folderName.trim();
+  if(!title||folderBusy)return;
+  setFolderBusy(true);setActionError('');
+  try{await folderRequest('/api/library/folders','POST',{title});setFolderName('');setFolderForm(false);notifyV2DataChanged(['library'],userId);}
+  catch(error){setActionError(error instanceof Error?error.message:'Unable to create folder');}
+  finally{setFolderBusy(false);}
+ };
+ const deleteFolder=async(folder:{id:string;title:string})=>{
+  if(folderBusy)return;
+  setFolderBusy(true);setActionError('');
+  try{await folderRequest('/api/library/folders/'+folder.id,'DELETE');if(activeFolder===folder.id)setActiveFolder(null);notifyV2DataChanged(['library'],userId);}
+  catch(error){setActionError(error instanceof Error?error.message:'Unable to delete folder');}
+  finally{setFolderBusy(false);}
+ };
+ const removeFromFolder=async(kind:'beat'|'pack',id:string)=>{
+  if(!activeFolder||folderBusy)return;
+  setFolderBusy(true);setActionError('');
+  try{await folderRequest('/api/library/folders/'+activeFolder+'/items/'+kind+'/'+id,'DELETE');notifyV2DataChanged(['library'],userId);}
+  catch(error){setActionError(error instanceof Error?error.message:'Unable to remove from folder');}
+  finally{setFolderBusy(false);}
+ };
  const closeProjectDetails=()=>{
   packUploadRef.current?.abort();setPackDragging(false);
   detailRequest.current?.abort();packRequest.current?.abort();
@@ -651,13 +749,17 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onHomeVisibility={beat.owner_id===userId&&(position.packId?homeVisibility(beat)===false:beat.pack_count>0)?()=>void setHomeVisibility(beat,Boolean(position.packId)):undefined}
   homeVisible={homeVisibility(beat)}
   onRemoveFromPack={position.packId===openedPack?.id&&canEditOpenedPack&&!packBusy&&openedTracks.some(item=>item.id===beat.id)?()=>void removeBeatFromOpenedPack(beat):undefined}
+  onRemoveFromFolder={beat.owner_id===userId&&activeFolder&&!folderBusy?()=>void removeFromFolder('beat',beat.id):undefined}
   onAction={action=>{
    if(beat.owner_id!==userId)return;
    showProjectAction(action,{...beat,kind:'beat'});
   }}/>;
  const beatAuthor=useProjectAuthorV2(openedBeat?.owner_id,userId,viewerName);
  const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} author={beatAuthor}
-  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}/>;
+  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}
+  tools={openedIsCurrent&&current&&currentTrackKey?<BeatWaveToolsV2 key={currentTrackKey} beat={{id:current.id,title:current.title,owner_id:current.owner_id??userId??0,audio_file_id:current.audio_file_id}}
+   trackKey={currentTrackKey} owner={Boolean(userId)&&(current.owner_id??userId)===userId} viewerId={userId} bars={waveBars} elapsed={elapsed} duration={duration}
+   audioRef={audioRef} loop={audioLoop} onLoop={setAudioLoop}/>:null}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
@@ -666,16 +768,16 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
       <button type="button" className="library-pack-back" aria-label={detailOrigin==='profile'?'Back to Profile':'Back to Home'} onClick={closeProjectDetails}><ChevronLeft size={20}/></button>
        <div className="v2-pack-copy-link">
         {userId&&openedPack.owner_id!==userId&&<button type="button" className="library-settings onece-profile-nav-copy" aria-label={saved.has(savedProjectKeyV2(openedPack.owner_id,'pack',openedPack.id))?'Unsave pack':'Save pack'} title={saved.has(savedProjectKeyV2(openedPack.owner_id,'pack',openedPack.id))?'Unsave pack':'Save pack'} disabled={flagsStatus!=='ready'} onClick={()=>{setActionError('');void toggleSaved(openedPack.owner_id,'pack',openedPack.id).catch(error=>setActionError(error instanceof Error?error.message:'Unable to save pack'));}}><Bookmark size={22} fill={saved.has(savedProjectKeyV2(openedPack.owner_id,'pack',openedPack.id))?'currentColor':'none'}/></button>}
-        <button type="button" className="library-settings onece-profile-nav-copy" aria-label="Copy pack link" title="Copy pack link" onClick={()=>void copyOpenedPackLink(openedPack)}><CopyLinkIconV2 size={22}/></button>
+        <button type="button" className="library-settings onece-profile-nav-copy" aria-label="Copy pack link" title="Copy pack link" onClick={()=>{if(openedPack.owner_id===userId)setShareProject({kind:'pack',id:openedPack.id,title:openedPack.title});else void copyOpenedPackLink(openedPack);}}><CopyLinkIconV2 size={22}/></button>
         {packCopyStatus?.packId===openedPack.id&&<span className="onece-profile-copy-status" role="status">{packCopyStatus.message}</span>}
        </div>
        <div className={'library-pack-cover beat-art-0 v2-pack-sleeve'+(activePackId===openedPack.id&&current?.owner_id===openedPack.owner_id?' is-current':'')+(activePackId===openedPack.id&&current?.owner_id===openedPack.owner_id&&playing?' is-playing':'')+(canEditOpenedPack?' is-editable':'')}>
         <span className="v2-pack-sleeve-record" aria-hidden="true"><span className="v2-pack-sleeve-vinyl"/></span>
-        <ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover" fallbackPackLogo/>
-        {canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit" aria-label={'Change pack cover: '+openedPack.title} title="Change pack cover" onClick={()=>showProjectAction('cover',{...openedPack,kind:'pack'})}/>}
+        <ProjectCoverV2 ownerId={openedPack.owner_id} fileId={openedPack.cover_file_id} title={openedPack.title} className="v2-item-cover" fallbackPackLogo coverStyle={openedPack.cover_style} kind="pack" projectId={openedPack.id}/>
+        {canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit" aria-label={'Edit pack: '+openedPack.title} title="Edit pack" onClick={()=>showProjectAction('edit',{...openedPack,kind:'pack'})}/>}
        </div>
        <div className="v2-pack-right" role="region" aria-label="Pack tracks" tabIndex={0}>
-       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Rename pack: '+openedPack.title} title="Rename pack" onClick={()=>showProjectAction('rename',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p className="v2-pack-metadata">{packMetadata.author&&<><span>{packMetadata.author}</span><span aria-hidden="true"> · </span></>}<span>{packLoading?openedPack.track_count:openedTracks.length} {(packLoading?openedPack.track_count:openedTracks.length)===1?'track':'tracks'}</span><span aria-hidden="true"> · </span><span title={packMetadata.duration===null?'Total duration unavailable':'Total duration'}>{packMetadata.duration??'—:—'}</span></p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id,openedPack.cover_file_id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" aria-label="Add tracks to pack" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
+       <header className="library-pack-info"><div className="library-pack-title-row"><div className="library-pack-title-block"><h2>{canEditOpenedPack?<button type="button" className="v2-pack-title-edit" aria-label={'Edit pack: '+openedPack.title} title="Edit pack" onClick={()=>showProjectAction('edit',{...openedPack,kind:'pack'})}>{openedPack.title}</button>:openedPack.title}</h2><p className="v2-pack-metadata">{packMetadata.author&&<><span>{packMetadata.author}</span><span aria-hidden="true"> · </span></>}<span>{packLoading?openedPack.track_count:openedTracks.length} {(packLoading?openedPack.track_count:openedTracks.length)===1?'track':'tracks'}</span><span aria-hidden="true"> · </span><span title={packMetadata.duration===null?'Total duration unavailable':'Total duration'}>{packMetadata.duration??'—:—'}</span></p></div><div className="library-pack-play-controls"><button type="button" className="library-pack-shuffle" aria-label="Shuffle pack" onClick={()=>{if(openedTracks.length){const mixed=[...openedTracks].sort(()=>Math.random()-.5);choose(mixed[0],mixed,openedPack.id,openedPack.cover_file_id)}}}><Shuffle size={19}/></button><button type="button" className="library-pack-play" aria-label={(activePackId===openedPack.id&&playing?'Pause ':'Play ')+openedPack.title} onClick={()=>playPack(openedPack)}>{activePackId===openedPack.id&&playing?<Pause/>:<Play/>}</button></div></div><button type="button" className="library-pack-add" aria-label="Add tracks to pack" disabled={!canEditOpenedPack||Boolean(packBusy)} onClick={()=>packFileInput.current?.click()}><span>+</span><span>Add tracks</span></button>
         {packOrderPending&&<p className="v2-library-status" role="status">Saving track order…</p>}
         {packOrderError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packOrderError.message}</p>}
         {packRemoveError?.packId===openedPack.id&&<p className="v2-library-status" role="alert">{packRemoveError.message}</p>}
@@ -699,7 +801,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const homePackPage=Boolean(active&&detailOrigin==='home'&&openedPack);
  useEffect(()=>{onHomePackVisibility?.(homePackPage);return()=>onHomePackVisibility?.(false)},[homePackPage,onHomePackVisibility]);
  const multiViewer=useRef(userId);multiViewer.current=userId;
- const multiProjects:HomeSelectionProjectV2[]=[...visibleData.packs.map(p=>({...p,kind:'pack' as const})),...standaloneBeats.map(b=>({...b,kind:'beat' as const}))];
+ const multiProjects:HomeSelectionProjectV2[]=[...shownPacks.map(p=>({...p,kind:'pack' as const})),...shownBeats.map(b=>({...b,kind:'beat' as const}))];
  const loadMultiTracks=async(projects:HomeSelectionProjectV2[],signal:AbortSignal)=>{
   const beats:BeatItem[]=[];
   for(const project of projects){
@@ -754,12 +856,32 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents" ref={multi.grid} {...multi.handlers}>
+     <div className="v2-home-search" role="search">
+      <Search size={16} aria-hidden="true"/>
+      <input ref={homeSearch} type="search" aria-label="Search your beats, packs and folders" placeholder="Search your beats, packs and folders" maxLength={120}
+       value={homeQuery} onChange={event=>setHomeQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'&&homeQuery){event.stopPropagation();setHomeQuery('');}}}/>
+      {homeQuery?<button type="button" aria-label="Clear search" onClick={()=>{setHomeQuery('');homeSearch.current?.focus();}}><X size={15}/></button>:<kbd aria-hidden="true">/</kbd>}
+     </div>
+     <div className="v2-folder-strip" role="navigation" aria-label="Folders">
+      <button type="button" className={'v2-folder-chip'+(!activeFolder?' is-on':'')} aria-pressed={!activeFolder} onClick={()=>setActiveFolder(null)}>All</button>
+      {shownFolders.map(folder=><span className={'v2-folder-chip-wrap'+(activeFolder===folder.id?' is-on':'')} key={folder.id}>
+       <button type="button" className="v2-folder-chip" aria-pressed={activeFolder===folder.id} onClick={()=>setActiveFolder(folder.id)}>{folder.title}<small>{folderSize(folder.id)}</small></button>
+       <button type="button" className="v2-folder-chip-remove" aria-label={'Delete folder '+folder.title} title="Delete folder" disabled={folderBusy} onClick={()=>void deleteFolder(folder)}>×</button>
+      </span>)}
+      {folderForm?<form className="v2-folder-form" onSubmit={event=>void createFolder(event)}>
+       <input autoFocus aria-label="Folder name" maxLength={80} value={folderName} disabled={folderBusy} placeholder="Folder name" onChange={event=>setFolderName(event.target.value)}/>
+       <button type="submit" disabled={folderBusy||!folderName.trim()}>Create</button>
+       <button type="button" aria-label="Cancel new folder" onClick={()=>{setFolderForm(false);setFolderName('')}}>×</button>
+      </form>:<button type="button" className="v2-folder-new" onClick={()=>setFolderForm(true)}>+ New folder</button>}
+     </div>
     {multi.count>0&&<p className="v2-multi-count" role="status"><strong>{multi.count}</strong>{' '}<span>selected</span></p>}
+    {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{query?'Nothing in your library matches “'+homeQuery.trim()+'”.':'This folder is empty. Use “Add to folder” on a beat or pack.'}</p>}
     <div className="beat-pack-grid">
-     {visibleData.packs.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
+     {shownPacks.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
-     {standaloneBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className={"beat-single-card"+(multi.dropTarget==='beat:'+b.id?" v2-multi-drop-target":"")} selected={multi.selected.has('beat:'+b.id)} project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} mergeEnabled={Boolean(active&&userId)} playing={current?.id===b.id&&playing} spinning={!!current&&current.id===b.id&&(current.owner_id??userId)===(b.owner_id??userId)}
+     {shownBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className={"beat-single-card"+(multi.dropTarget==='beat:'+b.id?" v2-multi-drop-target":"")} selected={multi.selected.has('beat:'+b.id)} project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} mergeEnabled={Boolean(active&&userId)} playing={current?.id===b.id&&playing} spinning={!!current&&current.id===b.id&&(current.owner_id??userId)===(b.owner_id??userId)}
        onContextMenu={e=>showBeatMenu(e,b)} onOpen={()=>{setDetailOrigin('home');setOpenedPack(null);setOpenedBeat(b)}} onPlay={()=>choose(b,[b])}
+       onFileDrop={b.owner_id===userId?file=>{if(isVersionAudioFileV2(file))setVersionBeat({id:b.id,title:b.title,version:b.version,file});else setActionError('Drop an MP3 or WAV file to add a version');}:undefined}
        onPointerEnter={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}
        onFocusCapture={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}/>)}
     </div>
@@ -773,12 +895,17 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
     {detailPending?<p role="status">Loading project…</p>:<p role="alert">{detailError}</p>}
    </div>
   </div>,document.body)}
- {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id,pack.cover_file_id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id,queue_pack_cover_file_id:pack.cover_file_id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
+ {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id,pack.cover_file_id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id,queue_pack_cover_file_id:pack.cover_file_id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onRemoveFromFolder={activeFolder&&!folderBusy?()=>void removeFromFolder('pack',contextPack.pack.id):undefined} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
  {contextBeat&&renderBeatActions(contextBeat.beat,contextBeat)}
  {actionDialog&&<ProjectActionDialogV2
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}
   project={actionDialog.project} action={actionDialog.action} packs={visibleData.packs} userId={userId}
   onClose={()=>setActionDialog(null)} onChanged={onProjectChanged}/>}
+ {editProject&&<ProjectEditDialogV2 project={editProject} userId={userId}
+  onClose={()=>setEditProject(null)} onSaved={result=>onProjectEdited(editProject,result)}/>}
+ {shareProject&&<SharePanelV2 project={shareProject} onClose={()=>setShareProject(null)} onChanged={()=>notifyV2DataChanged(['library','shares'],userId)}/>}
+ {folderPicker&&<FolderPickerV2 target={folderPicker} folders={folders} onClose={()=>setFolderPicker(null)} onChanged={()=>notifyV2DataChanged(['library'],userId)}/>}
+ {versionBeat&&<BeatVersionsV2 beat={versionBeat} onClose={()=>setVersionBeat(null)} onChanged={()=>{setOpenedBeat(null);notifyV2DataChanged(['library'],userId);setLibraryRevision(value=>value+1);}}/>}
  {(openedBeat||current)&&createPortal(<div ref={playerSurfaces}>
  {openedBeat&&renderSingleBeat(openedBeat)}
  {current&&<div className="onece-player-dock v2-active-player" ref={playerDock} aria-label="Audio player">

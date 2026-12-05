@@ -9,3 +9,5 @@ dist/
 .circleci/state*
 .circleci/impact-*.json
 test-reports/
+
+*.tsbuildinfo

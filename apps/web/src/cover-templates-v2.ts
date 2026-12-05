@@ -1,0 +1,195 @@
+import {COVER_TEMPLATE_CATALOG_V2,type CoverTemplateAssetV2,type CoverTemplateCatalogEntryV2,type CoverTemplateFieldV2,type CoverTemplateKindV2} from './cover-templates-catalog-v2.ts';
+
+export {COVER_TEMPLATE_SHARED_CSS_V2} from './cover-templates-catalog-v2.ts';
+export type {CoverTemplateAssetV2,CoverTemplateFieldV2,CoverTemplateKindV2};
+export type CoverTemplateMetaV2=CoverTemplateCatalogEntryV2;
+/** Root-relative logo used by the artwork (inline it as a data URL for canvas/foreignObject). */
+export const COVER_TEMPLATE_LOGO_SRC_V2='/1ce-logo.png';
+
+// Component-level rules; injected before the shared and per-template CSS.
+export const COVER_TEMPLATE_BASE_CSS_V2=[
+ '.v2-tpl{--spin-duration:8s;--play:paused;position:relative;display:block;width:100%;height:100%;container-type:size;transform-origin:0 0;font-family:Inter,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:normal;color:#f2f2ef;user-select:none;-webkit-user-select:none}',
+ '.v2-tpl *,.v2-tpl *::before,.v2-tpl *::after{box-sizing:border-box;margin:0;padding:0}',
+ '.v2-tpl img{-webkit-user-drag:none}',
+ // Animated templates only move while the item plays (or on hover when enabled).
+ '.v2-tpl.is-playing,.v2-tpl.is-hover-play:hover{--play:running}',
+ // The app rotates the disc itself (real audio time): lock only the template's disc spin.
+ '.v2-tpl.no-spin{--spin-play:paused}',
+ '.v2-tpl.is-untitled .ttl,.v2-tpl.is-untitled [data-layer="title"],.v2-tpl.is-untitled [data-layer="title-ring"]{display:none!important}',
+ // Sleeve: the app keeps its own disc that slides out, so the template's is hidden.
+ '.v2-tpl.fit-sleeve .rec,.v2-tpl.fit-sleeve [data-layer="disc"]{display:none!important}',
+ // While a template loads, show its colour in its own disc/frame box.
+ '.v2-tpl.is-loading::before{content:"";position:absolute;left:calc(var(--v2tpl-bx)*1%);top:calc(var(--v2tpl-by)*1%);width:calc(var(--v2tpl-bw)*1%);height:calc(var(--v2tpl-bh)*1%);background:linear-gradient(150deg,hsl(var(--h) var(--s) calc(var(--l) + 12%)),hsl(var(--h) var(--s) var(--l)) 55%,hsl(var(--h) var(--s) calc(var(--l) - 10%)))}',
+ '.v2-tpl.is-loading[data-kind="cd"]::before{border-radius:50%}',
+ '.v2-tpl.is-loading[data-kind="pack-frame"]::before{border-radius:4cqw}',
+ '@media (prefers-reduced-motion:reduce){.v2-tpl,.v2-tpl *{animation:none!important;transition:none!important}}'
+].join('');
+
+// Coverless beats and packs: a fixed dark, low-saturation colour per item
+// ("Paleta 1 - Escuros foscos", approved by the owner) under the white logo.
+export const COVER_PALETTE_V2=[
+ {id:'plum',name:'Plum',h:268,s:24,l:26},
+ {id:'navy',name:'Navy',h:222,s:30,l:25},
+ {id:'petrol',name:'Petrol',h:188,s:28,l:22},
+ {id:'moss',name:'Moss',h:152,s:20,l:21},
+ {id:'olive',name:'Olive',h:78,s:16,l:23},
+ {id:'caramel',name:'Caramel',h:36,s:24,l:28},
+ {id:'brick',name:'Brick',h:14,s:32,l:27},
+ {id:'wine',name:'Wine',h:350,s:28,l:26},
+ {id:'slate',name:'Slate',h:212,s:12,l:28},
+ {id:'graphite',name:'Graphite',h:0,s:0,l:20}
+] as const;
+export type CoverPaletteIdV2=typeof COVER_PALETTE_V2[number]['id'];
+export type CoverColorV2=typeof COVER_PALETTE_V2[number];
+export type CoverColorChoiceV2='auto'|CoverPaletteIdV2;
+
+export const COVER_TEMPLATES_V2=COVER_TEMPLATE_CATALOG_V2;
+export const DEFAULT_CD_TEMPLATE_V2='boss-cd-fosco';
+export const DEFAULT_PACK_TEMPLATE_V2='boss-pack-sai-gira';
+
+const templatesById=new Map(COVER_TEMPLATE_CATALOG_V2.map(entry=>[entry.id,entry]));
+const paletteById=new Map<string,CoverColorV2>(COVER_PALETTE_V2.map(color=>[color.id,color]));
+
+export function coverTemplateKindForProjectV2(projectKind:'beat'|'pack'):CoverTemplateKindV2{
+ return projectKind==='pack'?'pack-frame':'cd';
+}
+export function getCoverTemplateV2(id:unknown):CoverTemplateMetaV2|undefined{
+ return typeof id==='string'?templatesById.get(id):undefined;
+}
+export function isCoverTemplateIdV2(id:unknown,kind?:CoverTemplateKindV2):id is string{
+ const entry=getCoverTemplateV2(id);
+ return Boolean(entry&&(!kind||entry.kind===kind));
+}
+export function coverTemplatesForKindV2(kind:CoverTemplateKindV2):readonly CoverTemplateMetaV2[]{
+ return COVER_TEMPLATE_CATALOG_V2.filter(entry=>entry.kind===kind);
+}
+// An unknown, removed or wrong-kind template falls back to the default look.
+export function resolveCoverTemplateIdV2(kind:CoverTemplateKindV2,id?:string|null):string{
+ return isCoverTemplateIdV2(id,kind)?id:kind==='pack-frame'?DEFAULT_PACK_TEMPLATE_V2:DEFAULT_CD_TEMPLATE_V2;
+}
+
+export function isCoverPaletteIdV2(value:unknown):value is CoverPaletteIdV2{
+ return typeof value==='string'&&paletteById.has(value);
+}
+// Stable across sessions, devices and viewers: the same item always gets the
+// same colour in Home, the open pack, the player and the shared link.
+export function autoCoverColorV2(seed:string|number):CoverColorV2{
+ let hash=0x811c9dc5;
+ for(const char of String(seed)){
+  hash^=char.codePointAt(0)??0;
+  hash=Math.imul(hash,0x01000193)>>>0;
+ }
+ return COVER_PALETTE_V2[hash%COVER_PALETTE_V2.length];
+}
+export function resolveCoverColorV2(choice:unknown,seed:string|number):CoverColorV2{
+ return isCoverPaletteIdV2(choice)?paletteById.get(choice)!:autoCoverColorV2(seed);
+}
+export function coverColorCssV2(color:CoverColorV2,shift=0):string{
+ return 'hsl('+color.h+' '+color.s+'% '+Math.max(0,Math.min(100,color.l+shift))+'%)';
+}
+
+// Per-item choice saved by the Edit window. Anything unexpected (old rows,
+// tampered requests, removed templates) normalizes to the safe default.
+export type CoverStyleV2={color:CoverColorChoiceV2;template:string|null;showTitle:boolean};
+export const DEFAULT_COVER_STYLE_V2:CoverStyleV2=Object.freeze({color:'auto',template:null,showTitle:true});
+export function normalizeCoverStyleV2(input:unknown,kind?:CoverTemplateKindV2):CoverStyleV2{
+ const value=input&&typeof input==='object'&&!Array.isArray(input)?input as Record<string,unknown>:{};
+ return {
+  color:isCoverPaletteIdV2(value.color)?value.color:'auto',
+  template:isCoverTemplateIdV2(value.template,kind)?value.template:null,
+  showTitle:typeof value.showTitle==='boolean'?value.showTitle:true
+ };
+}
+
+// User text reaches templates only as a CSS string value (inline custom
+// property) or textContent, never as markup.
+export function coverCssStringV2(value:unknown,max=120):string{
+ const text=typeof value==='string'||typeof value==='number'?String(value):'';
+ const clean=Array.from(text.replace(/[\u0000-\u001f\u007f]+/g,' ').trim()).slice(0,max).join('');
+ return '"'+clean.replace(/[\\"]/g,'\\$&')+'"';
+}
+
+// full: the whole template (Edit picker, video editor).
+// disc: a CD's disc fills the parent circle. sleeve: a pack's frame fills the
+// parent square and the template's own disc is hidden.
+export type CoverTemplateFitV2='full'|'disc'|'sleeve';
+export function resolveCoverTemplateFitV2(kind:CoverTemplateKindV2,fit?:CoverTemplateFitV2|null):CoverTemplateFitV2{
+ if(fit==='disc'&&kind==='cd')return 'disc';
+ if(fit==='sleeve'&&kind==='pack-frame')return 'sleeve';
+ return 'full';
+}
+const round=(value:number)=>Math.round(value*10000)/10000;
+export function coverTemplateFitTransformV2(box:readonly [number,number,number,number],fit:CoverTemplateFitV2):string|null{
+ if(fit==='full')return null;
+ const [x,y,w,h]=box,sx=100/w,sy=100/h;
+ return 'translate('+round(-x*sx)+'%,'+round(-y*sy)+'%) scale('+round(sx)+','+round(sy)+')';
+}
+
+export type CoverTemplateOptionsV2={
+ kind:CoverTemplateKindV2;
+ /** null/unknown/wrong kind uses the default look for the kind. */
+ templateId?:string|null;
+ color:CoverColorV2;
+ title?:string|null;
+ author?:string|null;
+ showTitle?:boolean;
+ /** Animated templates only move while playing (and on hover when enabled). */
+ playing?:boolean;
+ animateOnHover?:boolean;
+ /** false locks only the disc rotation (the app rotates the disc itself). */
+ spin?:boolean;
+ spinSeconds?:number|null;
+ fit?:CoverTemplateFitV2;
+ fields?:{bpm?:string|number|null;key?:string|null;count?:number|null};
+ className?:string;
+ /** Accessible name; without it the artwork is decorative. */
+ label?:string;
+};
+export function coverTemplateClassNameV2(options:CoverTemplateOptionsV2,loading:boolean):string{
+ const fit=resolveCoverTemplateFitV2(options.kind,options.fit);
+ return ['v2-tpl','fit-'+fit,loading&&'is-loading',options.playing&&'is-playing',options.animateOnHover&&'is-hover-play',
+  options.spin===false&&'no-spin',options.showTitle===false&&'is-untitled',options.className].filter(Boolean).join(' ');
+}
+// Inline custom properties for one rendered instance. `uid` makes SVG ids unique.
+export function coverTemplateStyleV2(options:CoverTemplateOptionsV2,uid:string):Record<string,string>{
+ const id=resolveCoverTemplateIdV2(options.kind,options.templateId);
+ const meta=getCoverTemplateV2(id)!;
+ const showTitle=options.showTitle!==false;
+ const style:Record<string,string>={
+  '--h':String(options.color.h),'--s':options.color.s+'%','--l':options.color.l+'%',
+  '--title':showTitle?coverCssStringV2(options.title):'""',
+  '--author':coverCssStringV2(options.author),
+  '--bpm':coverCssStringV2(options.fields?.bpm,16),
+  '--key':coverCssStringV2(options.fields?.key,8),
+  '--v2tpl-bx':String(meta.box[0]),'--v2tpl-by':String(meta.box[1]),'--v2tpl-bw':String(meta.box[2]),'--v2tpl-bh':String(meta.box[3])
+ };
+ if(!showTitle)style['--title-display']='none';
+ const spinSeconds=options.spinSeconds;
+ if(typeof spinSeconds==='number'&&Number.isFinite(spinSeconds)&&spinSeconds>0)style['--spin-duration']=spinSeconds+'s';
+ for(const urlId of meta.urlIds)style['--v2tpl-u-'+urlId]='url(#'+urlId+'-'+uid+')';
+ const transform=coverTemplateFitTransformV2(meta.box,resolveCoverTemplateFitV2(options.kind,options.fit));
+ if(transform)style.transform=transform;
+ return style;
+}
+
+export type CoverTemplateFieldValuesV2={title?:string|null;author?:string|null;bpm?:string|number|null;count?:number|null};
+const pad=(value:number)=>String(value).padStart(2,'0');
+const cleanText=(value:unknown,max=80)=>Array.from((typeof value==='string'||typeof value==='number'?String(value):'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim()).slice(0,max).join('');
+export function coverTemplateFieldTextV2(field:CoverTemplateFieldV2,values:CoverTemplateFieldValuesV2):string{
+ const author=cleanText(values.author);
+ const bpm=cleanText(values.bpm,16);
+ const count=Number.isSafeInteger(values.count)&&Number(values.count)>0?Number(values.count):0;
+ switch(field){
+  case 'prod-author':return author?'prod. '+author:'';
+  case 'author-upper':return (author||'1CE').toUpperCase();
+  case 'count-beats':return count?count+(count===1?' BEAT':' BEATS'):'';
+  case 'bpm-label':return bpm?bpm+' BPM':'';
+  case 'count-fraction':return count?'01 / '+pad(count):'';
+  case 'side-count':return count?'A / '+pad(count):'A';
+  case 'orbit':{
+   const title=cleanText(values.title).toUpperCase()||'1CE';
+   const parts=author?[title,author.toUpperCase(),title,author.toUpperCase()]:[title,title,title,title];
+   return parts.join(' ✦ ')+' ✦ ';
+  }
+ }
+}

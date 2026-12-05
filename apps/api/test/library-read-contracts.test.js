@@ -66,6 +66,10 @@ function fixture(){
    if(sql.includes('FROM library_files WHERE user_id=$1 AND status=\'ready\'')){
     return result(files.filter(f=>f.user_id===args[0]&&f.status==='ready').map(({id,kind,original_name,content_type,byte_size,created_at})=>({id,kind,original_name,content_type,byte_size,created_at})));
    }
+   // T121: the owner's folders, listed with Home items.
+   if(sql.startsWith('SELECT id,title,created_at FROM library_folders WHERE user_id=$1')){
+    return result(args[0]===ownerA?[{id:'ffffffff-ffff-4fff-8fff-ffffffffffff',title:'Trap 2026',created_at:'2026-01-01'}]:[]);
+   }
    throw Error('Unexpected library read SQL: '+sql);
   }
  };
@@ -121,6 +125,8 @@ test('owner GET items returns the exact existing response shape and never includ
  assert.deepEqual(a.body().packs.map(x=>x.id),[packA]);
  assert.deepEqual(b.body().beats.map(x=>x.id),[beatB]);
  assert.deepEqual(b.body().packs,[]);
+ assert.deepEqual(a.body().folders.map(x=>x.title),['Trap 2026']);
+ assert.deepEqual(b.body().folders,[],'folders are owner-scoped');
  assert.deepEqual(f.queries.filter(q=>/FROM library_beats b JOIN library_files a/.test(q.sql)).map(x=>x.args),[[ownerA],[ownerB]]);
  assert.deepEqual(f.queries.filter(q=>/FROM library_packs p LEFT JOIN/.test(q.sql)).map(x=>x.args),[[ownerA],[ownerB]]);
  assert.equal(f.storageCommands.length,0,'listing must not download R2 objects');

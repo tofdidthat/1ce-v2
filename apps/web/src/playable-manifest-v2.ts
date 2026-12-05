@@ -8,7 +8,7 @@ export type PlayableTrackV2={
 };
 export type PlayableProjectV2={
  id:string;owner_id:number;kind:ProjectKindV2;title:string;
- cover_file_id:number|null;tracks:PlayableTrackV2[];
+ cover_file_id:number|null;cover_style?:unknown;tracks:PlayableTrackV2[];
 };
 type ExpectedProjectV2={ownerId:number;kind:ProjectKindV2;id:string};
 const record=(value:unknown):Record<string,unknown>|null=>
@@ -44,8 +44,10 @@ export function parsePlayableProjectV2(payload:unknown,expected:ExpectedProjectV
   });
  }
  if(!tracks.length)throw Error('No playable tracks');
+ const coverStyle=record(project.cover_style);
  return {id:expected.id,kind:expected.kind,owner_id:expected.ownerId,
-  title:project.title,cover_file_id:project.cover_file_id,tracks};
+  title:project.title,cover_file_id:project.cover_file_id,
+  cover_style:coverStyle??null,tracks};
 }
 
 // A share token endpoint returns its own canonical owner/kind/id, so the

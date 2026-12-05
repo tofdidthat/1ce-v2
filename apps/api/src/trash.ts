@@ -65,9 +65,11 @@ export async function moveProjectToTrash(db:QueryableV2,{owner,kind,id}:{owner:n
  }
  // Revoke every public, saved and shared edge for the pack AND its
  // automatically trashed members, atomically with the tombstones.
+ // Collaborators and link settings (T121) are access edges too.
  for(const [edgeTable,column] of [
   ['v2_public_projects','user_id'],['v2_public_saves','owner_id'],
-  ['v2_project_access','owner_id'],['v2_project_share_links','owner_id']
+  ['v2_project_access','owner_id'],['v2_project_share_links','owner_id'],
+  ['v2_project_collaborators','owner_id'],['v2_project_share_settings','owner_id']
  ]){
   await db.query('DELETE FROM '+edgeTable+' WHERE '+column+'=$1 AND kind=$2 AND project_id=$3',[owner,kind,id]);
   if(cascadeIds.length)await db.query('DELETE FROM '+edgeTable+" WHERE "+column+"=$1 AND kind='beat' AND project_id=ANY($2::uuid[])",[owner,cascadeIds]);
@@ -79,17 +81,32 @@ export async function purgeTrashMetadata(db:QueryableV2,owner:number):Promise<{r
  // Serialize purges for this account. Concurrent project INSERTs are also
  // protected by the FK references to library_files at the final DELETE.
  await db.query('SELECT pg_advisory_xact_lock($1::bigint)',[owner]);
- const refs=await db.query("SELECT DISTINCT asset_id FROM (SELECT audio_file_id AS asset_id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT cover_file_id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT stems_file_id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT cover_file_id FROM library_packs WHERE user_id=$1 AND deleted_at IS NOT NULL) candidate WHERE asset_id IS NOT NULL",[owner]);
+ const refs=await db.query("SELECT DISTINCT asset_id FROM (SELECT audio_file_id AS asset_id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT cover_file_id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT stems_file_id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT cover_file_id FROM library_packs WHERE user_id=$1 AND deleted_at IS NOT NULL UNION ALL SELECT v.audio_file_id FROM library_beat_versions v JOIN library_beats vb ON vb.id=v.beat_id AND vb.user_id=$1 AND vb.deleted_at IS NOT NULL WHERE v.user_id=$1) candidate WHERE asset_id IS NOT NULL",[owner]);
  const assetIds=refs.rows.map(row=>row.asset_id);
  // Pack members are not owned copies. Other beats in each pack are preserved.
  await db.query('DELETE FROM library_pack_beats WHERE beat_id IN (SELECT id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL)',[owner]);
+ // Older versions of purged beats go with them (T121).
+ await db.query('DELETE FROM library_beat_versions WHERE user_id=$1 AND beat_id IN (SELECT id FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL)',[owner]);
  const beats=await db.query('DELETE FROM library_beats WHERE user_id=$1 AND deleted_at IS NOT NULL RETURNING id',[owner]);
  const packs=await db.query('DELETE FROM library_packs WHERE user_id=$1 AND deleted_at IS NOT NULL RETURNING id',[owner]);
+ const purgedIds=[...beats.rows,...packs.rows].map(row=>String(row.id));
+ if(purgedIds.length){
+  // Folder entries, link activity, comments, likes and per-track download
+  // choices only describe the purged projects; nothing else references them.
+  for(const statement of [
+   'DELETE FROM library_folder_items WHERE user_id=$1 AND project_id=ANY($2::uuid[])',
+   'DELETE FROM v2_share_events WHERE owner_id=$1 AND (project_id=ANY($2::uuid[]) OR beat_id=ANY($2::uuid[]))',
+   'DELETE FROM v2_track_comments WHERE owner_id=$1 AND (project_id=ANY($2::uuid[]) OR beat_id=ANY($2::uuid[]))',
+   'DELETE FROM v2_project_share_track_downloads WHERE owner_id=$1 AND (pack_id=ANY($2::uuid[]) OR beat_id=ANY($2::uuid[]))',
+   'DELETE FROM v2_project_likes WHERE owner_id=$1 AND project_id=ANY($2::uuid[])',
+   'DELETE FROM v2_project_comments WHERE owner_id=$1 AND project_id=ANY($2::uuid[])'
+  ])await db.query(statement,[owner,purgedIds]);
+ }
  let queuedMedia=0;
  if(assetIds.length){
   // FK ON DELETE RESTRICT prevents a concurrent beat/pack from acquiring a
   // reference while retiring media. The queue and DB retirement commit as one.
-  const q=await db.query("WITH retired AS (DELETE FROM library_files f WHERE f.user_id=$1 AND f.id=ANY($2::bigint[]) AND f.status='ready' AND f.object_key ~ ('^users/' || $1::text || '/assets/(audio|cover|stems)/verified/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](mp3|wav|jpg|jpeg|png|webp|zip)$') AND NOT EXISTS (SELECT 1 FROM library_beats b WHERE b.audio_file_id=f.id OR b.cover_file_id=f.id OR b.stems_file_id=f.id) AND NOT EXISTS (SELECT 1 FROM library_packs p WHERE p.cover_file_id=f.id) RETURNING f.user_id,f.object_key), queued AS (INSERT INTO v2_r2_delete_jobs(user_id,object_key) SELECT user_id,object_key FROM retired ON CONFLICT (object_key) DO NOTHING RETURNING id) SELECT count(*)::int AS total FROM queued",[owner,assetIds]);
+  const q=await db.query("WITH retired AS (DELETE FROM library_files f WHERE f.user_id=$1 AND f.id=ANY($2::bigint[]) AND f.status='ready' AND f.object_key ~ ('^users/' || $1::text || '/assets/(audio|cover|stems)/verified/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](mp3|wav|jpg|jpeg|png|webp|zip)$') AND NOT EXISTS (SELECT 1 FROM library_beats b WHERE b.audio_file_id=f.id OR b.cover_file_id=f.id OR b.stems_file_id=f.id) AND NOT EXISTS (SELECT 1 FROM library_packs p WHERE p.cover_file_id=f.id) AND NOT EXISTS (SELECT 1 FROM library_beat_versions v WHERE v.audio_file_id=f.id) RETURNING f.user_id,f.object_key), queued AS (INSERT INTO v2_r2_delete_jobs(user_id,object_key) SELECT user_id,object_key FROM retired ON CONFLICT (object_key) DO NOTHING RETURNING id) SELECT count(*)::int AS total FROM queued",[owner,assetIds]);
   queuedMedia=Number(q.rows[0]?.total||0);
  }
  return {removedProjects:(beats.rowCount??0)+(packs.rowCount??0),queuedMedia};

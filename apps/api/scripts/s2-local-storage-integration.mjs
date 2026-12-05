@@ -90,7 +90,7 @@ try{
   '004_library_collections.sql','004_public_profiles.sql',
   '005_library_asset_dedup.sql','006_library_standalone_visibility.sql',
   '010_api_rate_limits.sql','011_storage_plans_completion_leases.sql',
-  '012_trash_and_r2_delete_outbox.sql'
+  '012_trash_and_r2_delete_outbox.sql','027_t121_sharing_folders_versions.sql'
  ])await pool.query(await readFile(resolve(root,name),'utf8'));
  const a=(await pool.query("INSERT INTO account_users(email) VALUES('s3-owner-a@ci.invalid') RETURNING id")).rows[0].id;
  const b=(await pool.query("INSERT INTO account_users(email) VALUES('s3-owner-b@ci.invalid') RETURNING id")).rows[0].id;

@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
 import {moveProjectToTrash} from './trash.js';
+import {parseCoverStyleV2} from './cover-style.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
@@ -386,15 +387,19 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
   const hasTitle=Object.hasOwn(body||{},'title');
   const hasCover=Object.hasOwn(body||{},'coverFileId');
   const hasStems=Object.hasOwn(body||{},'stemsFileId');
+  const hasStyle=Object.hasOwn(body||{},'coverStyle');
   const title=hasTitle&&typeof body?.title==='string'?body.title.trim():null;
   const cover=body?.coverFileId as number|null;
   const stems=body?.stemsFileId as number|null;
+  // Coverless artwork (T121): null resets to the automatic look.
+  const style=hasStyle&&body?.coverStyle!==null?parseCoverStyleV2(body?.coverStyle,kind):null;
   // Only a beat can reference stems. Each update modifies exactly one field.
-  if(Number(hasTitle)+Number(hasCover)+Number(hasStems)!==1||
+  if(Number(hasTitle)+Number(hasCover)+Number(hasStems)+Number(hasStyle)!==1||
    (hasTitle&&(!title||title.length>180))||
    (hasCover&&cover!==null&&(!Number.isSafeInteger(cover)||cover<1))||
-   (hasStems&&(kind!=='beat'||(stems!==null&&(!Number.isSafeInteger(stems)||stems<1))))){
-   send(res,400,{error:'Specify one valid title, coverFileId or beat stemsFileId'});return true;
+   (hasStems&&(kind!=='beat'||(stems!==null&&(!Number.isSafeInteger(stems)||stems<1))))||
+   (hasStyle&&body?.coverStyle!==null&&!style)){
+   send(res,400,{error:'Specify one valid title, coverFileId, coverStyle or beat stemsFileId'});return true;
   }
   const response=await transaction(pool,owner,async c=>{
    if(!await ownerProject(c,kind,id,owner))return result(404,{error:'Project not found'});
@@ -403,10 +408,10 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
     if(!check.rowCount)return result(400,{error:'Cover must be a ready image owned by you'});
    }
    if(hasStems&&stems!==null&&!await readyOwnedStems(c,stems,owner))return result(400,{error:'Stems must be a ready ZIP owned by you'});
-   const field=hasTitle?'title':hasCover?'cover_file_id':'stems_file_id';
-   const value=hasTitle?title:hasCover?cover:stems;
-   const returning=kind==='beat'?'id,title,cover_file_id,stems_file_id':'id,title,cover_file_id';
-   const changed=await c.query('UPDATE '+table+' SET '+field+'=$1 WHERE id=$2 AND user_id=$3 RETURNING '+returning,[value,id,owner]);
+   const field=hasTitle?'title':hasCover?'cover_file_id':hasStyle?'cover_style':'stems_file_id';
+   const value=hasTitle?title:hasCover?cover:hasStyle?(style?JSON.stringify(style):null):stems;
+   const returning=kind==='beat'?'id,title,cover_file_id,stems_file_id,cover_style':'id,title,cover_file_id,cover_style';
+   const changed=await c.query('UPDATE '+table+' SET '+field+'=$1'+(hasStyle?'::jsonb':'')+' WHERE id=$2 AND user_id=$3 RETURNING '+returning,[value,id,owner]);
    return result(200,{project:changed.rows[0],kind});
   });
   send(res,response.status,response.data);return true;

@@ -1,0 +1,115 @@
+// T121: guest side of a share link — password unlock, per-track downloads,
+// time-stamped comments and play reports. The token (plus the unlock key for a
+// password link) is the only credential; the server enforces every rule.
+import {parseSharedPlayableProjectV2,type PlayableProjectV2} from './playable-manifest-v2';
+import {validShareTokenV2} from './shared-project-navigation-v2';
+
+const api=import.meta.env.VITE_API_URL;
+const keyName=(token:string)=>'onece:share-key:'+token;
+const validKey=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type SharedLinkInfoV2={downloads:'all'|'none'|'custom';comments:boolean;protected:boolean};
+export type SharedLinkV2={project:PlayableProjectV2;link:SharedLinkInfoV2;downloadable:ReadonlySet<string>};
+export type SharedCommentV2={id:string;name:string;at:number;body:string;createdAt:string};
+export class SharedLinkLockedErrorV2 extends Error{constructor(){super('Password required');this.name='SharedLinkLockedErrorV2';}}
+
+/** The unlock key lives for this browser tab only. */
+export function readShareKeyV2(token:string):string|null{
+ try{const value=sessionStorage.getItem(keyName(token));return validKey(value)?value:null;}catch{return null;}
+}
+export function saveShareKeyV2(token:string,key:string|null){
+ try{if(validKey(key))sessionStorage.setItem(keyName(token),key);else sessionStorage.removeItem(keyName(token));}catch{/* private mode: unlock again next time */}
+}
+/** Appends ?k= when this tab unlocked a password link. */
+export function withShareKeyV2(url:string,token:string):string{
+ const key=readShareKeyV2(token);
+ return key?url+(url.includes('?')?'&':'?')+'k='+encodeURIComponent(key):url;
+}
+const base=(token:string)=>{
+ if(!api||!validShareTokenV2(token))throw Error('Invalid share link');
+ return api+'/api/public/shared/'+encodeURIComponent(token);
+};
+const record=(value:unknown):Record<string,unknown>|null=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
+const failure=async(response:Response,fallback:string)=>{
+ const payload=record(await response.json().catch(()=>null));
+ return Error(typeof payload?.error==='string'?payload.error:fallback);
+};
+
+export function parseSharedLinkV2(payload:unknown):SharedLinkV2{
+ const project=parseSharedPlayableProjectV2(payload);
+ const root=record(payload),link=record(root?.link),rawTracks=record(root?.project)?.tracks;
+ const downloads=link?.downloads==='none'||link?.downloads==='custom'?link.downloads:'all';
+ const downloadable=new Set<string>();
+ if(Array.isArray(rawTracks))for(const track of rawTracks){
+  const item=record(track);
+  // Older servers send no per-track flag: then the link-wide mode decides.
+  if(item&&typeof item.id==='string'&&(item.download===true||(item.download===undefined&&downloads!=='none')))downloadable.add(item.id);
+ }
+ return {project,downloadable,link:{downloads,comments:link?.comments!==false,protected:link?.protected===true}};
+}
+
+export async function fetchSharedLinkV2(token:string,signal?:AbortSignal):Promise<SharedLinkV2>{
+ const response=await fetch(withShareKeyV2(base(token),token),{credentials:'include',cache:'no-store',signal});
+ if(response.status===401){saveShareKeyV2(token,null);throw new SharedLinkLockedErrorV2();}
+ if(!response.ok)throw Error(response.status===404?'This shared project is no longer available.':'Unable to open this shared project');
+ return parseSharedLinkV2(await response.json().catch(()=>null));
+}
+
+export async function unlockSharedLinkV2(token:string,password:string):Promise<void>{
+ const response=await fetch(base(token)+'/unlock',{method:'POST',credentials:'include',cache:'no-store',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+ if(!response.ok)throw await failure(response,response.status===403?'Wrong password':'Unable to unlock this link');
+ const payload=record(await response.json().catch(()=>null));
+ saveShareKeyV2(token,validKey(payload?.key)?payload.key:null);
+}
+
+export function sharedMediaUrlV2(token:string,kind:'audio'|'cover',fileId:number):string{
+ if(!Number.isSafeInteger(fileId)||fileId<1)throw Error('Invalid shared media');
+ return withShareKeyV2(base(token)+'/'+kind+'/'+fileId,token);
+}
+/** Server-checked download (per-track rule, rate limit, Activity event). */
+export function sharedDownloadUrlV2(token:string,beatId:string):string{
+ if(!uuid.test(beatId))throw Error('Invalid track');
+ return withShareKeyV2(base(token)+'/download/'+beatId,token);
+}
+
+export async function listSharedCommentsV2(token:string,beatId:string,signal?:AbortSignal):Promise<{enabled:boolean;comments:SharedCommentV2[]}>{
+ if(!uuid.test(beatId))throw Error('Invalid track');
+ const response=await fetch(withShareKeyV2(base(token)+'/comments/'+beatId,token),{credentials:'include',cache:'no-store',signal});
+ if(!response.ok)throw await failure(response,'Unable to load comments');
+ const payload=record(await response.json().catch(()=>null));
+ return {enabled:payload?.enabled!==false,comments:parseCommentsV2(payload?.comments)};
+}
+export async function postSharedCommentV2(token:string,beatId:string,comment:{name:string;body:string;at:number}):Promise<SharedCommentV2>{
+ if(!uuid.test(beatId))throw Error('Invalid track');
+ const response=await fetch(withShareKeyV2(base(token)+'/comments/'+beatId,token),{method:'POST',credentials:'include',cache:'no-store',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(comment)});
+ if(!response.ok)throw await failure(response,'Unable to post the comment');
+ const parsed=parseCommentsV2([record(await response.json().catch(()=>null))?.comment]);
+ if(!parsed.length)throw Error('Unable to post the comment');
+ return parsed[0];
+}
+export function parseCommentsV2(value:unknown):SharedCommentV2[]{
+ if(!Array.isArray(value))return [];
+ return value.flatMap(item=>{
+  const row=record(item);
+  if(!row||typeof row.id!=='string'||typeof row.name!=='string'||typeof row.body!=='string')return [];
+  const at=Number(row.at);
+  if(!Number.isFinite(at)||at<0)return [];
+  return [{id:row.id,name:row.name,body:row.body,at,createdAt:typeof row.createdAt==='string'?row.createdAt:''}];
+ }).sort((a,b)=>a.at-b.at);
+}
+
+/** Reports how far a guest listened; one row per play session. Best effort. */
+export function reportSharedPlayV2(token:string,play:{beatId:string;playId:string;seconds:number;duration:number}){
+ if(!uuid.test(play.beatId)||!uuid.test(play.playId)||!Number.isFinite(play.seconds)||!Number.isFinite(play.duration))return;
+ void fetch(withShareKeyV2(base(token)+'/play',token),{method:'POST',credentials:'include',cache:'no-store',keepalive:true,
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...play,seconds:Math.max(0,Math.round(play.seconds)),duration:Math.max(0,Math.round(play.duration))})}).catch(()=>{});
+}
+
+export const formatCommentTimeV2=(seconds:number)=>{
+ const total=Math.max(0,Math.floor(seconds));
+ return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
+};
