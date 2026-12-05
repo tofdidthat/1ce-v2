@@ -5,14 +5,17 @@ import type {ProjectIdentityV2,ProjectKindV2} from './project-identity-v2';
 export type LibraryBeatV2=ProjectIdentityV2 & {
  id:string;owner_id:number;title:string;audio_file_id:number;cover_file_id:number|null;
  stems_file_id:number|null;pack_count:number;created_at:string;library_visible:boolean;
+ cover_style?:unknown;version?:number|null;folder_ids?:string[];
 };
 export type LibraryPackV2=ProjectIdentityV2 & {
  id:string;owner_id:number;title:string;cover_file_id:number|null;track_count:number;created_at:string;
+ cover_style?:unknown;folder_ids?:string[];
 };
-export type LibraryProjectsV2={beats:LibraryBeatV2[];packs:LibraryPackV2[]};
+export type LibraryFolderV2={id:string;title:string;created_at:string;item_count:number};
+export type LibraryProjectsV2={beats:LibraryBeatV2[];packs:LibraryPackV2[];folders?:LibraryFolderV2[]};
 export type ProfileProjectV2=ProjectIdentityV2 & {
  id:string;kind:ProjectKindV2;owner_id:number;title:string;
- cover_file_id:number|null;track_count:number|null;published_at:string;
+ cover_file_id:number|null;track_count:number|null;published_at:string;cover_style?:unknown;
 };
 export type ProfileProjectsV2={catalog:ProfileProjectV2[];saves:ProfileProjectV2[]};
 
@@ -31,6 +34,9 @@ const nonEmptyString=(value:unknown)=>typeof value==='string'&&value.length>0?va
 const nullableFileId=(value:unknown)=>positiveInteger(value);
 const dateString=(value:unknown)=>typeof value==='string'?value:'';
 const titleString=(value:unknown)=>typeof value==='string'&&value.trim()?value:'Untitled';
+const coverStyleValue=(value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
+const folderIdsValue=(value:unknown)=>Array.isArray(value)?value.filter((id):id is string=>typeof id==='string'):null;
+const optionalVersion=(value:unknown)=>positiveInteger(value);
 
 export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):LibraryProjectsV2{
  const raw=record(payload)||{};
@@ -42,7 +48,7 @@ export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):Libr
   if(!row)continue;
   const id=nonEmptyString(row.id),audioFileId=positiveInteger(row.audio_file_id);
   if(!id||!audioFileId)continue;
-  beats.push({
+  const beat:LibraryBeatV2={
    ownerId:owner,kind:'beat',projectId:id,id,owner_id:owner,
    title:titleString(row.title),audio_file_id:audioFileId,
    cover_file_id:nullableFileId(row.cover_file_id),
@@ -50,7 +56,11 @@ export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):Libr
    pack_count:zeroOrPositiveInteger(row.pack_count),
    created_at:dateString(row.created_at),
    library_visible:row.library_visible!==false
-  });
+  };
+  if(row.cover_style!==undefined)beat.cover_style=coverStyleValue(row.cover_style);
+  const version=optionalVersion(row.version);if(version!==null)beat.version=version;
+  const folderIds=folderIdsValue(row.folder_ids);if(folderIds)beat.folder_ids=folderIds;
+  beats.push(beat);
  }
  const packs:LibraryPackV2[]=[];
  for(const value of rows(raw.packs)){
@@ -58,13 +68,24 @@ export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):Libr
   if(!row)continue;
   const id=nonEmptyString(row.id);
   if(!id)continue;
-  packs.push({
+  const pack:LibraryPackV2={
    ownerId:owner,kind:'pack',projectId:id,id,owner_id:owner,
    title:titleString(row.title),cover_file_id:nullableFileId(row.cover_file_id),
    track_count:zeroOrPositiveInteger(row.track_count),created_at:dateString(row.created_at)
-  });
+  };
+  if(row.cover_style!==undefined)pack.cover_style=coverStyleValue(row.cover_style);
+  const folderIds=folderIdsValue(row.folder_ids);if(folderIds)pack.folder_ids=folderIds;
+  packs.push(pack);
  }
- return {beats,packs};
+ const folders:LibraryFolderV2[]=[];
+ for(const value of rows(raw.folders)){
+  const row=record(value);
+  if(!row)continue;
+  const id=nonEmptyString(row.id);
+  if(!id)continue;
+  folders.push({id,title:titleString(row.title),created_at:dateString(row.created_at),item_count:zeroOrPositiveInteger(row.item_count)});
+ }
+ return raw.folders!==undefined?{beats,packs,folders}:{beats,packs};
 }
 
 export function normalizeProfileProjectsV2(payload:unknown):ProfileProjectsV2{
@@ -75,12 +96,14 @@ export function normalizeProfileProjectsV2(payload:unknown):ProfileProjectsV2{
   const id=nonEmptyString(row.id),owner=positiveInteger(row.owner_id);
   const kind=row.kind;
   if(!id||!owner||(kind!=='beat'&&kind!=='pack'))return null;
-  return {
+  const project:ProfileProjectV2={
    ownerId:owner,kind,projectId:id,id,owner_id:owner,title:titleString(row.title),
    cover_file_id:nullableFileId(row.cover_file_id),
    track_count:kind==='pack'?zeroOrPositiveInteger(row.track_count):null,
    published_at:dateString(row.published_at)
   };
+  if(row.cover_style!==undefined)project.cover_style=coverStyleValue(row.cover_style);
+  return project;
  };
  return {catalog:rows(raw.catalog).map(normalize).filter((row):row is ProfileProjectV2=>row!==null),
   saves:rows(raw.saves).map(normalize).filter((row):row is ProfileProjectV2=>row!==null)};

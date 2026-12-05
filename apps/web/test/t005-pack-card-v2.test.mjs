@@ -163,21 +163,22 @@ test('T091 open pack sleeve retains existing fixed cover and right-only scroll',
  assert.match(details,/onClick=\{closeProjectDetails\}/);
 });
 
-test('T093 opened pack cover and title reuse owner-only cover/rename project dialogs',()=>{
+test('T093 opened pack cover and title open the owner-only Edit project window',()=>{
  const actions=read('project-action-dialog-v2.tsx');
  assert.match(details,/canEditOpenedPack=Boolean\(openedPack&&userId&&openedPack.owner_id===userId\)/);
  assert.match(details,/\{canEditOpenedPack&&<button type="button" className="v2-pack-cover-edit"/);
- assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack.title\}/);
- assert.match(details,/onClick=\{\(\)=>showProjectAction\('cover',\{\.\.\.openedPack,kind:'pack'\}\)\}/);
+ assert.match(details,/aria-label=\{'Edit pack: '\+openedPack.title\}/);
+ assert.match(details,/onClick=\{\(\)=>showProjectAction\('edit',\{\.\.\.openedPack,kind:'pack'\}\)\}/);
  assert.match(details,/\{canEditOpenedPack\?<button type="button" className="v2-pack-title-edit"/);
- assert.match(details,/aria-label=\{'Rename pack: '\+openedPack.title\}/);
- assert.match(details,/onClick=\{\(\)=>showProjectAction\('rename',\{\.\.\.openedPack,kind:'pack'\}\)\}/);
+ assert.match(details,/aria-label=\{'Edit pack: '\+openedPack.title\}/);
+ assert.match(details,/onClick=\{\(\)=>showProjectAction\('edit',\{\.\.\.openedPack,kind:'pack'\}\)\}/);
+ assert.match(details,/import ProjectEditDialogV2/);
+ assert.match(details,/onSaved=\{result=>onProjectEdited\(editProject,result\)\}/);
  assert.match(actions,/action==='cover'/);
  assert.match(actions,/action==='rename'/);
  assert.match(actions,/await jsonRequest\(root\+project.kind\+'\/'\+project.id,'PATCH',\{title:name\}\)/);
  assert.match(actions,/await jsonRequest\(root\+project.kind\+'\/'\+project.id,'PATCH',\{coverFileId\}\)/);
- assert.match(details,/setOpenedPack\(previous=>previous\?\.id===source.id\?\{\.\.\.previous,title:change.title!\}:previous\)/);
- assert.match(details,/setOpenedPack\(previous=>previous\?\.id===source.id\?\{\.\.\.previous,cover_file_id:change.coverFileId!\}:previous\)/);
+ assert.match(details,/setOpenedPack\(previous=>previous\?\.id===source.id\?\{\.\.\.previous,title,cover_file_id:coverFileId,cover_style:coverStyle\}:previous\)/);
 });
 test('T093 open pack hover matches card scale without disturbing track scroll or Back/Copy',()=>{
  const tokens=read('project-grid-tokens-v2.css');
@@ -241,8 +242,7 @@ test('T097 custom-cover pack record retains playback-only reveal; coverless pack
  assert.match(details,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
  assert.match(tokens,/\.v2-pack-sleeve\.is-current \.v2-pack-sleeve-vinyl\{\s*transform:rotate\(var\(--v2-record-rotation,0deg\)\)/);
  assert.match(tokens,/\.onece-v2-library \.v2-pack-detail \.library-pack-cover\.v2-pack-sleeve\.is-playing>\.v2-pack-sleeve-record\{transition:none\}/);
- assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack\.title\}/);
- assert.match(details,/aria-label=\{'Rename pack: '\+openedPack\.title\}/);
+ assert.match(details,/aria-label=\{'Edit pack: '\+openedPack\.title\}/);
 });
 
 
@@ -265,7 +265,7 @@ test('T098 open pack follows the actual reference cover/column proportions in ev
  assert.match(detailCss,/overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain/);
  assert.match(detailCss,/grid-template-columns:minmax\(0,1fr\);grid-template-rows:auto auto/);
  assert.match(details,/activePackId===openedPack\.id&&current\?\.owner_id===openedPack\.owner_id&&playing\?' is-playing'/);
- assert.match(details,/aria-label=\{'Change pack cover: '\+openedPack.title\}/);
+ assert.match(details,/aria-label=\{'Edit pack: '\+openedPack.title\}/);
 });
 
 test('T103 Classic retains author, track count and real pack duration in order',()=>{

@@ -930,3 +930,27 @@
 
 /* Keep the recipient's optional Save next to the existing Copy control. */
 .onece-v2-library .v2-pack-detail .v2-pack-copy-link{display:flex;align-items:center;gap:8px}
+
+/* Folders above the Home grid. A chip filters; its small x deletes the
+   folder only (never the packs or beats inside it). */
+.v2-folder-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 22px}
+.v2-folder-chip-wrap{display:inline-flex;align-items:stretch;border:1px solid #ffffff14;border-radius:999px;background:#ffffff08;overflow:hidden}
+.v2-folder-chip-wrap.is-on{border-color:#ffffff3a;background:#ffffff14}
+.v2-folder-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;border:1px solid #ffffff14;border-radius:999px;background:#ffffff08;color:#b9b3c2;font:inherit;font-size:11.5px;cursor:pointer}
+.v2-folder-chip.is-on{border-color:#ffffff3a;background:#ffffff14;color:#f4f4f5}
+.v2-folder-chip-wrap .v2-folder-chip{border:0;border-radius:0;background:transparent;min-height:26px}
+.v2-folder-chip small{color:#a1a1a6;font-size:10.5px}
+.v2-folder-chip-remove{width:24px;border:0;border-left:1px solid #ffffff14;background:transparent;color:#a1a1a6;font-size:14px;line-height:1;cursor:pointer}
+.v2-folder-chip-remove:hover{color:#ffb2b2;background:#ffffff0d}
+.v2-folder-new{min-height:28px;padding:0 11px;border:1px dashed #ffffff2e;border-radius:999px;background:transparent;color:#a9a3b1;font:inherit;font-size:11.5px;cursor:pointer}
+.v2-folder-new:hover{color:#f4f4f5;border-color:#ffffff52}
+.v2-folder-form{display:inline-flex;align-items:center;gap:4px}
+.v2-folder-form input{width:130px;height:28px;padding:0 9px;border:1px solid #ffffff24;border-radius:999px;background:#0c0c0e99;color:#f4f4f5;font:inherit;font-size:11.5px}
+.v2-folder-form button{height:28px;padding:0 9px;border:1px solid #ffffff1a;border-radius:999px;background:#ffffff12;color:#f4f4f5;font:inherit;font-size:11px;cursor:pointer}
+.v2-folder-form button:disabled{opacity:.45}
+
+/* The chosen CD template is the player cover when a beat has no image. */
+.v2-beat-template{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden}
+.v2-beat-template .v2-tpl{position:absolute;inset:0}
+.onece-player-cover{position:relative}
+.onece-player-cover>.v2-tpl{position:absolute;inset:0;border-radius:50%;overflow:hidden}

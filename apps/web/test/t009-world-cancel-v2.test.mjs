@@ -36,6 +36,7 @@ function bundle(){
    build.onResolve({filter:/^lucide-react$/},()=>({external:true,path:posix(path.join(here,'t009-lucide-stub.cjs'))}));
    build.onResolve({filter:/^\.\//},args=>{
     if(args.path==='./profile-follows-v2')return{external:true,path:posix(path.join(here,'t009-follows-stub.cjs'))};
+    if(args.path==='./project-card-v2')return{external:true,path:posix(path.join(here,'t009-project-card-stub.cjs'))};
     return null;
    });
   }}]

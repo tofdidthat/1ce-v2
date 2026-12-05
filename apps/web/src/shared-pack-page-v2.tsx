@@ -3,6 +3,8 @@ import {Pause,Play,Download,LoaderCircle,Music2} from 'lucide-react';
 import './shared-pack-page-v2.css';
 import {sharedPackMediaUrlV2,downloadSharedMp3V2,safeMp3NameV2,type PlayableProjectV2,type PlayableTrackV2} from './public-project-actions-v2';
 import {zipArchiveV2} from './zip-archive-v2';
+import CoverTemplateV2 from './cover-template-v2';
+import {normalizeCoverStyleV2,resolveCoverColorV2} from './cover-templates-v2';
 
 // Anonymous pack preview opened from a revocable share link. Playback and
 // downloads use token-scoped media URLs; nothing from the owner's library is
@@ -19,6 +21,8 @@ export default function SharedPackPageV2({token,manifest}:{token:string;manifest
  const coverId=manifest.cover_file_id;
  const tracks=manifest.tracks;
  const coverUrl=coverId?sharedPackMediaUrlV2(token,'cover',coverId):null;
+ const coverStyle=normalizeCoverStyleV2(manifest.cover_style,'pack-frame');
+ const coverColor=resolveCoverColorV2(coverStyle.color,manifest.id+':'+manifest.owner_id);
 
  useEffect(()=>{document.title=manifest.title+' — 1CE'},[manifest.title]);
  useEffect(()=>()=>{abortRef.current?.abort()},[]);
@@ -88,7 +92,10 @@ export default function SharedPackPageV2({token,manifest}:{token:string;manifest
    <section className="onece-shared-pack" aria-label={manifest.title}>
     <div className="onece-shared-cover">
      {coverUrl&&!coverFailed?<img src={coverUrl} alt="" loading="lazy" onError={()=>setCoverFailed(true)}/>:
-      <span className="onece-shared-cover-fallback"><Music2 size={34} aria-hidden="true"/></span>}
+      coverStyle.template?
+       <CoverTemplateV2 kind="pack-frame" templateId={coverStyle.template} color={coverColor} title={manifest.title}
+        showTitle={coverStyle.showTitle} fit="sleeve" label={manifest.title+' cover'}/>:
+       <span className="onece-shared-cover-fallback" style={{background:'linear-gradient(150deg,hsl('+coverColor.h+' '+coverColor.s+'% '+Math.min(80,coverColor.l+12)+'%),hsl('+coverColor.h+' '+coverColor.s+'% '+coverColor.l+'%) 55%,hsl('+coverColor.h+' '+coverColor.s+'% '+Math.max(6,coverColor.l-10)+'%)'}}><Music2 size={34} aria-hidden="true"/></span>}
     </div>
     <div className="onece-shared-info">
      <p className="onece-shared-eyebrow">{tracks.length} {tracks.length===1?'beat':'beats'}</p>

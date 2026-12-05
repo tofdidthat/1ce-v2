@@ -1,0 +1,64 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Bell,Play,Eye,Download,MessageCircle,UserPlus} from 'lucide-react';
+import {subscribeV2DataChanges} from './data-refresh-v2';
+import './notifications-bell-v2.css';
+
+const api=import.meta.env?.VITE_API_URL;
+type NotificationV2={id:string;event:string;kind:'beat'|'pack';projectId:string;projectTitle:string|null;beatTitle:string|null;seconds:number|null;viewer:{username:string|null;name:string|null}|null;createdAt:string};
+const iconFor=(event:string)=>event.includes('download')?<Download size={15}/>:event.includes('comment')?<MessageCircle size={15}/>:event.includes('collabor')||event.includes('invite')?<UserPlus size={15}/>:event.includes('play')?<Play size={15}/>:<Eye size={15}/>;
+const verbFor=(event:string)=>event.includes('download')?'downloaded':event.includes('comment')?'commented on':event.includes('collabor')||event.includes('invite')?'was added to':event.includes('play')?'played':'opened';
+const when=(iso:string)=>{const date=new Date(iso);if(!Number.isFinite(date.getTime()))return '';const minutes=Math.max(1,Math.round((Date.now()-date.getTime())/60000));if(minutes<60)return minutes+'m';const hours=Math.round(minutes/60);if(hours<24)return hours+'h';const days=Math.round(hours/24);return days+'d';};
+
+// Notifications surface share activity for the signed-in owner. Nothing is
+// invented: the list is exactly what /api/notifications returns.
+export default function NotificationsBellV2({userId,onNavigate}:{userId?:number;onNavigate:()=>void}){
+ const [open,setOpen]=useState(false);
+ const [items,setItems]=useState<NotificationV2[]>([]);
+ const [unread,setUnread]=useState(0);
+ const [status,setStatus]=useState<'idle'|'loading'|'error'>('idle');
+ const [error,setError]=useState('');
+ const root=useRef<HTMLDivElement|null>(null);
+ const load=()=>{
+  if(!api||!userId)return;
+  setStatus('loading');setError('');
+  fetch(api+'/api/notifications',{credentials:'include',cache:'no-store'})
+   .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'Unable to load notifications');return data;})
+   .then(data=>{setItems(Array.isArray(data.items)?data.items:[]);setUnread(Number(data.unread)||0);setStatus('idle');})
+   .catch(caught=>{setError(caught instanceof Error?caught.message:'Unable to load notifications');setStatus('error');});
+ };
+ useEffect(()=>{if(userId)load();},[userId]);
+ useEffect(()=>{if(!userId)return;return subscribeV2DataChanges(['shares','library'],()=>load(),userId)},[userId]);
+ useEffect(()=>{
+  if(!open)return;
+  const dismiss=(event:MouseEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false)};
+  document.addEventListener('mousedown',dismiss);
+  return()=>document.removeEventListener('mousedown',dismiss);
+ },[open]);
+ const toggle=()=>{
+  const next=!open;setOpen(next);
+  if(next&&unread&&api){
+   setUnread(0);
+   void fetch(api+'/api/notifications/seen',{method:'POST',credentials:'include'}).catch(()=>{});
+  }
+ };
+ if(!userId)return null;
+ return <div className="v2-notifications" ref={root}>
+  <button type="button" className="library-settings v2-notifications-trigger" aria-label={unread?'Notifications, '+unread+' unread':'Notifications'} aria-expanded={open} onClick={toggle}>
+   <Bell size={21}/>{unread>0&&<span className="v2-notifications-badge" aria-hidden="true">{unread>9?'9+':unread}</span>}
+  </button>
+  {open&&<div className="v2-notifications-panel" role="dialog" aria-label="Notifications">
+   <header><h2>Notifications</h2><button type="button" aria-label="Close notifications" onClick={()=>setOpen(false)}>×</button></header>
+   {status==='loading'&&!items.length?<p className="v2-notifications-note" role="status">Loading…</p>:
+    status==='error'?<div className="v2-notifications-note" role="alert">{error}<button type="button" onClick={load}>Retry</button></div>:
+    items.length?<div className="v2-notifications-list">{items.map(item=>{
+     const who=item.viewer?.username?'@'+item.viewer.username:item.viewer?.name||'Someone';
+     const target=item.projectTitle||item.beatTitle||'your project';
+     return <button type="button" key={item.id} className="v2-notification" onClick={()=>{setOpen(false);onNavigate();}}>
+      <span className="v2-notification-icon">{iconFor(item.event)}</span>
+      <span className="v2-notification-body"><b>{who}</b> {verbFor(item.event)} <b>{target}</b>{item.beatTitle&&item.projectTitle?<small>{item.beatTitle}</small>:null}</span>
+      <span className="v2-notification-time">{when(item.createdAt)}</span>
+     </button>;
+    })}</div>:<div className="v2-notifications-empty"><Bell size={24} strokeWidth={1.5}/><p>No activity yet</p><small>Plays, downloads and comments on your links show up here.</small></div>}
+  </div>}
+ </div>;
+}

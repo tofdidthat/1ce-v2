@@ -25,7 +25,7 @@ test('returning to World keeps verified Following data and revalidates once',()=
  // true triggers the revalidation without any extra manual refresh bump.
  assert.match(world,/},\[active,tab,viewerId,refresh\]\);/);
  // Same-viewer revalidation retains the verified list instead of loading state.
- assert.match(world,/setFollowing\(previous=>previous\.viewerId===viewerId\s*\n\s*\?previous/);
+ assert.match(world,/setFollowing\(previous=>previous\.viewerId===viewerId\?previous:/);
  assert.doesNotMatch(world,/setFollowing\(\{viewerId,status:'loading'/);
 });
 

@@ -32,3 +32,28 @@
 /* The inactive World stays mounted only to preserve its verified state; it is
    fully hidden and out of interaction like the other background views. */
 .onece-world.onece-world-inactive{display:none!important}
+
+/* For you feed, search and inline comments. */
+.onece-world-searchbar{display:flex;align-items:center;gap:9px;margin:0 0 14px;padding:0 12px;border:1px solid #ffffff14;border-radius:12px;background:#0c0c0e66;color:#8f899e}
+.onece-world-searchbar input{flex:1;min-width:0;height:38px;border:0;background:transparent;color:#f5f3ff;font:inherit;font-size:12.5px;outline:none}
+.onece-world-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 16px}
+.onece-world-project{min-width:0}
+.onece-world-project-actions{display:flex;align-items:center;gap:10px;margin-top:8px}
+.onece-world-action{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:transparent;color:#a89fb4;font:inherit;font-size:11px;cursor:pointer}
+.onece-world-action:hover{color:#f5f3ff}
+.onece-world-action.is-liked{color:#f472b6}
+.onece-world-action.is-profile{margin-left:auto;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8f899e}
+.onece-world-action:disabled{opacity:.5;cursor:default}
+.onece-world-comments{margin-top:9px;padding:10px;border:1px solid #ffffff0b;border-radius:12px;background:#0a0a0c66}
+.onece-world-comments p{margin:0 0 7px;color:#c9c2d4;font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
+.onece-world-comments p b{color:#e6e0ec;font-weight:600}
+.onece-world-comments form{display:flex;gap:6px;margin-top:6px}
+.onece-world-comments input{flex:1;min-width:0;height:30px;padding:0 9px;border:1px solid #ffffff14;border-radius:9px;background:#0c0c0e99;color:#f5f3ff;font:inherit;font-size:11.5px}
+.onece-world-comments button{height:30px;padding:0 10px;border:1px solid #ffffff1a;border-radius:9px;background:#ffffff12;color:#f5f3ff;font:inherit;font-size:11px;cursor:pointer}
+.onece-world-comments button:disabled{opacity:.45}
+.onece-world-comment-note{margin:0;color:#8f899e;font-size:11px}
+.onece-world-search h3{margin:0 0 9px;color:#e8e3f0;font-size:12px;font-weight:600}
+.onece-world-search section{margin-bottom:16px}
+.onece-world-spin{animation:v2-world-spin 900ms linear infinite}
+@keyframes v2-world-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.onece-world-spin{animation:none}}
