@@ -29,6 +29,7 @@ const trashSql=await migration('012_trash_and_r2_delete_outbox.sql');
 const sql=await migration('010_api_rate_limits.sql');
 const plansSql=await migration('011_storage_plans_completion_leases.sql');
 const t121Sql=await migration('027_t121_sharing_folders_versions.sql');
+const t123Sql=await migration('028_t123_upload_portals.sql');
 const pool=new pg.Pool({connectionString,max:8,connectionTimeoutMillis:5000});
 try{
  // Base schema is created ONLY in this disposable local PostgreSQL database.
@@ -48,6 +49,10 @@ try{
  // T121 link controls, collaborators, folders and versions: additive, re-runnable.
  await pool.query(t121Sql);
  await pool.query(t121Sql);
+ // T123 upload portals: additive, re-runnable, and the library metadata query
+ // reads v2_portal_submissions for the "Submitted by" label.
+ await pool.query(t123Sql);
+ await pool.query(t123Sql);
  const table=await pool.query("SELECT to_regclass('public.v2_api_rate_limits')::text AS name");
  if(table.rows[0]?.name!=='v2_api_rate_limits')throw Error('Throttle table missing');
  const index=await pool.query("SELECT to_regclass('public.v2_api_rate_limits_window_idx')::text AS name");
@@ -312,7 +317,7 @@ try{
  if((await pool.query('SELECT 1 FROM library_beat_versions WHERE beat_id=$1',[versionBeat])).rowCount)throw Error('Versions survived their beat');
  if((await pool.query('SELECT 1 FROM library_folder_items WHERE project_id=$1',[versionBeat])).rowCount)throw Error('Folder entry survived its beat');
  if((await pool.query('SELECT 1 FROM library_folders WHERE id=$1',[folder])).rowCount!==1)throw Error('Purge removed the folder itself');
- console.log('S2 isolated PostgreSQL migration: PASS (010+011+012+027, owner leases, Trash safe metadata purge and R2 outbox, link on/off, collaborators, versions)');
+ console.log('S2 isolated PostgreSQL migration: PASS (010+011+012+027+028, owner leases, Trash safe metadata purge and R2 outbox, link on/off, collaborators, versions, upload portals)');
 
 }finally{
  await pool.end();
