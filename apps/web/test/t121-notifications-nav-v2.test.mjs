@@ -17,12 +17,12 @@ test('signed-in header shows a notifications bell that reads real share activity
  assert.match(bellCss,/\.v2-notifications-badge/);
 });
 
-test('mobile bottom navigation reaches every destination (Folders and You open sheets)',()=>{
- const nav=read('workspace-nav-v2.tsx');
- assert.match(workspace,/<MobileTabBarV2 view=\{view\} picture=\{profilePictureV2\(account\)\} folders=\{folders\}/);
- for(const view of ['library','discover','upload','profile','account'])assert.match(nav,new RegExp("go\\('"+view+"'\\)"),view);
- assert.match(nav,/className="v2-mobile-tabbar"/);
- assert.match(read('workspace-nav-v2.css'),/env\(safe-area-inset-bottom\)/);
+test('the top bar reaches every destination on phones too (T124: no bottom tab bar)',()=>{
+ const header=workspace.slice(workspace.indexOf('function HeaderV2('),workspace.indexOf('function EmptyLibrary('));
+ for(const view of ['upload','profile','account'])assert.match(header,new RegExp("onNavigate\\('"+view+"'\\)"),view);
+ assert.match(header,/onClick=\{\(\)=>onNavigate\(item\.id\)\}/);
+ assert.match(workspace,/\{ id: 'discover', label: 'World'/);
+ assert.doesNotMatch(workspace,/MobileTabBarV2/);
 });
 
 test('Home search filters this library by name, without accents or case',async()=>{

@@ -5,7 +5,6 @@ const read=n=>readFileSync(new URL('../src/'+n,import.meta.url),'utf8');
 const settings=read('account-settings-v2.tsx');
 const css=read('account-settings-v2.css');
 const workspace=read('workspace-v1.tsx');
-const nav=read('workspace-nav-v2.tsx');
 const profile=read('public-profile-v2.tsx');
 
 test('Settings keeps original account operations within the wider reference-based two-column composition',()=>{
@@ -37,23 +36,23 @@ test('Workspace header provides consistent brand geometry and back buttons acros
  assert.match(workspace,/<LibraryItemsV2 active=\{view==='library'\}/);
 });
 
-test('T121 header keeps the logo and bell; the photo menu opens Profile, Settings and Log out',()=>{
+test('T124 header keeps the logo and bell; Profile, Upload and Settings are visible buttons',()=>{
  const sharedHeader=workspace.slice(workspace.indexOf("function HeaderV2("),workspace.indexOf("function EmptyLibrary("));
- assert.match(sharedHeader,/<AvatarMenuV2 user=\{user\} picture=\{picture\} onNavigate=\{onNavigate\} onLogout=\{onLogout\}\/>/);
- assert.doesNotMatch(workspace,/CompactWorkspaceNav/);
- assert.match(nav,/className="library-settings library-profile-trigger"/);
- assert.match(nav,/onClick=\{\(\)=>go\('profile'\)\}/);
- assert.match(nav,/onClick=\{\(\)=>go\('account'\)\}/);
- assert.match(nav,/>Log out</);
+ assert.doesNotMatch(workspace,/CompactWorkspaceNav|AvatarMenuV2/);
+ assert.match(sharedHeader,/<NotificationsBellV2 userId=\{user\?\.id\}/);
+ assert.match(sharedHeader,/className="library-settings library-profile-trigger" title="My Profile" aria-label="My Profile" onClick=\{\(\)=>onNavigate\('profile'\)\}/);
+ assert.match(sharedHeader,/aria-label="Settings"[^>]*onClick=\{\(\)=>onNavigate\('account'\)\}/);
+ assert.match(sharedHeader,/aria-label="Upload"[^>]*onClick=\{\(\)=>onNavigate\('upload'\)\}/);
  assert.match(sharedHeader,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
  assert.match(settings,/onClick=\{onViewProfile\}/,'Settings content must retain profile access');
+ assert.match(settings,/onClick=\{\(\)=>void logout\(\)\}/,'Log out stays in Settings');
 });
-test('T121 sidebar lists Home, World and Upload; Settings moved to the photo menu',()=>{
- assert.match(workspace,/<SidebarV2 items=\{NAV_ITEMS\} view=\{view\} folders=\{folders\}/);
+test('T124 tabs list Home and World; Upload and Settings are header buttons',()=>{
+ assert.doesNotMatch(workspace,/<SidebarV2/);
  assert.doesNotMatch(workspace,/onece-home-settings-trigger/);
  assert.match(workspace,/\{ id: 'library', label: 'Home', icon: <HomeMark \/> \}/);
  assert.match(workspace,/\{ id: 'discover', label: 'World', icon: <GlobeMark \/> \}/);
- assert.match(workspace,/\{ id: 'upload', label: 'Upload', icon: <UploadMark \/> \}/);
+ assert.doesNotMatch(workspace,/\{ id: 'upload', label: 'Upload'/);
  assert.doesNotMatch(workspace,/\{ id: 'account', label: 'Settings'/);
 });
 
@@ -61,7 +60,7 @@ test('Back is context-sensitive: Home origin hides the arrow, other origins pres
  assert.match(workspace,/const previousWorkspacePath=typeof location\.state\?\.oneceFromPath==='string'\?location\.state\.oneceFromPath:null/);
  assert.match(workspace,/const showContextBack=previousWorkspacePath!=='\/app\/library'/);
  assert.match(workspace,/view==='edit-profile'&&showBack&&<button/);
- assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\} onNavigate=\{onNavigate\} showBack=\{showContextBack\} onBack=\{onWorkspaceBack\} onLogout=\{logout\}/);
+ assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\} onNavigate=\{onNavigate\} showBack=\{showContextBack\} onBack=\{onWorkspaceBack\}\/>/);
  assert.match(workspace,/if\(previousWorkspacePath&&typeof window\.history\.state\?\.idx==='number'&&window\.history\.state\.idx>0\)navigate\(-1\)/);
  assert.match(workspace,/else onNavigate\('library'\)/);
  assert.match(workspace,/state:\{oneceFromPath:location\.pathname\}/);

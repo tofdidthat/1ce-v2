@@ -42,7 +42,7 @@ type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
 /** Case- and accent-insensitive key for the Home search. */
 export const homeSearchKeyV2=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility,activeFolder:folderProp,onActiveFolder,onFolders}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void;activeFolder?:string|null;onActiveFolder?:(id:string|null)=>void;onFolders?:(folders:{id:string;title:string;count:number}[])=>void}){
+export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -98,10 +98,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [folderPicker,setFolderPicker]=useState<FolderTargetV2|null>(null);
  const [portalFolder,setPortalFolder]=useState<{id:string;title:string}|null>(null);
  const [versionBeat,setVersionBeat]=useState<VersionBeatV2|null>(null);
- // The workspace sidebar can own the folder filter (T121); Home alone keeps its own.
- const [ownFolder,setOwnFolder]=useState<string|null>(null);
- const activeFolder=folderProp!==undefined?folderProp:ownFolder;
- const setActiveFolder=onActiveFolder??setOwnFolder;
+ // Folder filter for the Home grid (chips at the top of Home).
+ const [activeFolder,setActiveFolder]=useState<string|null>(null);
  const [homeQuery,setHomeQuery]=useState('');
  const homeSearch=useRef<HTMLInputElement|null>(null);
  const [folderForm,setFolderForm]=useState(false);
@@ -570,8 +568,6 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const shownFolders=folders.filter(folder=>matches(folder.title)||folder.id===activeFolder);
  const activeFolderItem=activeFolder?folders.find(folder=>folder.id===activeFolder)??null:null;
  const folderSize=(folderId:string)=>[...visibleData.packs,...standaloneBeats].filter(item=>item.folder_ids?.includes(folderId)).length;
- const folderSummary=JSON.stringify(folders.map(folder=>[folder.id,folder.title,folderSize(folder.id)]));
- useEffect(()=>{if(loadedViewerId===Number(userId))onFolders?.(JSON.parse(folderSummary).map(([id,title,count]:[string,string,number])=>({id,title,count})));},[folderSummary,loadedViewerId,userId,onFolders]);
  useEffect(()=>{
   if(!active)return;
   const focus=(event:KeyboardEvent)=>{
