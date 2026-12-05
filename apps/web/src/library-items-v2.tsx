@@ -1,7 +1,7 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search,Inbox,Folder} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search,Inbox} from 'lucide-react';
 import './library-items-v2.css';
 import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
 import PlayerDockV2 from './player-dock-v2';
@@ -42,7 +42,7 @@ type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
 /** Case- and accent-insensitive key for the Home search. */
 export const homeSearchKeyV2=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility,activeFolder:folderProp,onActiveFolder,onFolders,navDraft,homeQuery:barQuery,onHomeQuery}:{navDraft?:'a'|'b'|'c';homeQuery?:string;onHomeQuery?:(value:string)=>void;onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void;activeFolder?:string|null;onActiveFolder?:(id:string|null)=>void;onFolders?:(folders:{id:string;title:string;count:number}[])=>void}){
+export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -98,15 +98,9 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [folderPicker,setFolderPicker]=useState<FolderTargetV2|null>(null);
  const [portalFolder,setPortalFolder]=useState<{id:string;title:string}|null>(null);
  const [versionBeat,setVersionBeat]=useState<VersionBeatV2|null>(null);
- // The workspace sidebar can own the folder filter (T121); Home alone keeps its own.
- const [ownFolder,setOwnFolder]=useState<string|null>(null);
- const activeFolder=folderProp!==undefined?folderProp:ownFolder;
- const setActiveFolder=onActiveFolder??setOwnFolder;
- // T124 draft: options b and c own the Home search in the top bar.
- const [ownHomeQuery,setOwnHomeQuery]=useState('');
- const homeQuery=barQuery??ownHomeQuery;
- const setHomeQuery=onHomeQuery??setOwnHomeQuery;
- const barSearch=navDraft==='b'||navDraft==='c';
+ // Folder filter for the Home grid (chips at the top of Home).
+ const [activeFolder,setActiveFolder]=useState<string|null>(null);
+ const [homeQuery,setHomeQuery]=useState('');
  const homeSearch=useRef<HTMLInputElement|null>(null);
  const [folderForm,setFolderForm]=useState(false);
  const [folderName,setFolderName]=useState('');
@@ -574,8 +568,6 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const shownFolders=folders.filter(folder=>matches(folder.title)||folder.id===activeFolder);
  const activeFolderItem=activeFolder?folders.find(folder=>folder.id===activeFolder)??null:null;
  const folderSize=(folderId:string)=>[...visibleData.packs,...standaloneBeats].filter(item=>item.folder_ids?.includes(folderId)).length;
- const folderSummary=JSON.stringify(folders.map(folder=>[folder.id,folder.title,folderSize(folder.id)]));
- useEffect(()=>{if(loadedViewerId===Number(userId))onFolders?.(JSON.parse(folderSummary).map(([id,title,count]:[string,string,number])=>({id,title,count})));},[folderSummary,loadedViewerId,userId,onFolders]);
  useEffect(()=>{
   if(!active)return;
   const focus=(event:KeyboardEvent)=>{
@@ -863,33 +855,12 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents" ref={multi.grid} {...multi.handlers}>
-     {!barSearch&&<div className="v2-home-search" role="search">
+     <div className="v2-home-search" role="search">
       <Search size={16} aria-hidden="true"/>
       <input ref={homeSearch} type="search" aria-label="Search your beats, packs and folders" placeholder="Search your beats, packs and folders" maxLength={120}
        value={homeQuery} onChange={event=>setHomeQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'&&homeQuery){event.stopPropagation();setHomeQuery('');}}}/>
       {homeQuery?<button type="button" aria-label="Clear search" onClick={()=>{setHomeQuery('');homeSearch.current?.focus();}}><X size={15}/></button>:<kbd aria-hidden="true">/</kbd>}
-     </div>}
-     {navDraft==='b'?<>
-     {activeFolderItem&&<div className="v2-folder-current" role="status">
-      <Folder size={16} aria-hidden="true"/><b>{activeFolderItem.title}</b><small>{folderSize(activeFolderItem.id)} items</small>
-      <button type="button" className="v2-folder-current-clear" aria-label="Show all items" onClick={()=>setActiveFolder(null)}><X size={14}/>Show all</button>
-      <button type="button" className="v2-folder-receive" onClick={()=>setPortalFolder({id:activeFolderItem.id,title:activeFolderItem.title})}><Inbox size={13} aria-hidden="true"/>Receive files</button>
-     </div>}
-     </>:navDraft==='c'?<>
-     <div className="v2-folder-tiles" role="navigation" aria-label="Folders">
-      {shownFolders.map(folder=><button type="button" key={folder.id} className={'v2-folder-tile'+(activeFolder===folder.id?' is-on':'')} aria-pressed={activeFolder===folder.id} onClick={()=>setActiveFolder(activeFolder===folder.id?null:folder.id)}>
-       <Folder size={20} aria-hidden="true"/><span><b>{folder.title}</b><small>{folderSize(folder.id)} {folderSize(folder.id)===1?'item':'items'}</small></span></button>)}
-      {folderForm?<form className="v2-folder-form v2-folder-tile is-form" onSubmit={event=>void createFolder(event)}>
-       <input autoFocus aria-label="Folder name" maxLength={80} value={folderName} disabled={folderBusy} placeholder="Folder name" onChange={event=>setFolderName(event.target.value)}/>
-       <button type="submit" disabled={folderBusy||!folderName.trim()}>Create</button>
-      </form>:<button type="button" className="v2-folder-tile is-new" onClick={()=>setFolderForm(true)}><FolderPlus size={20} aria-hidden="true"/><span><b>New folder</b></span></button>}
      </div>
-     {activeFolderItem&&<div className="v2-folder-current" role="status">
-      <Folder size={16} aria-hidden="true"/><b>{activeFolderItem.title}</b><small>{folderSize(activeFolderItem.id)} items</small>
-      <button type="button" className="v2-folder-current-clear" aria-label="Show all items" onClick={()=>setActiveFolder(null)}><X size={14}/>Show all</button>
-      <button type="button" className="v2-folder-receive" onClick={()=>setPortalFolder({id:activeFolderItem.id,title:activeFolderItem.title})}><Inbox size={13} aria-hidden="true"/>Receive files</button>
-     </div>}
-     </>:<>
      <div className="v2-folder-strip" role="navigation" aria-label="Folders">
       <button type="button" className={'v2-folder-chip'+(!activeFolder?' is-on':'')} aria-pressed={!activeFolder} onClick={()=>setActiveFolder(null)}>All</button>
       {shownFolders.map(folder=><span className={'v2-folder-chip-wrap'+(activeFolder===folder.id?' is-on':'')} key={folder.id}>
@@ -903,7 +874,6 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
       </form>:<button type="button" className="v2-folder-new" onClick={()=>setFolderForm(true)}>+ New folder</button>}
       {activeFolderItem&&<button type="button" className="v2-folder-receive" onClick={()=>setPortalFolder({id:activeFolderItem.id,title:activeFolderItem.title})}><Inbox size={13} aria-hidden="true"/>Receive files</button>}
      </div>
-     </>}
     {multi.count>0&&<p className="v2-multi-count" role="status"><strong>{multi.count}</strong>{' '}<span>selected</span></p>}
     {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{query?'Nothing in your library matches “'+homeQuery.trim()+'”.':'This folder is empty. Use “Add to folder” on a beat or pack, or “Receive files” to get files from other people.'}</p>}
     <div className="beat-pack-grid">

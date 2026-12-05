@@ -13,9 +13,10 @@ test('Home and Profile use the original inline pack page',()=>{
  assert.match(workspace,/active=\{activeProfileKey===profileKey&&!profilePackVisible\}/);
  assert.doesNotMatch(details,/className="v2-pack-detail-layer"/);
 });
-test('Home header hides only while its pack page is visible',()=>{
+test('Home header stays on its pack page (T124); Profile packs keep their own surface',()=>{
  assert.match(details,/const homePackPage=Boolean\(active&&detailOrigin==='home'&&openedPack\)/);
- assert.match(workspace,/!\(view==='library'&&homePackVisible\)&&<HeaderV2/);
+ assert.doesNotMatch(workspace,/!\(view==='library'&&homePackVisible\)&&<HeaderV2/);
+ assert.match(workspace,/\{view==='profile'&&profilePackVisible&&<div className="v2-pack-header-surface" aria-hidden="true"\/>\}/);
  assert.match(workspace,/onHomePackVisibility=\{setHomePackVisible\}/);
  assert.match(workspace,/view==='library'&&!homePackVisible\?' onece-library-view':''/);
 });
