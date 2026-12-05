@@ -9,7 +9,7 @@ import {rateLimitExceeded,pruneExpiredRateLimits} from '../dist/api-rate-limits.
 import {accountStorageQuota,GIB} from '../dist/storage-plans.js';
 import {acquireCompletionLease,failPendingWithLease,discardPendingWithLease,promoteReadyWithLease} from '../dist/upload-leases.js';
 import {moveProjectToTrash,purgeTrashMetadata,handleTrash} from '../dist/trash.js';
-import {resolvePlayableProject} from '../dist/project-media.js';
+import {resolvePlayableProject,resolveAuthorizedMediaFile} from '../dist/project-media.js';
 
 const connectionString=process.env.S2_TEST_DATABASE_URL;
 if(!connectionString)throw new Error('S2_TEST_DATABASE_URL is required');
@@ -28,6 +28,7 @@ const visibilitySql=await migration('006_library_standalone_visibility.sql');
 const trashSql=await migration('012_trash_and_r2_delete_outbox.sql');
 const sql=await migration('010_api_rate_limits.sql');
 const plansSql=await migration('011_storage_plans_completion_leases.sql');
+const t121Sql=await migration('027_t121_sharing_folders_versions.sql');
 const pool=new pg.Pool({connectionString,max:8,connectionTimeoutMillis:5000});
 try{
  // Base schema is created ONLY in this disposable local PostgreSQL database.
@@ -44,6 +45,9 @@ try{
  await pool.query(plansSql);
  await pool.query(trashSql);
  await pool.query(trashSql);
+ // T121 link controls, collaborators, folders and versions: additive, re-runnable.
+ await pool.query(t121Sql);
+ await pool.query(t121Sql);
  const table=await pool.query("SELECT to_regclass('public.v2_api_rate_limits')::text AS name");
  if(table.rows[0]?.name!=='v2_api_rate_limits')throw Error('Throttle table missing');
  const index=await pool.query("SELECT to_regclass('public.v2_api_rate_limits_window_idx')::text AS name");
@@ -263,7 +267,52 @@ try{
     !newJobs.rows.some(x=>x.object_key.endsWith('000000000052.mp3'))||
      newJobs.rows.some(x=>x.object_key.endsWith('000000000051.mp3')))
   throw Error('Pack cascade R2 outbox did not protect live shared audio');
- console.log('S2 isolated PostgreSQL migration: PASS (010+011+012, owner leases, Trash safe metadata purge and R2 outbox)');
+ // T121 on real PostgreSQL: link on/off, collaborators, artwork and versions.
+ const viewer=other.rows[0].id;
+ const linkHash='c'.repeat(64);
+ await pool.query("INSERT INTO v2_project_share_links(token_hash,owner_id,kind,project_id) VALUES($1,$2,'pack',$3)",[linkHash,uid,otherPack]);
+ if(!await resolvePlayableProject(pool,{ownerId:uid,viewerId:null,kind:'pack',projectId:otherPack,shareTokenHash:linkHash}))
+  throw Error('An active link could not open its pack');
+ if(!await resolveAuthorizedMediaFile(pool,{ownerId:uid,viewerId:null,fileId:multiFile,kind:'audio',shareTokenHash:linkHash}))
+  throw Error('An active link could not stream a pack track');
+ await pool.query("INSERT INTO v2_project_share_settings(owner_id,kind,project_id,link_active) VALUES($1,'pack',$2,false)",[uid,otherPack]);
+ if(await resolvePlayableProject(pool,{ownerId:uid,viewerId:null,kind:'pack',projectId:otherPack,shareTokenHash:linkHash}))
+  throw Error('A deactivated link still opens the pack');
+ if(await resolveAuthorizedMediaFile(pool,{ownerId:uid,viewerId:null,fileId:multiFile,kind:'audio',shareTokenHash:linkHash}))
+  throw Error('A deactivated link still streams audio');
+ if(await resolvePlayableProject(pool,{ownerId:uid,viewerId:viewer,kind:'pack',projectId:otherPack}))
+  throw Error('Private pack leaked before an invite');
+ await pool.query("INSERT INTO v2_project_collaborators(owner_id,kind,project_id,user_id,permission) VALUES($1,'pack',$2,$3,'listen')",[uid,otherPack,viewer]);
+ const invited=await resolvePlayableProject(pool,{ownerId:uid,viewerId:viewer,kind:'pack',projectId:otherPack});
+ if(!invited||invited.tracks.some(track=>track.stems_file_id!==null))throw Error('Collaborator playback failed or exposed stems');
+ if(!await resolveAuthorizedMediaFile(pool,{ownerId:uid,viewerId:viewer,fileId:multiFile,kind:'audio'}))
+  throw Error('Collaborator cannot stream a pack track');
+ await pool.query('UPDATE library_packs SET cover_style=$1::jsonb WHERE id=$2',[JSON.stringify({color:'navy',template:'boss-pack-fosco',showTitle:false}),otherPack]);
+ const style=await pool.query('SELECT cover_style FROM library_packs WHERE id=$1',[otherPack]);
+ if(style.rows[0]?.cover_style?.template!=='boss-pack-fosco')throw Error('cover_style JSONB round trip failed');
+ // Versions: the old audio stays while referenced by a version, and goes with the beat.
+ const versionBeat='10000000-0000-4000-8000-000000000060';
+ const firstTake=await makeFile('users/'+uid+'/assets/audio/verified/10000000-0000-4000-8000-000000000061.mp3','audio');
+ const secondTake=await makeFile('users/'+uid+'/assets/audio/verified/10000000-0000-4000-8000-000000000062.mp3','audio');
+ await pool.query("INSERT INTO library_beats(id,user_id,title,audio_file_id) VALUES($1,$2,'takes',$3)",[versionBeat,uid,firstTake]);
+ await pool.query('INSERT INTO library_beat_versions(beat_id,user_id,version,audio_file_id) VALUES($1,$2,1,$3),($1,$2,2,$4)',[versionBeat,uid,firstTake,secondTake]);
+ await pool.query('UPDATE library_beats SET audio_file_id=$1 WHERE id=$2',[secondTake,versionBeat]);
+ const folder='10000000-0000-4000-8000-000000000070';
+ await pool.query("INSERT INTO library_folders(id,user_id,title) VALUES($1,$2,'Takes')",[folder,uid]);
+ await pool.query("INSERT INTO library_folder_items(folder_id,user_id,kind,project_id) VALUES($1,$2,'beat',$3)",[folder,uid,versionBeat]);
+ const c3=await pool.connect();
+ let versionPurge;
+ try{
+  await c3.query('BEGIN');
+  if(!await moveProjectToTrash(c3,{owner:uid,kind:'beat',id:versionBeat}))throw Error('Version beat move to Trash failed');
+  versionPurge=await purgeTrashMetadata(c3,uid);
+  await c3.query('COMMIT');
+ }catch(e){await c3.query('ROLLBACK');throw e;}finally{c3.release();}
+ if(versionPurge.removedProjects!==1||versionPurge.queuedMedia!==2)throw Error('Version purge mismatch: '+JSON.stringify(versionPurge));
+ if((await pool.query('SELECT 1 FROM library_beat_versions WHERE beat_id=$1',[versionBeat])).rowCount)throw Error('Versions survived their beat');
+ if((await pool.query('SELECT 1 FROM library_folder_items WHERE project_id=$1',[versionBeat])).rowCount)throw Error('Folder entry survived its beat');
+ if((await pool.query('SELECT 1 FROM library_folders WHERE id=$1',[folder])).rowCount!==1)throw Error('Purge removed the folder itself');
+ console.log('S2 isolated PostgreSQL migration: PASS (010+011+012+027, owner leases, Trash safe metadata purge and R2 outbox, link on/off, collaborators, versions)');
 
 }finally{
  await pool.end();

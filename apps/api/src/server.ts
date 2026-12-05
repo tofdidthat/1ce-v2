@@ -16,6 +16,9 @@ import {passwordWorkLimiter,passwordWorkPolicy} from './login-admission.js';
 import {handleProjectActions} from './project-actions.js';
 import {handleTrash} from './trash.js';
 import { handlePublicProfiles } from './public-profiles.js';
+import {handleProjectSharing} from './project-sharing.js';
+import {handleLibraryOrganization} from './library-organization.js';
+import {ensureT121Schema} from './t121-schema.js';
 import { handleProfileFollows } from './profile-follows.js';
 import { handleProfileIdentity } from './profile-identity.js';
 import {parseGoogleAccessToken,parseVerifiedGoogleUser,type VerifiedGoogleV2} from './google-identity.js';
@@ -107,10 +110,15 @@ const server=createServer(async(req,res)=>{
   const desktopSessionHash=desktopSession&&/^[a-f0-9]{64}$/.test(desktopSession)?hash(desktopSession):undefined;
   if(await handleDesktopUploadAuth(req,res,pathname,pool,origin,desktopSessionHash))return;
 
+  // T121 tables back media authorization (collaborators, link on/off), so
+  // they must exist before any /api route runs; memoized after the first call.
+  if(pathname.startsWith('/api/'))await ensureT121Schema(pool);
   if(await handlePublishing(req,res,pathname,pool,currentUser))return;
   if(await handleProfileIdentity(req,res,pathname,pool,currentUser))return;
   if(await handleProfileFollows(req,res,pathname,pool,currentUser))return;
   if(await handleAudioWaveform(req,res,pathname,pool,currentUser))return;
+  if(await handleProjectSharing(req,res,pathname,pool,currentUser))return;
+  if(await handleLibraryOrganization(req,res,pathname,pool,currentUser))return;
   if(await handlePublicProfiles(req,res,pathname,pool,currentUser))return;
   if(await handleTrash(req,res,pathname,pool,currentUser))return;
   if(await handleProjectActions(req,res,pathname,pool,currentUser))return;

@@ -174,5 +174,5 @@ test('metadata reads still dispatch after the streaming handler declines the pat
  assert.deepEqual(JSON.parse(root.body.toString()),{files:[]});
  const items=await f.invoke('/api/library/files/items');
  assert.equal(items.status,200);
- assert.deepEqual(JSON.parse(items.body.toString()),{beats:[],packs:[]});
+ assert.deepEqual(JSON.parse(items.body.toString()),{beats:[],packs:[],folders:[]});
 });

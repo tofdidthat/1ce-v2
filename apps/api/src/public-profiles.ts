@@ -6,6 +6,7 @@ import {resolveAuthorizedMediaFile,resolvePlayableProject} from './project-media
 import {streamAuthorizedAudio} from './audio-stream.js';
 import {readProfileLinksV2} from './profile-links.js';
 import {isR2ReadableBody} from './r2-body.js';
+import {downloadableTracksV2,recordShareOpenV2,resolveShareTokenV2,type ShareAccessV2} from './project-sharing.js';
 // 1CE v2 public profile catalog and public saves. Metadata only; R2 objects are never duplicated.
 // HTTP routing narrows the kind before calling the typed playback resolver.
 const isProjectKindV2=(value:string):value is ProjectKindV2=>value==='beat'||value==='pack';
@@ -51,32 +52,38 @@ function ready(pool:DatabasePoolV2):Promise<void>{
   await pool.query("CREATE TABLE IF NOT EXISTS v2_project_access (owner_id INTEGER NOT NULL REFERENCES account_users(id) ON DELETE CASCADE,viewer_id INTEGER NOT NULL REFERENCES account_users(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('beat','pack')),project_id UUID NOT NULL,granted_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(owner_id,viewer_id,kind,project_id))");
   await pool.query("CREATE TABLE IF NOT EXISTS v2_project_share_links (token_hash TEXT PRIMARY KEY,owner_id INTEGER NOT NULL REFERENCES account_users(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('beat','pack')),project_id UUID NOT NULL,created_at TIMESTAMPTZ DEFAULT now())");
   await pool.query('CREATE INDEX IF NOT EXISTS v2_public_saves_owner_idx ON v2_public_saves(owner_id,kind,project_id)');
+  // T121 tables are ensured once in server.ts before any /api route.
  })().catch(err=>{initialized=null;throw err});
  return initialized!;
+}
+// Coverless artwork choices for a shared project and its tracks. The web
+// validates and resolves unknown values to the default template and color.
+async function coverStylesFor(pool:QueryableV2,owner:number,kind:ProjectKindV2,projectId:string,trackIds:string[]):Promise<{project:unknown;tracks:Map<string,unknown>}>{
+ const tracks=new Map<string,unknown>();
+ if(trackIds.length){
+  const q=await pool.query('SELECT id,cover_style FROM library_beats WHERE user_id=$1 AND id=ANY($2::uuid[])',[owner,trackIds]);
+  for(const row of q.rows)tracks.set(String(row.id),row.cover_style??null);
+ }
+ if(kind==='beat')return {project:tracks.get(projectId)??null,tracks};
+ const pack=await pool.query('SELECT cover_style FROM library_packs WHERE user_id=$1 AND id=$2',[owner,projectId]);
+ return {project:pack.rows[0]?.cover_style??null,tracks};
 }
 const selectProjects=`SELECT pub.kind,pub.project_id AS id,pub.user_id AS owner_id,
  CASE WHEN pub.kind='beat' THEN b.title ELSE p.title END AS title,
  CASE WHEN pub.kind='beat' THEN b.cover_file_id ELSE p.cover_file_id END AS cover_file_id,
+ CASE WHEN pub.kind='beat' THEN b.cover_style ELSE p.cover_style END AS cover_style,
  CASE WHEN pub.kind='pack' THEN (SELECT count(*)::int FROM library_pack_beats pb WHERE pb.pack_id=p.id) ELSE NULL END AS track_count,
  pub.published_at
  FROM v2_public_projects pub
  LEFT JOIN library_beats b ON pub.kind='beat' AND b.id=pub.project_id AND b.user_id=pub.user_id AND b.deleted_at IS NULL
  LEFT JOIN library_packs p ON pub.kind='pack' AND p.id=pub.project_id AND p.user_id=pub.user_id AND p.deleted_at IS NULL
  WHERE (b.id IS NOT NULL OR p.id IS NOT NULL)`;
-const shareTokenPattern=/^[A-Za-z0-9_-]{43}$/;
-type SharedPackV2={tokenHash:string;owner_id:number;project_id:string};
-// Link tokens are the only credential for a shared pack preview. Removing the
-// row revokes the page and every media request made with the same token.
-async function resolveSharedPack(pool:DatabasePoolV2,token:string):Promise<SharedPackV2|null>{
- if(!shareTokenPattern.test(token))return null;
- const hash=createHash('sha256').update(token).digest('hex');
- const result=await pool.query('SELECT owner_id,kind,project_id FROM v2_project_share_links WHERE token_hash=$1',[hash]);
- const row=result.rows[0];
- if(!row||row.kind!=='pack'||typeof row.project_id!=='string')return null;
- const ownerId=Number(row.owner_id);
- if(!Number.isSafeInteger(ownerId)||ownerId<1)return null;
- return {tokenHash:hash,owner_id:ownerId,project_id:row.project_id};
-}
+// Link tokens are the only credential for a shared preview. Removing the row,
+// turning the project's link off or changing its password revokes the page and
+// every media request made with the same token (see project-sharing.ts).
+const unlockKeyOf=(req:IncomingMessage)=>new URL(req.url||'/','http://localhost').searchParams.get('k');
+const sendLocked=(res:ServerResponse,status:'missing'|'locked',missing:string)=>
+ status==='locked'?send(res,401,{error:'Password required',passwordRequired:true}):send(res,404,{error:missing});
 export async function handlePublicProfiles(req:IncomingMessage,res:ServerResponse,pathname:string,pool:DatabasePoolV2,currentUser:SessionLookupV2):Promise<boolean>{
  if(!pathname.startsWith('/api/public/'))return false;
  if(!['GET','POST','DELETE'].includes(req.method||'')){send(res,405,{error:'Method not allowed'});return true;}
@@ -98,7 +105,8 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
  if(parts.length===6&&parts[2]==='play'&&/^\d+$/.test(parts[3])&&isProjectKindV2(parts[4])&&uuid.test(parts[5])&&req.method==='GET'){
   const project=await resolvePlayableProject(pool,{ownerId:parts[3],viewerId:user?.id,kind:parts[4],projectId:parts[5]});
   if(!project){send(res,404,{error:'Project not available for playback'});return true;}
-  send(res,200,{project});return true;
+  const styles=await coverStylesFor(pool,project.owner_id,project.kind,project.id,project.tracks.map(track=>track.id));
+  send(res,200,{project:{...project,cover_style:styles.project,tracks:project.tracks.map(track=>({...track,cover_style:styles.tracks.get(track.id)??null}))}});return true;
  }
  if(parts.length===5&&parts[2]==='cover'&&/^\d+$/.test(parts[3])&&/^\d+$/.test(parts[4])&&req.method==='GET'){
   const owner=parts[3],fileId=parts[4];
@@ -113,21 +121,30 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   for await(const chunk of obj.Body)res.write(chunk);
   res.end();return true;
  }
- // Anonymous preview of a pack shared by link. Only the linked pack and its
- // member audio/covers are reachable; the owner's library is never listed.
+ // Anonymous preview of a pack or beat shared by link. Only the linked project
+ // and its member audio/covers are reachable; the owner's library is never listed.
  if(parts.length===4&&parts[2]==='shared'&&req.method==='GET'){
-  const share=await resolveSharedPack(pool,parts[3]);
-  if(!share){send(res,404,{error:'Shared pack not found'});return true;}
-  const project=await resolvePlayableProject(pool,{ownerId:share.owner_id,viewerId:user?.id??null,kind:'pack',projectId:share.project_id,shareTokenHash:share.tokenHash});
-  if(!project){send(res,404,{error:'Shared pack not found'});return true;}
-  send(res,200,{project});return true;
+  const share=await resolveShareTokenV2(pool,parts[3],unlockKeyOf(req));
+  if(share.status!=='ok'){sendLocked(res,share.status,'Shared project not found');return true;}
+  const access=share.access;
+  const project=await resolvePlayableProject(pool,{ownerId:access.ownerId,viewerId:user?.id??null,kind:access.kind,projectId:access.projectId,shareTokenHash:access.tokenHash});
+  if(!project){send(res,404,{error:'Shared project not found'});return true;}
+  const [styles,downloads]=await Promise.all([
+   coverStylesFor(pool,access.ownerId,access.kind,access.projectId,project.tracks.map(track=>track.id)),
+   downloadableTracksV2(pool,access,project.tracks.map(track=>track.id))
+  ]);
+  await recordShareOpenV2(pool,access,user?.id??null);
+  send(res,200,{
+   project:{...project,cover_style:styles.project,tracks:project.tracks.map(track=>({...track,cover_style:styles.tracks.get(track.id)??null,download:downloads[track.id]===true}))},
+   link:{downloads:access.settings.downloads,comments:access.settings.comments,protected:!!access.settings.passwordHash}
+  });return true;
  }
  if(parts.length===6&&parts[2]==='shared'&&req.method==='GET'&&(parts[4]==='audio'||parts[4]==='cover')&&/^\d+$/.test(parts[5])){
-  const share=await resolveSharedPack(pool,parts[3]);
-  if(!share){send(res,404,{error:'Media not found'});return true;}
+  const share=await resolveShareTokenV2(pool,parts[3],unlockKeyOf(req));
+  if(share.status!=='ok'){sendLocked(res,share.status,'Media not found');return true;}
   const kind=parts[4]==='audio'?'audio' as const:'cover' as const;
   const fileId=parts[5];
-  const file=await resolveAuthorizedMediaFile(pool,{ownerId:share.owner_id,viewerId:user?.id??null,fileId,kind,shareTokenHash:share.tokenHash});
+  const file=await resolveAuthorizedMediaFile(pool,{ownerId:share.access.ownerId,viewerId:user?.id??null,fileId,kind,shareTokenHash:share.access.tokenHash});
   if(!file){send(res,404,{error:'Media not found'});return true;}
   const cfg={account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME};
   if(!cfg.account||!cfg.key||!cfg.secret||!cfg.bucket){send(res,503,{error:'Storage unavailable'});return true;}
@@ -154,7 +171,7 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   const [catalog,saves,links]=await Promise.all([
    
    pool.query(selectProjects+' AND pub.user_id=$1 ORDER BY pub.published_at DESC LIMIT 200',[profileId]),
-   pool.query(`SELECT s.kind,s.project_id AS id,s.owner_id,COALESCE(b.title,p.title) AS title,COALESCE(b.cover_file_id,p.cover_file_id) AS cover_file_id,
+   pool.query(`SELECT s.kind,s.project_id AS id,s.owner_id,COALESCE(b.title,p.title) AS title,COALESCE(b.cover_file_id,p.cover_file_id) AS cover_file_id,COALESCE(b.cover_style,p.cover_style) AS cover_style,
     CASE WHEN s.kind='pack' THEN (SELECT count(*)::int FROM library_pack_beats pb WHERE pb.pack_id=p.id) ELSE NULL END AS track_count,s.saved_at AS published_at
     FROM v2_public_saves s
     LEFT JOIN library_beats b ON s.kind='beat' AND b.id=s.project_id AND b.user_id=s.owner_id AND b.deleted_at IS NULL
@@ -187,17 +204,24 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   // Read owner only to choose advisory lock; re-read the link inside the lock.
   const candidate=await pool.query('SELECT owner_id FROM v2_project_share_links WHERE token_hash=$1',[hash]);
   if(!candidate.rowCount){send(res,404,{error:'Invalid share link'});return true;}
+  const key=unlockKeyOf(req);
+  let opened:ShareAccessV2|null=null;
   const response=await ownerMutation(pool,candidate.rows[0].owner_id as number,async db=>{
-   const link=await db.query('SELECT owner_id,kind,project_id FROM v2_project_share_links WHERE token_hash=$1',[hash]);
-   if(!link.rowCount)return ownerResult(404,{error:'Invalid share link'});
-   const {owner_id,kind,project_id}=link.rows[0];
-   if(!['beat','pack'].includes(kind as string))return ownerResult(404,{error:'Invalid share link'});
+   // Same gate as the guest page: an inactive link or a missing password
+   // unlock never turns into a durable grant. Checked under the owner lock
+   // so it cannot race the owner turning the link off.
+   const share=await resolveShareTokenV2(db,parts[3],key);
+   if(share.status==='locked')return ownerResult(401,{error:'Password required',passwordRequired:true});
+   if(share.status!=='ok')return ownerResult(404,{error:'Invalid share link'});
+   const {ownerId:owner_id,kind,projectId:project_id}=share.access;
    const table=kind==='beat'?'library_beats':'library_packs';
    const exists=await db.query('SELECT 1 FROM '+table+' WHERE user_id=$1 AND id=$2 AND deleted_at IS NULL',[owner_id,project_id]);
    if(!exists.rowCount)return ownerResult(404,{error:'Project not found'});
    await db.query('INSERT INTO v2_project_access(owner_id,viewer_id,kind,project_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[owner_id,user.id,kind,project_id]);
+   opened=share.access;
    return ownerResult(200,{ok:true,owner_id,kind,id:project_id});
   });
+  if(opened)await recordShareOpenV2(pool,opened,user.id);
   send(res,response.status,response.data);return true;
  }
  if(parts.length===3&&parts[2]==='mine'&&req.method==='GET'){
@@ -228,7 +252,8 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
     const allowed=await db.query(`SELECT 1 FROM ${table} p WHERE p.user_id=$2::integer AND p.id=$4::uuid AND p.deleted_at IS NULL
      AND ($1::integer=$2::integer
       OR EXISTS(SELECT 1 FROM v2_public_projects WHERE user_id=$2 AND kind=$3 AND project_id=$4)
-      OR EXISTS(SELECT 1 FROM v2_project_access WHERE viewer_id=$1 AND owner_id=$2 AND kind=$3 AND project_id=$4))`,[user.id,owner,kind,id]);
+      OR EXISTS(SELECT 1 FROM v2_project_access WHERE viewer_id=$1 AND owner_id=$2 AND kind=$3 AND project_id=$4)
+      OR EXISTS(SELECT 1 FROM v2_project_collaborators WHERE user_id=$1 AND owner_id=$2 AND kind=$3 AND project_id=$4))`,[user.id,owner,kind,id]);
     if(!allowed.rowCount)return ownerResult(403,{error:'Access required'});
     await db.query('INSERT INTO v2_public_saves(user_id,owner_id,kind,project_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[user.id,owner,kind,id]);
    }else{
