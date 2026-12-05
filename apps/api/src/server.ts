@@ -19,6 +19,8 @@ import { handlePublicProfiles } from './public-profiles.js';
 import {handleProjectSharing} from './project-sharing.js';
 import {handleLibraryOrganization} from './library-organization.js';
 import {ensureT121Schema} from './t121-schema.js';
+import {ensureT123Schema} from './t123-schema.js';
+import {handleUploadPortal} from './upload-portal.js';
 import { handleProfileFollows } from './profile-follows.js';
 import { handleProfileIdentity } from './profile-identity.js';
 import {parseGoogleAccessToken,parseVerifiedGoogleUser,type VerifiedGoogleV2} from './google-identity.js';
@@ -112,12 +114,13 @@ const server=createServer(async(req,res)=>{
 
   // T121 tables back media authorization (collaborators, link on/off), so
   // they must exist before any /api route runs; memoized after the first call.
-  if(pathname.startsWith('/api/'))await ensureT121Schema(pool);
+  if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);}
   if(await handlePublishing(req,res,pathname,pool,currentUser))return;
   if(await handleProfileIdentity(req,res,pathname,pool,currentUser))return;
   if(await handleProfileFollows(req,res,pathname,pool,currentUser))return;
   if(await handleAudioWaveform(req,res,pathname,pool,currentUser))return;
   if(await handleProjectSharing(req,res,pathname,pool,currentUser))return;
+  if(await handleUploadPortal(req,res,pathname,pool,currentUser))return;
   if(await handleLibraryOrganization(req,res,pathname,pool,currentUser))return;
   if(await handlePublicProfiles(req,res,pathname,pool,currentUser))return;
   if(await handleTrash(req,res,pathname,pool,currentUser))return;

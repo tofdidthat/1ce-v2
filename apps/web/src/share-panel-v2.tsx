@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {Link2,Users,Activity,Download,Play,Eye,EyeOff,Copy,Check,Trash2,ChevronDown,LoaderCircle} from 'lucide-react';
+import {Link2,Users,Activity,Download,Play,Eye,EyeOff,Copy,Check,Trash2,ChevronDown,LoaderCircle,Inbox} from 'lucide-react';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 import {createProjectShareLinkV2} from './project-requests-v2';
 import './share-panel-v2.css';
@@ -193,8 +193,8 @@ export default function SharePanelV2({project,onClose,onChanged}:{project:ShareP
      const target=event.beatTitle||'the '+project.kind;
      const percent=event.seconds!==null&&event.duration?Math.min(100,Math.round(event.seconds/event.duration*100)):0;
      return <div className="v2-share-event" key={event.id}>
-      <span className="v2-share-event-icon">{event.event==='play'?<Play size={14}/>:event.event==='download'?<Download size={14}/>:<Eye size={14}/>}</span>
-      <div className="v2-share-event-text"><span>{who} {event.event==='play'?'played':event.event==='download'?'downloaded':event.event==='comment'?'commented on':'opened'} <b>{event.event==='open'?'the link':target}</b></span><small>{event.event==='play'&&event.seconds!==null?clock(event.seconds)+' of '+clock(event.duration)+' · ':''}{timeAgo(event.createdAt)}</small>
+      <span className="v2-share-event-icon">{event.event==='play'?<Play size={14}/>:event.event==='download'?<Download size={14}/>:event.event==='upload'?<Inbox size={14}/>:<Eye size={14}/>}</span>
+      <div className="v2-share-event-text"><span>{who} {event.event==='play'?'played':event.event==='download'?'downloaded':event.event==='comment'?'commented on':event.event==='upload'?'submitted':'opened'} <b>{event.event==='open'?'the link':event.event==='upload'?'the '+project.kind+' (upload link)':target}</b></span><small>{event.event==='play'&&event.seconds!==null?clock(event.seconds)+' of '+clock(event.duration)+' · ':''}{timeAgo(event.createdAt)}</small>
        {event.event==='play'&&percent>0&&<div className="v2-share-bar"><i style={{width:percent+'%'}}/></div>}
       </div>
      </div>;

@@ -1,7 +1,7 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search,Inbox} from 'lucide-react';
 import './library-items-v2.css';
 import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
 import PlayerDockV2 from './player-dock-v2';
@@ -27,6 +27,7 @@ import ProjectActionDialogV2,{type ContextProject,type ProjectAction,type Change
 import ProjectEditDialogV2,{type EditProjectV2,type EditResultV2} from './project-edit-dialog-v2';
 import SharePanelV2,{type ShareProjectV2} from './share-panel-v2';
 import FolderPickerV2,{type FolderTargetV2} from './folder-picker-v2';
+import FolderPortalDialogV2 from './folder-portal-dialog-v2';
 import BeatVersionsV2,{isVersionAudioFileV2,type VersionBeatV2} from './beat-versions-v2';
 import BeatWaveToolsV2,{useAudioLoopV2,type AudioLoopV2} from './beat-wave-tools-v2';
 import {findOwnProjectV2,OwnedPackCacheV2} from './owned-pack-cache-v2';
@@ -95,6 +96,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [editProject,setEditProject]=useState<EditProjectV2|null>(null);
  const [shareProject,setShareProject]=useState<ShareProjectV2|null>(null);
  const [folderPicker,setFolderPicker]=useState<FolderTargetV2|null>(null);
+ const [portalFolder,setPortalFolder]=useState<{id:string;title:string}|null>(null);
  const [versionBeat,setVersionBeat]=useState<VersionBeatV2|null>(null);
  // The workspace sidebar can own the folder filter (T121); Home alone keeps its own.
  const [ownFolder,setOwnFolder]=useState<string|null>(null);
@@ -111,7 +113,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setOpenedPack(null);setOpenedTracks([]);setOpenedBeat(null);
   setContextBeat(null);setContextPack(null);setActionDialog(null);
   setEditProject(null);setShareProject(null);
-  setFolderPicker(null);setActiveFolder(null);setHomeQuery('');
+  setFolderPicker(null);setPortalFolder(null);setActiveFolder(null);setHomeQuery('');
   setVersionBeat(null);
   detailRequest.current?.abort();setDetailOrigin(null);setDetailPending(false);setDetailError('');
   // Account switching must clear old private audio and queue state.
@@ -566,6 +568,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const shownPacks=visibleData.packs.filter(item=>inFolder(item)&&matches(item.title));
  const shownBeats=standaloneBeats.filter(item=>inFolder(item)&&matches(item.title));
  const shownFolders=folders.filter(folder=>matches(folder.title)||folder.id===activeFolder);
+ const activeFolderItem=activeFolder?folders.find(folder=>folder.id===activeFolder)??null:null;
  const folderSize=(folderId:string)=>[...visibleData.packs,...standaloneBeats].filter(item=>item.folder_ids?.includes(folderId)).length;
  const folderSummary=JSON.stringify(folders.map(folder=>[folder.id,folder.title,folderSize(folder.id)]));
  useEffect(()=>{if(loadedViewerId===Number(userId))onFolders?.(JSON.parse(folderSummary).map(([id,title,count]:[string,string,number])=>({id,title,count})));},[folderSummary,loadedViewerId,userId,onFolders]);
@@ -873,9 +876,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        <button type="submit" disabled={folderBusy||!folderName.trim()}>Create</button>
        <button type="button" aria-label="Cancel new folder" onClick={()=>{setFolderForm(false);setFolderName('')}}>×</button>
       </form>:<button type="button" className="v2-folder-new" onClick={()=>setFolderForm(true)}>+ New folder</button>}
+      {activeFolderItem&&<button type="button" className="v2-folder-receive" onClick={()=>setPortalFolder({id:activeFolderItem.id,title:activeFolderItem.title})}><Inbox size={13} aria-hidden="true"/>Receive files</button>}
      </div>
     {multi.count>0&&<p className="v2-multi-count" role="status"><strong>{multi.count}</strong>{' '}<span>selected</span></p>}
-    {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{query?'Nothing in your library matches “'+homeQuery.trim()+'”.':'This folder is empty. Use “Add to folder” on a beat or pack.'}</p>}
+    {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{query?'Nothing in your library matches “'+homeQuery.trim()+'”.':'This folder is empty. Use “Add to folder” on a beat or pack, or “Receive files” to get files from other people.'}</p>}
     <div className="beat-pack-grid">
      {shownPacks.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
@@ -905,6 +909,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   onClose={()=>setEditProject(null)} onSaved={result=>onProjectEdited(editProject,result)}/>}
  {shareProject&&<SharePanelV2 project={shareProject} onClose={()=>setShareProject(null)} onChanged={()=>notifyV2DataChanged(['library','shares'],userId)}/>}
  {folderPicker&&<FolderPickerV2 target={folderPicker} folders={folders} onClose={()=>setFolderPicker(null)} onChanged={()=>notifyV2DataChanged(['library'],userId)}/>}
+ {portalFolder&&<FolderPortalDialogV2 folder={portalFolder} onClose={()=>{setPortalFolder(null);notifyV2DataChanged(['library'],userId);}}/>}
  {versionBeat&&<BeatVersionsV2 beat={versionBeat} onClose={()=>setVersionBeat(null)} onChanged={()=>{setOpenedBeat(null);notifyV2DataChanged(['library'],userId);setLibraryRevision(value=>value+1);}}/>}
  {(openedBeat||current)&&createPortal(<div ref={playerSurfaces}>
  {openedBeat&&renderSingleBeat(openedBeat)}

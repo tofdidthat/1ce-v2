@@ -5,11 +5,11 @@ import type {ProjectIdentityV2,ProjectKindV2} from './project-identity-v2';
 export type LibraryBeatV2=ProjectIdentityV2 & {
  id:string;owner_id:number;title:string;audio_file_id:number;cover_file_id:number|null;
  stems_file_id:number|null;pack_count:number;created_at:string;library_visible:boolean;
- cover_style?:unknown;version?:number|null;folder_ids?:string[];
+ cover_style?:unknown;version?:number|null;folder_ids?:string[];submitted_by?:string|null;
 };
 export type LibraryPackV2=ProjectIdentityV2 & {
  id:string;owner_id:number;title:string;cover_file_id:number|null;track_count:number;created_at:string;
- cover_style?:unknown;folder_ids?:string[];
+ cover_style?:unknown;folder_ids?:string[];submitted_by?:string|null;
 };
 export type LibraryFolderV2={id:string;title:string;created_at:string;item_count:number};
 export type LibraryProjectsV2={beats:LibraryBeatV2[];packs:LibraryPackV2[];folders?:LibraryFolderV2[]};
@@ -37,6 +37,8 @@ const titleString=(value:unknown)=>typeof value==='string'&&value.trim()?value:'
 const coverStyleValue=(value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
 const folderIdsValue=(value:unknown)=>Array.isArray(value)?value.filter((id):id is string=>typeof id==='string'):null;
 const optionalVersion=(value:unknown)=>positiveInteger(value);
+// Upload portal (T123): the name a sender without an account gave.
+const submittedByValue=(value:unknown)=>typeof value==='string'&&value.trim()?value.trim().slice(0,60):null;
 
 export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):LibraryProjectsV2{
  const raw=record(payload)||{};
@@ -60,6 +62,7 @@ export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):Libr
   if(row.cover_style!==undefined)beat.cover_style=coverStyleValue(row.cover_style);
   const version=optionalVersion(row.version);if(version!==null)beat.version=version;
   const folderIds=folderIdsValue(row.folder_ids);if(folderIds)beat.folder_ids=folderIds;
+  const submittedBy=submittedByValue(row.submitted_by);if(submittedBy)beat.submitted_by=submittedBy;
   beats.push(beat);
  }
  const packs:LibraryPackV2[]=[];
@@ -75,6 +78,7 @@ export function normalizeLibraryProjectsV2(payload:unknown,viewerId:number):Libr
   };
   if(row.cover_style!==undefined)pack.cover_style=coverStyleValue(row.cover_style);
   const folderIds=folderIdsValue(row.folder_ids);if(folderIds)pack.folder_ids=folderIds;
+  const submittedBy=submittedByValue(row.submitted_by);if(submittedBy)pack.submitted_by=submittedBy;
   packs.push(pack);
  }
  const folders:LibraryFolderV2[]=[];

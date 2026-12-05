@@ -353,18 +353,22 @@ async function publicLinkRoute(req:IncomingMessage,res:ServerResponse,parts:stri
 
 const eventSql=`SELECT e.id,e.event,e.kind,e.project_id,e.beat_id,e.seconds,e.duration,e.created_at,
   u.username AS viewer_username,u.name AS viewer_name,
-  COALESCE(pk.title,bp.title) AS project_title,bt.title AS beat_title
+  COALESCE(pk.title,bp.title) AS project_title,bt.title AS beat_title,ps.sender_name
  FROM v2_share_events e
  LEFT JOIN account_users u ON u.id=e.viewer_id
  LEFT JOIN library_packs pk ON e.kind='pack' AND pk.id=e.project_id
  LEFT JOIN library_beats bp ON e.kind='beat' AND bp.id=e.project_id
- LEFT JOIN library_beats bt ON bt.id=e.beat_id`;
+ LEFT JOIN library_beats bt ON bt.id=e.beat_id
+ LEFT JOIN LATERAL (SELECT s.sender_name FROM v2_portal_submissions s
+  WHERE e.event='upload' AND s.owner_id=e.owner_id AND s.kind=e.kind AND s.project_id=e.project_id LIMIT 1) ps ON true`;
 const decodeEvent=(row:Record<string,unknown>)=>({
  id:String(row.id),event:String(row.event),kind:String(row.kind),projectId:String(row.project_id),
  projectTitle:row.project_title==null?null:String(row.project_title),
  beatId:row.beat_id==null?null:String(row.beat_id),beatTitle:row.beat_title==null?null:String(row.beat_title),
  seconds:row.seconds==null?null:Number(row.seconds),duration:row.duration==null?null:Number(row.duration),
- viewer:row.viewer_username||row.viewer_name?{username:row.viewer_username??null,name:row.viewer_name??null}:null,
+ // Upload portal (T123) senders have no account: show the name they gave.
+ viewer:row.viewer_username||row.viewer_name?{username:row.viewer_username??null,name:row.viewer_name??null}
+  :row.sender_name?{username:null,name:String(row.sender_name)}:null,
  createdAt:row.created_at
 });
 

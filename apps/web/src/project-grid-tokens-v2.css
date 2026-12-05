@@ -162,4 +162,4 @@
 .beat-pack-caption .v2-version-badge{margin-left:6px}
 .v2-library-card.v2-version-drop{position:relative}
 .v2-library-card.v2-version-drop .beat-pack-art{outline:2px dashed #a78bfa;outline-offset:6px}
-.v2-version-drop-hint{position:absolute;left:50%;top:calc(var(--onece-project-card-size) / 2);transform:translate(-50%,-50%);z-index:3;padding:6px 10px;border-radius:10px;background:#0b0a0ef0;color:#f4f1fa;font-size:12px;white-space:nowrap;pointer-events:none}
+.v2-version-drop-hint{position:absolute;left:50%;top:calc(var(--onece-project-card-size) / 2);transform:translate(-50%,-50%);z-index:3;padding:6px 10px;border-radius:10px;background:#0b0a0ef0;color:#f4f1fa;font-size:12px;white-space:nowrap;pointer-events:none}.v2-submitted-badge{display:inline-block;max-width:100%;margin-top:5px;padding:1px 7px;border-radius:999px;border:1px solid #a78bfa40;background:#a78bfa14;color:#d8ccff;font-size:10.5px;font-weight:600;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
