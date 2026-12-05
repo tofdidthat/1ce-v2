@@ -17,14 +17,20 @@ test('signed-in header shows a notifications bell that reads real share activity
  assert.match(bellCss,/\.v2-notifications-badge/);
 });
 
-test('mobile bottom navigation mirrors the desktop destinations',()=>{
- assert.match(workspace,/<MobileTabBarV2 view=\{view\} onNavigate=\{onNavigate\}\/>/);
- for(const view of ['library','discover','upload','profile','account']){
-  assert.match(workspace,new RegExp("id:'"+view+"'"),view);
- }
- assert.match(workspace,/_--mobile|v2-mobile-tabbar/);
- assert.match(workspace,/@media \(max-width: 600px\)/);
- assert.match(workspace,/env\(safe-area-inset-bottom\)/);
+test('mobile bottom navigation reaches every destination (Folders and You open sheets)',()=>{
+ const nav=read('workspace-nav-v2.tsx');
+ assert.match(workspace,/<MobileTabBarV2 view=\{view\} picture=\{profilePictureV2\(account\)\} folders=\{folders\}/);
+ for(const view of ['library','discover','upload','profile','account'])assert.match(nav,new RegExp("go\\('"+view+"'\\)"),view);
+ assert.match(nav,/className="v2-mobile-tabbar"/);
+ assert.match(read('workspace-nav-v2.css'),/env\(safe-area-inset-bottom\)/);
+});
+
+test('Home search filters this library by name, without accents or case',async()=>{
+ assert.match(library,/const shownPacks=visibleData\.packs\.filter\(item=>inFolder\(item\)&&matches\(item\.title\)\)/);
+ assert.match(library,/aria-label="Search your beats, packs and folders"/);
+ const key=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ assert.match(library,/export const homeSearchKeyV2=\(value:string\)=>value\.normalize\('NFD'\)\.replace\(\/\[\\u0300-\\u036f\]\/g,''\)\.toLowerCase\(\)\.trim\(\)/);
+ assert.ok(key('Canção Noturna ').includes(key('cancao')));
 });
 
 test('Home folders filter the grid and can be managed from the strip',()=>{

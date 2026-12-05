@@ -110,5 +110,6 @@
 .onece-shared-unlock input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ffffff2b;border-radius:12px;background:#0b0a0e99;color:inherit;font:inherit}
 @media(max-width:560px){
  .onece-shared-comment-form{flex-wrap:wrap}
+ .onece-shared-comment-form>svg{display:none}
  .onece-shared-comment-name{flex:1 1 100%}
 }

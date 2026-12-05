@@ -1,7 +1,7 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search} from 'lucide-react';
 import './library-items-v2.css';
 import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
 import PlayerDockV2 from './player-dock-v2';
@@ -39,7 +39,9 @@ const recordTurnSeconds=75;
 type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
-export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
+/** Case- and accent-insensitive key for the Home search. */
+export const homeSearchKeyV2=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility,activeFolder:folderProp,onActiveFolder,onFolders}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void;activeFolder?:string|null;onActiveFolder?:(id:string|null)=>void;onFolders?:(folders:{id:string;title:string;count:number}[])=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -94,7 +96,12 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [shareProject,setShareProject]=useState<ShareProjectV2|null>(null);
  const [folderPicker,setFolderPicker]=useState<FolderTargetV2|null>(null);
  const [versionBeat,setVersionBeat]=useState<VersionBeatV2|null>(null);
- const [activeFolder,setActiveFolder]=useState<string|null>(null);
+ // The workspace sidebar can own the folder filter (T121); Home alone keeps its own.
+ const [ownFolder,setOwnFolder]=useState<string|null>(null);
+ const activeFolder=folderProp!==undefined?folderProp:ownFolder;
+ const setActiveFolder=onActiveFolder??setOwnFolder;
+ const [homeQuery,setHomeQuery]=useState('');
+ const homeSearch=useRef<HTMLInputElement|null>(null);
  const [folderForm,setFolderForm]=useState(false);
  const [folderName,setFolderName]=useState('');
  const [folderBusy,setFolderBusy]=useState(false);
@@ -104,7 +111,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setOpenedPack(null);setOpenedTracks([]);setOpenedBeat(null);
   setContextBeat(null);setContextPack(null);setActionDialog(null);
   setEditProject(null);setShareProject(null);
-  setFolderPicker(null);setActiveFolder(null);
+  setFolderPicker(null);setActiveFolder(null);setHomeQuery('');
   setVersionBeat(null);
   detailRequest.current?.abort();setDetailOrigin(null);setDetailPending(false);setDetailError('');
   // Account switching must clear old private audio and queue state.
@@ -553,9 +560,25 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const standaloneBeats=visibleData.beats.filter(b=>b.library_visible!==false);
  const folders=visibleData.folders??[];
  const inFolder=(item:{folder_ids?:string[]})=>!activeFolder||Boolean(item.folder_ids?.includes(activeFolder));
- const shownPacks=visibleData.packs.filter(inFolder);
- const shownBeats=standaloneBeats.filter(inFolder);
+ // Home search (T121): this library only — beats, packs and folders by name.
+ const query=homeSearchKeyV2(homeQuery);
+ const matches=(title:string)=>!query||homeSearchKeyV2(title).includes(query);
+ const shownPacks=visibleData.packs.filter(item=>inFolder(item)&&matches(item.title));
+ const shownBeats=standaloneBeats.filter(item=>inFolder(item)&&matches(item.title));
+ const shownFolders=folders.filter(folder=>matches(folder.title)||folder.id===activeFolder);
  const folderSize=(folderId:string)=>[...visibleData.packs,...standaloneBeats].filter(item=>item.folder_ids?.includes(folderId)).length;
+ const folderSummary=JSON.stringify(folders.map(folder=>[folder.id,folder.title,folderSize(folder.id)]));
+ useEffect(()=>{if(loadedViewerId===Number(userId))onFolders?.(JSON.parse(folderSummary).map(([id,title,count]:[string,string,number])=>({id,title,count})));},[folderSummary,loadedViewerId,userId,onFolders]);
+ useEffect(()=>{
+  if(!active)return;
+  const focus=(event:KeyboardEvent)=>{
+   const target=event.target as HTMLElement|null;
+   if(event.key!=='/'||event.metaKey||event.ctrlKey||event.altKey||target?.closest('input,textarea,select,[contenteditable=true]'))return;
+   event.preventDefault();homeSearch.current?.focus();
+  };
+  document.addEventListener('keydown',focus);
+  return()=>document.removeEventListener('keydown',focus);
+ },[active]);
  // Warm the first standalone waveform while the user browses the Library.
  useEffect(()=>{const first=visibleData.beats.find(b=>b.library_visible!==false);if(first&&userId)void loadWaveform(first.audio_file_id,userId).catch(()=>{})},[data.beats,loadedViewerId,userId]);
  const empty=!standaloneBeats.length&&!visibleData.packs.length;
@@ -833,9 +856,15 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents" ref={multi.grid} {...multi.handlers}>
+     <div className="v2-home-search" role="search">
+      <Search size={16} aria-hidden="true"/>
+      <input ref={homeSearch} type="search" aria-label="Search your beats, packs and folders" placeholder="Search your beats, packs and folders" maxLength={120}
+       value={homeQuery} onChange={event=>setHomeQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'&&homeQuery){event.stopPropagation();setHomeQuery('');}}}/>
+      {homeQuery?<button type="button" aria-label="Clear search" onClick={()=>{setHomeQuery('');homeSearch.current?.focus();}}><X size={15}/></button>:<kbd aria-hidden="true">/</kbd>}
+     </div>
      <div className="v2-folder-strip" role="navigation" aria-label="Folders">
       <button type="button" className={'v2-folder-chip'+(!activeFolder?' is-on':'')} aria-pressed={!activeFolder} onClick={()=>setActiveFolder(null)}>All</button>
-      {folders.map(folder=><span className={'v2-folder-chip-wrap'+(activeFolder===folder.id?' is-on':'')} key={folder.id}>
+      {shownFolders.map(folder=><span className={'v2-folder-chip-wrap'+(activeFolder===folder.id?' is-on':'')} key={folder.id}>
        <button type="button" className="v2-folder-chip" aria-pressed={activeFolder===folder.id} onClick={()=>setActiveFolder(folder.id)}>{folder.title}<small>{folderSize(folder.id)}</small></button>
        <button type="button" className="v2-folder-chip-remove" aria-label={'Delete folder '+folder.title} title="Delete folder" disabled={folderBusy} onClick={()=>void deleteFolder(folder)}>×</button>
       </span>)}
@@ -846,6 +875,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
       </form>:<button type="button" className="v2-folder-new" onClick={()=>setFolderForm(true)}>+ New folder</button>}
      </div>
     {multi.count>0&&<p className="v2-multi-count" role="status"><strong>{multi.count}</strong>{' '}<span>selected</span></p>}
+    {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{query?'Nothing in your library matches “'+homeQuery.trim()+'”.':'This folder is empty. Use “Add to folder” on a beat or pack.'}</p>}
     <div className="beat-pack-grid">
      {shownPacks.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
