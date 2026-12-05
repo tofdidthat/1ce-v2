@@ -3,10 +3,9 @@
 // into the web app. Usage:
 //   node scripts/build-cover-templates-v2.mjs <path-to-1ce-templates-checkout>
 // Outputs (all generated, do not edit by hand):
-//   apps/web/src/cover-templates-v2.css            scoped CSS for every template
-//   apps/web/src/cover-templates-catalog-v2.ts     metadata used by the picker
-//   apps/web/src/cover-template-loaders-v2.ts      lazy markup loaders (one chunk each)
-//   apps/web/src/cover-templates-v2/<id>.ts        static markup per template
+//   apps/web/src/cover-templates-catalog-v2.ts     metadata, boxes and the shared scoped CSS
+//   apps/web/src/cover-template-loaders-v2.ts      lazy loaders (one chunk per template)
+//   apps/web/src/cover-templates-v2/<id>.ts        static markup + scoped CSS per template
 // The templates repo is never read at runtime.
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -91,8 +90,26 @@ function split(text,sep){
 const keyOf=item=>(item.prelude+'{'+item.body+'}').replace(/\s+/g,' ').trim();
 const word=name=>new RegExp('(?<![\\w-])'+name.replace(/[-]/g,'\\-')+'(?![\\w-])','g');
 
-function declarations(body,ctx,rootRule){
- return split(body,';').flatMap(decl=>{
+// Keyframes that only rotate the artwork (disc spin). The app can lock just
+// these with --spin-play while glitch/shine/scanner effects keep running.
+const rotationKeyframes=new Set();
+function classifyKeyframes(items,ctx){
+ for(const item of items){
+  if(!item.prelude.startsWith('@keyframes'))continue;
+  const body=item.body.replace(/\s+/g,'');
+  if(/^((from|to|[\d.]+%)(,(from|to|[\d.]+%))*\{transform:rotate\(-?[\d.]+(deg|turn|rad)\);?\})+$/.test(body))
+   rotationKeyframes.add(ctx.keyframes.get(item.prelude.slice(10).trim()));
+ }
+}
+// Moved outside the frame/disc box by the app's `fit`; measured in the browser
+// (2026-12-05) from each template's layout: every CD disc sits at inset 4%,
+// pack frames at left 4% top 10% 80% (or inset 6% for these cases).
+const DISC_BOX=[4,4,92,92];
+const FRAME_BOX=[4,10,80,80];
+const INSET6_FRAMES=new Set(['boss-pack-acrilico','boss-pack-acrilico-brilho','boss-pack-etiqueta','boss-pack-mecanico','boss-pack-mecanico-giro']);
+
+function declarations(body,ctx,rootRule,selector=''){
+ const list=split(body,';').flatMap(decl=>{
   const colon=decl.indexOf(':');
   if(colon<0)throw Error('Bad declaration: '+decl);
   const prop=decl.slice(0,colon).trim();let value=decl.slice(colon+1).trim();
@@ -104,8 +121,15 @@ function declarations(body,ctx,rootRule){
   value=value.replace(/url\(\s*#([\w-]+)\s*\)/g,(_,id)=>{ctx.urlIds.add(id);return 'var(--v2tpl-u-'+id+')';});
   // Inline SVG noise textures (data: URLs) are allowed; anything that loads over the network is not.
   if(/url\(/.test(value.replace(/url\("data:image\/svg\+xml,[^"]*"\)/g,'')))throw Error('External url() in '+ctx.id+': '+decl);
-  return [prop+':'+value];
- }).join(';');
+  return [[prop,value]];
+ });
+ const names=list.filter(([prop])=>prop==='animation'||prop==='animation-name').flatMap(([,value])=>value.match(/v2tpl-[\w-]+/g)||[]);
+ // Only discs are locked: any rotation in a CD template, disc elements in packs.
+ // Rotating shines on pack frames (e.g. the holo sticker) stay effects.
+ const spinOnly=names.length>0&&names.every(name=>rotationKeyframes.has(name))&&(ctx.kind==='cd'||/\.(cd|rec|spin)(?![\w-])/.test(selector));
+ if(list.some(([prop])=>prop==='animation')&&!list.some(([prop])=>prop==='animation-play-state'))
+  throw Error('Animation without play state in '+ctx.id+': '+body);
+ return list.map(([prop,value])=>prop+':'+(spinOnly&&prop==='animation-play-state'&&value==='var(--play)'?'var(--spin-play,var(--play))':value)).join(';');
 }
 function scopeItem(item,scope,ctx){
  const p=item.prelude;
@@ -115,7 +139,7 @@ function scopeItem(item,scope,ctx){
   return '@keyframes '+ctx.keyframes.get(name)+'{'+item.body.replace(/\s+/g,' ').trim()+'}';
  }
  if(p.startsWith('@media')){
-  if(/prefers-reduced-motion/.test(p))return ''; // handled once in cover-template-v2.css
+  if(/prefers-reduced-motion/.test(p))return ''; // handled once in COVER_TEMPLATE_BASE_CSS_V2
   const inner=blocks(item.body).map(x=>scopeItem(x,scope,ctx)).join('');
   return inner?p+'{'+inner+'}':'';
  }
@@ -128,7 +152,7 @@ function scopeItem(item,scope,ctx){
  });
  if(!selectors.length)return '';
  const rootRule=p==='.tpl';
- const decls=declarations(item.body,ctx,rootRule);
+ const decls=declarations(item.body,ctx,rootRule,p);
  return decls?selectors.join(',')+'{'+decls+'}':'';
 }
 
@@ -152,22 +176,27 @@ const kfName=item=>item.prelude.startsWith('@keyframes')?item.prelude.slice(10).
 const baseKeyframes=new Map(parsed[0].items.filter(i=>everyone.has(keyOf(i))).map(kfName).filter(Boolean).map(n=>[n,'v2tpl-'+n]));
 const eduKeyframes=new Map(edu[0].items.filter(i=>eduShared.has(keyOf(i))).map(kfName).filter(Boolean).map(n=>[n,'v2tpl-edu-'+n]));
 
-const css=['/* '+HEADER+' */'];
+const shared=[];
 const baseCtx={id:'base',keyframes:baseKeyframes,urlIds:new Set()};
-css.push(parsed[0].items.filter(i=>everyone.has(keyOf(i))).map(i=>scopeItem(i,'.v2-tpl',baseCtx)).join(''));
+const baseItems=parsed[0].items.filter(i=>everyone.has(keyOf(i)));
+classifyKeyframes(baseItems,baseCtx);
+shared.push(baseItems.map(i=>scopeItem(i,'.v2-tpl',baseCtx)).join(''));
 const eduCtx={id:'edu',keyframes:new Map([...baseKeyframes,...eduKeyframes]),urlIds:new Set()};
-css.push(edu[0].items.filter(i=>eduShared.has(keyOf(i))).map(i=>scopeItem(i,'.v2-tpl[data-tpl^="edu-"]',eduCtx)).join(''));
+const eduItems=edu[0].items.filter(i=>eduShared.has(keyOf(i)));
+classifyKeyframes(eduItems,eduCtx);
+shared.push(eduItems.map(i=>scopeItem(i,'.v2-tpl[data-tpl^="edu-"]',eduCtx)).join(''));
 if(baseCtx.urlIds.size||eduCtx.urlIds.size)throw Error('Shared rules must not reference SVG ids');
 
 const catalog=[];
-if(existsSync(markupDir))rmSync(markupDir,{recursive:true});
 mkdirSync(markupDir,{recursive:true});
+for(const file of readdirSync(markupDir))if(file.endsWith('.ts'))rmSync(join(markupDir,file)); // drop removed templates
 for(const t of parsed){
  const own=t.items.filter(i=>!everyone.has(keyOf(i))&&!(t.id.startsWith('edu-')&&eduShared.has(keyOf(i))));
  const keyframes=new Map(t.id.startsWith('edu-')?eduCtx.keyframes:baseKeyframes);
  for(const name of own.map(kfName).filter(Boolean))keyframes.set(name,'v2tpl-'+t.id+'-'+name);
- const ctx={id:t.id,keyframes,urlIds:new Set()};
- css.push(own.map(i=>scopeItem(i,'.v2-tpl[data-tpl="'+t.id+'"]',ctx)).join(''));
+ const ctx={id:t.id,kind:t.meta.kind,keyframes,urlIds:new Set()};
+ classifyKeyframes(own,ctx);
+ const css=own.map(i=>scopeItem(i,'.v2-tpl[data-tpl="'+t.id+'"]',ctx)).join('');
 
  const rootTag=t.body.match(/^<div class="tpl"[^>]*>/);
  if(!rootTag||!t.body.endsWith('</div>'))throw Error('Template root must be <div class="tpl">: '+t.id);
@@ -193,12 +222,16 @@ for(const t of parsed){
  if(/\.\.\/|<script|\son[a-z]+\s*=|javascript:|<iframe|<object|<embed|<foreignObject/i.test(markup))throw Error('Unsafe markup in '+t.id);
  if(/https?:\/\/(?!www\.w3\.org\/)/.test(markup))throw Error('External URL in '+t.id);
  const fields=[...new Set([...markup.matchAll(/data-field="([\w-]+)"/g)].map(m=>m[1]))].sort();
- writeFileSync(join(markupDir,t.id+'.ts'),'// '+HEADER+'\nconst markup:string='+JSON.stringify(markup)+';\nexport default markup;\n');
+ writeFileSync(join(markupDir,t.id+'.ts'),'// '+HEADER+'\n'
+  +'// Static artwork and its scoped CSS, loaded on demand (one chunk per template).\n'
+  +'const template:{readonly markup:string;readonly css:string}={\n markup:'+JSON.stringify(markup)+',\n css:'+JSON.stringify(css)+'\n};\nexport default template;\n');
  const loop=Number(t.meta.loopSeconds);
+ const box=t.meta.kind==='cd'?DISC_BOX:INSET6_FRAMES.has(t.id)?[6,6,88,88]:FRAME_BOX;
  catalog.push({id:t.id,name:NAMES[t.id],kind:t.meta.kind,animated:Boolean(t.meta.animated),title:t.meta.title,
-  loopSeconds:Number.isFinite(loop)&&loop>0?loop:null,author:t.id.startsWith('edu-')?'edu':'boss',fields,urlIds:[...ctx.urlIds].sort()});
+  loopSeconds:Number.isFinite(loop)&&loop>0?loop:null,author:t.id.startsWith('edu-')?'edu':'boss',fields,urlIds:[...ctx.urlIds].sort(),box});
 }
-writeFileSync(join(web,'cover-templates-v2.css'),css.filter(Boolean).join('\n')+'\n');
+const legacyCss=join(web,'cover-templates-v2.css');
+if(existsSync(legacyCss))rmSync(legacyCss);
 
 let commit='unknown';
 try{commit=execFileSync('git',['-C',source,'rev-parse','--short','HEAD'],{encoding:'utf8'}).trim();}catch{}
@@ -210,15 +243,21 @@ export type CoverTemplateCatalogEntryV2={
  readonly id:string;readonly name:string;readonly kind:CoverTemplateKindV2;readonly animated:boolean;
  readonly title:CoverTemplateTitleModeV2;readonly loopSeconds:number|null;readonly author:'boss'|'edu';
  readonly fields:readonly CoverTemplateFieldV2[];readonly urlIds:readonly string[];
+ /** Disc (cd) or frame (pack) box in % of the template square: [x, y, width, height]. */
+ readonly box:readonly [number,number,number,number];
 };
+export type CoverTemplateAssetV2={readonly markup:string;readonly css:string};
 export const COVER_TEMPLATES_SOURCE_V2={repo:'tofdidthat/1ce-templates',commit:${JSON.stringify(commit)}} as const;
+/** Rules shared by all templates (and by all edu-* templates), scoped to .v2-tpl. */
+export const COVER_TEMPLATE_SHARED_CSS_V2:string=${JSON.stringify(shared.filter(Boolean).join(''))};
 export const COVER_TEMPLATE_CATALOG_V2:readonly CoverTemplateCatalogEntryV2[]=[
 ${catalog.map(entry=>' '+JSON.stringify(entry)).join(',\n')}
 ];
 `);
 writeFileSync(join(web,'cover-template-loaders-v2.ts'),`// ${HEADER}
-// One dynamic import per template keeps the large SVG artwork out of the main bundle.
-export const COVER_TEMPLATE_MARKUP_LOADERS_V2:Readonly<Record<string,()=>Promise<{default:string}>>>={
+// One dynamic import per template keeps the artwork and its CSS out of the main bundle.
+import type {CoverTemplateAssetV2} from './cover-templates-catalog-v2.ts';
+export const COVER_TEMPLATE_LOADERS_V2:Readonly<Record<string,()=>Promise<{default:CoverTemplateAssetV2}>>>={
 ${catalog.map(entry=>` ${JSON.stringify(entry.id)}:()=>import('./cover-templates-v2/${entry.id}.ts')`).join(',\n')}
 };
 `);

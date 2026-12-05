@@ -1,7 +1,29 @@
-import {COVER_TEMPLATE_CATALOG_V2,type CoverTemplateCatalogEntryV2,type CoverTemplateFieldV2,type CoverTemplateKindV2} from './cover-templates-catalog-v2.ts';
+import {COVER_TEMPLATE_CATALOG_V2,type CoverTemplateAssetV2,type CoverTemplateCatalogEntryV2,type CoverTemplateFieldV2,type CoverTemplateKindV2} from './cover-templates-catalog-v2.ts';
 
-export type {CoverTemplateFieldV2,CoverTemplateKindV2};
+export {COVER_TEMPLATE_SHARED_CSS_V2} from './cover-templates-catalog-v2.ts';
+export type {CoverTemplateAssetV2,CoverTemplateFieldV2,CoverTemplateKindV2};
 export type CoverTemplateMetaV2=CoverTemplateCatalogEntryV2;
+/** Root-relative logo used by the artwork (inline it as a data URL for canvas/foreignObject). */
+export const COVER_TEMPLATE_LOGO_SRC_V2='/1ce-logo.png';
+
+// Component-level rules; injected before the shared and per-template CSS.
+export const COVER_TEMPLATE_BASE_CSS_V2=[
+ '.v2-tpl{--spin-duration:8s;--play:paused;position:relative;display:block;width:100%;height:100%;container-type:size;transform-origin:0 0;font-family:Inter,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:normal;color:#f2f2ef;user-select:none;-webkit-user-select:none}',
+ '.v2-tpl *,.v2-tpl *::before,.v2-tpl *::after{box-sizing:border-box;margin:0;padding:0}',
+ '.v2-tpl img{-webkit-user-drag:none}',
+ // Animated templates only move while the item plays (or on hover when enabled).
+ '.v2-tpl.is-playing,.v2-tpl.is-hover-play:hover{--play:running}',
+ // The app rotates the disc itself (real audio time): lock only the template's disc spin.
+ '.v2-tpl.no-spin{--spin-play:paused}',
+ '.v2-tpl.is-untitled .ttl,.v2-tpl.is-untitled [data-layer="title"],.v2-tpl.is-untitled [data-layer="title-ring"]{display:none!important}',
+ // Sleeve: the app keeps its own disc that slides out, so the template's is hidden.
+ '.v2-tpl.fit-sleeve .rec,.v2-tpl.fit-sleeve [data-layer="disc"]{display:none!important}',
+ // While a template loads, show its colour in its own disc/frame box.
+ '.v2-tpl.is-loading::before{content:"";position:absolute;left:calc(var(--v2tpl-bx)*1%);top:calc(var(--v2tpl-by)*1%);width:calc(var(--v2tpl-bw)*1%);height:calc(var(--v2tpl-bh)*1%);background:linear-gradient(150deg,hsl(var(--h) var(--s) calc(var(--l) + 12%)),hsl(var(--h) var(--s) var(--l)) 55%,hsl(var(--h) var(--s) calc(var(--l) - 10%)))}',
+ '.v2-tpl.is-loading[data-kind="cd"]::before{border-radius:50%}',
+ '.v2-tpl.is-loading[data-kind="pack-frame"]::before{border-radius:4cqw}',
+ '@media (prefers-reduced-motion:reduce){.v2-tpl,.v2-tpl *{animation:none!important;transition:none!important}}'
+].join('');
 
 // Coverless beats and packs: a fixed dark, low-saturation colour per item
 // ("Paleta 1 - Escuros foscos", approved by the owner) under the white logo.
@@ -85,6 +107,69 @@ export function coverCssStringV2(value:unknown,max=120):string{
  const text=typeof value==='string'||typeof value==='number'?String(value):'';
  const clean=Array.from(text.replace(/[\u0000-\u001f\u007f]+/g,' ').trim()).slice(0,max).join('');
  return '"'+clean.replace(/[\\"]/g,'\\$&')+'"';
+}
+
+// full: the whole template (Edit picker, video editor).
+// disc: a CD's disc fills the parent circle. sleeve: a pack's frame fills the
+// parent square and the template's own disc is hidden.
+export type CoverTemplateFitV2='full'|'disc'|'sleeve';
+export function resolveCoverTemplateFitV2(kind:CoverTemplateKindV2,fit?:CoverTemplateFitV2|null):CoverTemplateFitV2{
+ if(fit==='disc'&&kind==='cd')return 'disc';
+ if(fit==='sleeve'&&kind==='pack-frame')return 'sleeve';
+ return 'full';
+}
+const round=(value:number)=>Math.round(value*10000)/10000;
+export function coverTemplateFitTransformV2(box:readonly [number,number,number,number],fit:CoverTemplateFitV2):string|null{
+ if(fit==='full')return null;
+ const [x,y,w,h]=box,sx=100/w,sy=100/h;
+ return 'translate('+round(-x*sx)+'%,'+round(-y*sy)+'%) scale('+round(sx)+','+round(sy)+')';
+}
+
+export type CoverTemplateOptionsV2={
+ kind:CoverTemplateKindV2;
+ /** null/unknown/wrong kind uses the default look for the kind. */
+ templateId?:string|null;
+ color:CoverColorV2;
+ title?:string|null;
+ author?:string|null;
+ showTitle?:boolean;
+ /** Animated templates only move while playing (and on hover when enabled). */
+ playing?:boolean;
+ animateOnHover?:boolean;
+ /** false locks only the disc rotation (the app rotates the disc itself). */
+ spin?:boolean;
+ spinSeconds?:number|null;
+ fit?:CoverTemplateFitV2;
+ fields?:{bpm?:string|number|null;key?:string|null;count?:number|null};
+ className?:string;
+ /** Accessible name; without it the artwork is decorative. */
+ label?:string;
+};
+export function coverTemplateClassNameV2(options:CoverTemplateOptionsV2,loading:boolean):string{
+ const fit=resolveCoverTemplateFitV2(options.kind,options.fit);
+ return ['v2-tpl','fit-'+fit,loading&&'is-loading',options.playing&&'is-playing',options.animateOnHover&&'is-hover-play',
+  options.spin===false&&'no-spin',options.showTitle===false&&'is-untitled',options.className].filter(Boolean).join(' ');
+}
+// Inline custom properties for one rendered instance. `uid` makes SVG ids unique.
+export function coverTemplateStyleV2(options:CoverTemplateOptionsV2,uid:string):Record<string,string>{
+ const id=resolveCoverTemplateIdV2(options.kind,options.templateId);
+ const meta=getCoverTemplateV2(id)!;
+ const showTitle=options.showTitle!==false;
+ const style:Record<string,string>={
+  '--h':String(options.color.h),'--s':options.color.s+'%','--l':options.color.l+'%',
+  '--title':showTitle?coverCssStringV2(options.title):'""',
+  '--author':coverCssStringV2(options.author),
+  '--bpm':coverCssStringV2(options.fields?.bpm,16),
+  '--key':coverCssStringV2(options.fields?.key,8),
+  '--v2tpl-bx':String(meta.box[0]),'--v2tpl-by':String(meta.box[1]),'--v2tpl-bw':String(meta.box[2]),'--v2tpl-bh':String(meta.box[3])
+ };
+ if(!showTitle)style['--title-display']='none';
+ const spinSeconds=options.spinSeconds;
+ if(typeof spinSeconds==='number'&&Number.isFinite(spinSeconds)&&spinSeconds>0)style['--spin-duration']=spinSeconds+'s';
+ for(const urlId of meta.urlIds)style['--v2tpl-u-'+urlId]='url(#'+urlId+'-'+uid+')';
+ const transform=coverTemplateFitTransformV2(meta.box,resolveCoverTemplateFitV2(options.kind,options.fit));
+ if(transform)style.transform=transform;
+ return style;
 }
 
 export type CoverTemplateFieldValuesV2={title?:string|null;author?:string|null;bpm?:string|number|null;count?:number|null};

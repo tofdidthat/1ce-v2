@@ -4,13 +4,17 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
- COVER_PALETTE_V2,COVER_TEMPLATES_V2,DEFAULT_CD_TEMPLATE_V2,DEFAULT_PACK_TEMPLATE_V2,
- autoCoverColorV2,coverCssStringV2,coverTemplateFieldTextV2,coverTemplateKindForProjectV2,coverTemplatesForKindV2,
- isCoverTemplateIdV2,normalizeCoverStyleV2,resolveCoverColorV2,resolveCoverTemplateIdV2
+ COVER_PALETTE_V2,COVER_TEMPLATES_V2,COVER_TEMPLATE_BASE_CSS_V2,COVER_TEMPLATE_SHARED_CSS_V2,DEFAULT_CD_TEMPLATE_V2,DEFAULT_PACK_TEMPLATE_V2,
+ autoCoverColorV2,coverCssStringV2,coverTemplateClassNameV2,coverTemplateFieldTextV2,coverTemplateFitTransformV2,coverTemplateKindForProjectV2,
+ coverTemplateStyleV2,coverTemplatesForKindV2,isCoverTemplateIdV2,normalizeCoverStyleV2,resolveCoverColorV2,resolveCoverTemplateFitV2,resolveCoverTemplateIdV2
 } from '../src/cover-templates-v2.ts';
 
 const src=join(dirname(fileURLToPath(import.meta.url)),'../src');
 const read=path=>readFileSync(join(src,path),'utf8');
+const assets=new Map();
+for(const entry of COVER_TEMPLATES_V2)
+ assets.set(entry.id,(await import('../src/cover-templates-v2/'+entry.id+'.ts')).default);
+const color=COVER_PALETTE_V2[0];
 
 test('catalog has the 40 approved templates, 15 animated, with unique ids',()=>{
  assert.equal(COVER_TEMPLATES_V2.length,40);
@@ -68,27 +72,61 @@ test('user text is only emitted as an escaped CSS string or plain text',()=>{
 });
 
 test('generated CSS is scoped to the component and loads nothing remote',()=>{
- // Inline SVG noise textures are data: URLs (their xmlns is not a request).
- const css=read('cover-templates-v2.css').replace(/\/\*[\s\S]*?\*\//g,'').replace(/url\("data:image\/svg\+xml,[^"]*"\)/g,'none');
- assert.doesNotMatch(css,/@font-face|@import|\.\.\/|https?:|url\(/);
- assert.doesNotMatch(css,/--play\s*:/,'playback state belongs to the component');
- // Every selector outside @keyframes starts with the component scope.
- const withoutKeyframes=css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,'');
- for(const [,selectors] of withoutKeyframes.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g))
-  for(const selector of selectors.split(/,(?![^(]*\))/))
-   assert.match(selector.trim(),/^\.v2-tpl(\[data-tpl[\^]?="[a-z0-9-]+"\])?([\s:.>[]|$)/,selector);
- for(const [,name] of css.matchAll(/@keyframes\s+([\w-]+)/g))assert.match(name,/^v2tpl-/);
+ const chunks=[['shared',COVER_TEMPLATE_SHARED_CSS_V2],...[...assets].map(([id,asset])=>[id,asset.css])];
+ for(const [id,raw] of chunks){
+  // Inline SVG noise textures are data: URLs (their xmlns is not a request).
+  const css=raw.replace(/url\("data:image\/svg\+xml,[^"]*"\)/g,'none');
+  assert.doesNotMatch(css,/@font-face|@import|\.\.\/|https?:|url\(/,id);
+  assert.doesNotMatch(css,/--play\s*:/,id+': playback state belongs to the component');
+  const scope=id==='shared'?/^\.v2-tpl(\[data-tpl\^="edu-"\])?([\s:.>[]|$)/:new RegExp('^\\.v2-tpl\\[data-tpl="'+id+'"\\]([\\s:.>[]|$)');
+  const withoutKeyframes=css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,'');
+  for(const [,selectors] of withoutKeyframes.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g))
+   for(const selector of selectors.split(/,(?![^(]*\))/))assert.match(selector.trim(),scope,id+': '+selector);
+  for(const [,name] of css.matchAll(/@keyframes\s+([\w-]+)/g))assert.match(name,id==='shared'?/^v2tpl-/:new RegExp('^v2tpl-'+id+'-'),id);
+ }
+ assert.ok(COVER_TEMPLATES_V2.every(x=>assets.get(x.id).css.length>0));
+});
+
+test('fit maps the disc/frame box onto the parent and hides the sleeve disc',()=>{
+ assert.equal(resolveCoverTemplateFitV2('cd','disc'),'disc');
+ assert.equal(resolveCoverTemplateFitV2('cd','sleeve'),'full');
+ assert.equal(resolveCoverTemplateFitV2('pack-frame','sleeve'),'sleeve');
+ assert.equal(resolveCoverTemplateFitV2('pack-frame','disc'),'full');
+ assert.equal(coverTemplateFitTransformV2([4,10,80,80],'full'),null);
+ assert.equal(coverTemplateFitTransformV2([4,10,80,80],'sleeve'),'translate(-5%,-12.5%) scale(1.25,1.25)');
+ assert.equal(coverTemplateFitTransformV2([6,6,88,88],'sleeve'),'translate(-6.8182%,-6.8182%) scale(1.1364,1.1364)');
+ assert.equal(coverTemplateFitTransformV2([4,4,92,92],'disc'),'translate(-4.3478%,-4.3478%) scale(1.087,1.087)');
+ for(const entry of COVER_TEMPLATES_V2){
+  const [x,y,w,h]=entry.box;
+  assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=100&&y+h<=100,entry.id);
+  assert.equal(w,h,entry.id+' box is square');
+ }
+ assert.match(COVER_TEMPLATE_BASE_CSS_V2,/\.v2-tpl\.fit-sleeve \.rec,\.v2-tpl\.fit-sleeve \[data-layer="disc"\]\{display:none!important\}/);
+ const style=coverTemplateStyleV2({kind:'pack-frame',templateId:'boss-pack-etiqueta',color,fit:'sleeve'},'u1');
+ assert.equal(style.transform,'translate(-6.8182%,-6.8182%) scale(1.1364,1.1364)');
+ assert.deepEqual([style['--v2tpl-bx'],style['--v2tpl-by'],style['--v2tpl-bw'],style['--v2tpl-bh']],['6','6','88','88']);
+ assert.equal(coverTemplateStyleV2({kind:'cd',color},'u1').transform,undefined);
+});
+
+test('spin can be locked for discs only while other effects keep playing',()=>{
+ assert.match(coverTemplateClassNameV2({kind:'cd',color,spin:false,playing:true,fit:'disc'},false),/^v2-tpl fit-disc is-playing no-spin$/);
+ assert.equal(coverTemplateClassNameV2({kind:'cd',color,showTitle:false},true),'v2-tpl fit-full is-loading is-untitled');
+ assert.match(COVER_TEMPLATE_BASE_CSS_V2,/\.v2-tpl\.no-spin\{--spin-play:paused\}/);
+ assert.match(COVER_TEMPLATE_SHARED_CSS_V2,/\.v2-tpl \.spin\{animation:v2tpl-spin[^}]*animation-play-state:var\(--spin-play,var\(--play\)\)/);
+ const locked=COVER_TEMPLATES_V2.filter(x=>assets.get(x.id).css.includes('--spin-play')).map(x=>x.id);
+ for(const id of ['boss-cd-cristal-giro','boss-cd-vinil-giro','boss-pack-sai-gira','edu-cd-texto-orbita'])assert.ok(locked.includes(id),id);
+ // Effects are never locked: glitch, shine, holo sticker, scanner, ticker.
+ for(const id of ['edu-cd-glitch','edu-pack-holo','edu-pack-scanner','edu-pack-letreiro','boss-pack-acrilico-brilho'])
+  assert.doesNotMatch(assets.get(id).css.replace(/[^}]*\.cd\{animation:v2tpl-spin[^}]*\}/g,''),/spin-play/,id);
 });
 
 test('every catalog entry has lazy markup without scripts or remote resources',()=>{
  const loaders=read('cover-template-loaders-v2.ts');
  const files=readdirSync(join(src,'cover-templates-v2')).sort();
  assert.deepEqual(files,COVER_TEMPLATES_V2.map(x=>x.id+'.ts').sort());
- const css=read('cover-templates-v2.css');
  for(const entry of COVER_TEMPLATES_V2){
   assert.ok(loaders.includes(`import('./cover-templates-v2/${entry.id}.ts')`),entry.id);
-  assert.ok(css.includes(`[data-tpl="${entry.id}"]`),entry.id+' has scoped CSS');
-  const markup=JSON.parse(read('cover-templates-v2/'+entry.id+'.ts').match(/const markup:string=(".*");/)[1]);
+  const markup=assets.get(entry.id).markup;
   assert.doesNotMatch(markup,/<script|\son[a-z]+\s*=|javascript:|<foreignObject|<iframe|\.\.\//i,entry.id);
   assert.doesNotMatch(markup,/https?:\/\/(?!www\.w3\.org\/)/,entry.id);
   assert.doesNotMatch(markup,/tofdidthat|night pack|markdown/i,entry.id+' has no sample data');
