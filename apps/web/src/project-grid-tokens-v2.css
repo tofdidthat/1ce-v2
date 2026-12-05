@@ -156,3 +156,10 @@
 @media(prefers-reduced-motion:reduce){
  .onece-v2-library .v2-pack-detail .library-pack-cover.v2-pack-sleeve:has(>.v2-pack-logo-fallback)>.v2-pack-sleeve-record{transition:none}
 }
+
+/* T121: version badge next to the beat name, and the drop target for a new version. */
+.v2-version-badge{display:inline-flex;align-items:center;flex:0 0 auto;margin-left:6px;padding:1px 6px;border-radius:999px;border:1px solid #ffffff24;background:#ffffff10;color:#d9d3e6;font-size:10.5px;font-weight:600;line-height:1.5;letter-spacing:.02em;vertical-align:middle}
+.beat-pack-caption .v2-version-badge{margin-left:6px}
+.v2-library-card.v2-version-drop{position:relative}
+.v2-library-card.v2-version-drop .beat-pack-art{outline:2px dashed #a78bfa;outline-offset:6px}
+.v2-version-drop-hint{position:absolute;left:50%;top:calc(var(--onece-project-card-size) / 2);transform:translate(-50%,-50%);z-index:3;padding:6px 10px;border-radius:10px;background:#0b0a0ef0;color:#f4f1fa;font-size:12px;white-space:nowrap;pointer-events:none}

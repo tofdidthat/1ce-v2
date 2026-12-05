@@ -101,7 +101,7 @@ export default function PackTrackListV2({tracks,current,playing,reorderDisabled,
     onLostPointerCapture={event=>finishPointer(event.pointerId,false)}>
     <span className="beat-track-number">{active&&playing
      ?<span className="v2-track-mini-wave" aria-hidden="true"><span/><span/><span/><span/></span>
-     :index+1}</span><span><strong>{beat.title}</strong></span>
+     :index+1}</span><span><strong>{beat.title}</strong>{Number(beat.version)>1&&<span className="v2-version-badge" title={'Version '+beat.version}>v{beat.version}</span>}</span>
    </button>
    <div className="beat-track-menu"><button type="button" aria-label={'Open '+beat.title} onClick={()=>onOpen(beat)}>•••</button></div>
   </li>;

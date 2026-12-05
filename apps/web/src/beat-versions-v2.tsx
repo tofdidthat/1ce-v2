@@ -5,7 +5,9 @@ import './beat-versions-v2.css';
 
 const api=import.meta.env.VITE_API_URL;
 type VersionV2={version:number;audioFileId:number;createdAt:string;name:string|null;size:number|null;active:boolean};
-export type VersionBeatV2={id:string;title:string;version?:number|null};
+export type VersionBeatV2={id:string;title:string;version?:number|null;file?:File};
+// A dropped MP3/WAV becomes a new version only when it is a plain audio file.
+export const isVersionAudioFileV2=(file:File|undefined|null):file is File=>Boolean(file&&/\.(mp3|wav)$/i.test(file.name)&&file.size>0);
 
 const dateLabel=(iso:string)=>{const date=new Date(iso);return Number.isFinite(date.getTime())?date.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}):''};
 const sizeLabel=(bytes:number|null)=>bytes===null?'':bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
@@ -61,6 +63,12 @@ export default function BeatVersionsV2({beat,onClose,onChanged}:{beat:VersionBea
   }catch(caught){setError(caught instanceof Error?caught.message:'Unable to upload version');}
   finally{setBusy(false);setProgress('');if(fileRef.current)fileRef.current.value='';}
  };
+ // Dropping a file on a beat card opens this window and uploads it once.
+ const dropped=useRef(false);
+ useEffect(()=>{
+  if(status!=='ready'||dropped.current||!isVersionAudioFileV2(beat.file))return;
+  dropped.current=true;void upload(beat.file);
+ },[status,beat.file]);
  return <GlassDialogOverlayV2 className="v2-versions-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose()}}>
   <GlassDialogSurfaceV2 className="v2-versions-dialog" role="dialog" aria-modal="true" aria-label="Versions" busy={busy} onDismiss={onClose}>
    <header className="v2-versions-header"><div><h2>Versions</h2><p>{beat.title}</p></div><button type="button" aria-label="Close" disabled={busy} onClick={onClose}>×</button></header>

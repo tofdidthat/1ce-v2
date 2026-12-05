@@ -27,7 +27,8 @@ import ProjectActionDialogV2,{type ContextProject,type ProjectAction,type Change
 import ProjectEditDialogV2,{type EditProjectV2,type EditResultV2} from './project-edit-dialog-v2';
 import SharePanelV2,{type ShareProjectV2} from './share-panel-v2';
 import FolderPickerV2,{type FolderTargetV2} from './folder-picker-v2';
-import BeatVersionsV2,{type VersionBeatV2} from './beat-versions-v2';
+import BeatVersionsV2,{isVersionAudioFileV2,type VersionBeatV2} from './beat-versions-v2';
+import BeatWaveToolsV2,{useAudioLoopV2,type AudioLoopV2} from './beat-wave-tools-v2';
 import {findOwnProjectV2,OwnedPackCacheV2} from './owned-pack-cache-v2';
 import {addFilesToOwnedPack,isAudioFileDrag} from './pack-drop-upload-v2';
 import PackTrackListV2 from './pack-track-list-v2';
@@ -334,6 +335,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{if(audioRef.current){audioRef.current.volume=volume;audioRef.current.muted=muted}},[volume,muted,current?.id]);
  useEffect(()=>{if(!popup)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setPopup(null)};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[popup]);
  const audioRef=useRef<HTMLAudioElement|null>(null);
+ // T121: A-B loop of the playing track (set on the beat's waveform). A new track clears it.
+ const [audioLoop,setAudioLoop]=useState<AudioLoopV2|null>(null);
+ useEffect(()=>{setAudioLoop(previous=>previous&&previous.key!==currentTrackKey?null:previous)},[currentTrackKey]);
+ useAudioLoopV2(audioRef,audioLoop,currentTrackKey);
  const playerSurfaces=useRef<HTMLDivElement|null>(null);
  useLayoutEffect(()=>{
   const audio=audioRef.current;
@@ -728,7 +733,10 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   }}/>;
  const beatAuthor=useProjectAuthorV2(openedBeat?.owner_id,userId,viewerName);
  const renderSingleBeat=(beat:BeatItem)=><SingleBeatDetailV2 beat={beat} author={beatAuthor}
-  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}/>;
+  coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}
+  tools={openedIsCurrent&&current&&currentTrackKey?<BeatWaveToolsV2 key={currentTrackKey} beat={{id:current.id,title:current.title,owner_id:current.owner_id??userId??0,audio_file_id:current.audio_file_id}}
+   trackKey={currentTrackKey} owner={Boolean(userId)&&(current.owner_id??userId)===userId} viewerId={userId} bars={waveBars} elapsed={elapsed} duration={duration}
+   audioRef={audioRef} loop={audioLoop} onLoop={setAudioLoop}/>:null}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
@@ -843,6 +851,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}
      {shownBeats.map((b,index)=><ProjectCardV2 key={'beat-'+b.id} variant="library" className={"beat-single-card"+(multi.dropTarget==='beat:'+b.id?" v2-multi-drop-target":"")} selected={multi.selected.has('beat:'+b.id)} project={{...b,kind:'beat'}} ownerId={userId} tone={(visibleData.packs.length+index)%3} secondary={b.created_at?new Date(b.created_at).toLocaleDateString('en-US',{month:'short',day:'2-digit'}):'Beat'} mergeEnabled={Boolean(active&&userId)} playing={current?.id===b.id&&playing} spinning={!!current&&current.id===b.id&&(current.owner_id??userId)===(b.owner_id??userId)}
        onContextMenu={e=>showBeatMenu(e,b)} onOpen={()=>{setDetailOrigin('home');setOpenedPack(null);setOpenedBeat(b)}} onPlay={()=>choose(b,[b])}
+       onFileDrop={b.owner_id===userId?file=>{if(isVersionAudioFileV2(file))setVersionBeat({id:b.id,title:b.title,version:b.version,file});else setActionError('Drop an MP3 or WAV file to add a version');}:undefined}
        onPointerEnter={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}
        onFocusCapture={()=>{if(userId)void loadWaveform(b.audio_file_id,userId).catch(()=>{})}}/>)}
     </div>

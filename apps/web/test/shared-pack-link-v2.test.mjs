@@ -19,11 +19,14 @@ test('shared pack manifest validates its own canonical identity and never expose
 
 test('guest pack link renders a public page with token-scoped play and download',()=>{
  const main=read('main.tsx'),page=read('shared-pack-page-v2.tsx'),actions=read('public-project-actions-v2.ts');
- assert.match(main,/fetchSharedPackV2\(token,controller\.signal\)/);
- assert.match(main,/<SharedPackPageV2 token=\{token\} manifest=\{sharedPack\}\/>/);
- assert.match(actions,/api\+'\/api\/public\/shared\/'\+encodeURIComponent\(token\)/);
- assert.match(actions,/sharedPackMediaUrlV2\(token,'audio'/);
- assert.match(page,/downloadSharedMp3V2\(token,track/);
+ // T121: the guest page reads link rules (password, per-track downloads, comments).
+ const link=read('shared-link-v2.ts');
+ assert.match(main,/fetchSharedLinkV2\(token,controller\.signal\)/);
+ assert.match(main,/<SharedPackPageV2 token=\{token\} manifest=\{sharedPack\.project\} link=\{sharedPack\.link\} downloadable=\{sharedPack\.downloadable\}\/>/);
+ assert.doesNotMatch(actions,/\/api\/public\/shared\//,'token requests live in shared-link-v2');
+ assert.match(link,/api\+'\/api\/public\/shared\/'\+encodeURIComponent\(token\)/);
+ assert.match(page,/sharedMediaUrlV2\(token,'audio'/);
+ assert.match(page,/sharedDownloadUrlV2\(token,/);
  assert.match(page,/Download all/);
  assert.doesNotMatch(page,/fetch\(api\+'\/api\/public\/profile/,'No owner profile or catalog request');
 });

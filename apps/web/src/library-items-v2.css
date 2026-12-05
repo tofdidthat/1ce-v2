@@ -954,3 +954,37 @@
 .v2-beat-template .v2-tpl{position:absolute;inset:0}
 .onece-player-cover{position:relative}
 .onece-player-cover>.v2-tpl{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+
+/* T121: waveform of the open beat — drag to loop, save a cut copy, link comments. */
+.v2-beat-stage.has-wave{width:min(560px,100%)}
+.v2-beat-stage.has-wave .v2-beat-record{width:min(240px,56vw,calc(100dvh - var(--v2-beat-dock-space) - 300px))}
+.v2-beat-wave{width:100%;margin-top:10px;text-align:left}
+.v2-beat-wave-surface{position:relative;height:72px;border-radius:12px;background:#ffffff08;cursor:crosshair;touch-action:none;user-select:none}
+.v2-beat-wave-surface.is-waiting{cursor:default;opacity:.6}
+.v2-beat-wave-bars{position:absolute;inset:8px 6px;display:flex;align-items:center;gap:2px;pointer-events:none}
+.v2-beat-wave-bars span{flex:1 1 0;min-width:1px;border-radius:2px;background:#ffffff38}
+.v2-beat-wave-bars span.is-played{background:#c4b5fd}
+.v2-beat-wave-region{position:absolute;top:0;bottom:0;border-radius:8px;background:#a78bfa22;border:1px solid #a78bfa66;pointer-events:none}
+.v2-beat-wave-region.is-on{background:#a78bfa33;border-color:#c4b5fd}
+.v2-beat-wave-head{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;border-radius:1px;background:#f5f3ff;pointer-events:none}
+.v2-beat-wave-marker{position:absolute;top:-5px;width:11px;height:11px;margin-left:-5.5px;padding:0;border:2px solid #101014;border-radius:50%;background:#f5f3ff;cursor:pointer}
+.v2-beat-wave-marker:hover,.v2-beat-wave-marker:focus-visible{background:#c4b5fd;outline:none;transform:scale(1.2)}
+.v2-beat-wave-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.v2-beat-wave-range{flex:1 1 auto;min-width:0;color:#b6b0bf;font-size:12px;font-variant-numeric:tabular-nums}
+.v2-beat-wave-button{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 11px;border:1px solid #ffffff24;border-radius:999px;background:#ffffff0f;color:#f5f3ff;font:inherit;font-size:12.5px;cursor:pointer}
+.v2-beat-wave-button:hover:not(:disabled){background:#ffffff1c}
+.v2-beat-wave-button.is-on{border-color:#a78bfa;color:#e9e2ff;background:#a78bfa26}
+.v2-beat-wave-button:disabled{opacity:.55;cursor:default}
+.v2-beat-wave-status{margin:8px 0 0;color:#b6b0bf;font-size:12px}
+.v2-beat-wave-status.is-error{color:#ffc4c4}
+.v2-beat-wave-spin{animation:v2-beat-wave-rotate 1s linear infinite}
+@keyframes v2-beat-wave-rotate{to{transform:rotate(1turn)}}
+.v2-beat-comments{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;max-height:150px;overflow:auto}
+.v2-beat-comments li{display:flex;align-items:baseline;gap:8px;padding:5px 6px;border-radius:8px;color:#d9d3e6;font-size:12.5px}
+.v2-beat-comments li:hover{background:#ffffff08}
+.v2-beat-comments li > span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.v2-beat-comments b{color:#f5f3ff;font-weight:600}
+.v2-beat-comment-time{flex:0 0 auto;padding:0 7px;border:1px solid #ffffff24;border-radius:999px;background:transparent;color:#cfc6ea;font:inherit;font-size:11px;font-variant-numeric:tabular-nums;cursor:pointer}
+.v2-beat-comment-delete{flex:0 0 auto;display:inline-flex;padding:3px;border:0;border-radius:6px;background:transparent;color:#8f899e;cursor:pointer}
+.v2-beat-comment-delete:hover{color:#ffc4c4;background:#ff575715}
+@media(prefers-reduced-motion:reduce){.v2-beat-wave-spin{animation:none}.v2-beat-wave-marker:hover{transform:none}}
