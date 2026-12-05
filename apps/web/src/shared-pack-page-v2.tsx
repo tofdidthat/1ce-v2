@@ -100,6 +100,8 @@ export default function SharedPackPageV2({token,manifest}:{token:string;manifest
      </button>
     </div>
    </section>
+   <audio className="onece-shared-audio-player" ref={audioRef} preload="metadata" controls={current!==null}
+    onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={nextTrack} aria-label="Pack player"/>
    <ol className="onece-shared-tracks">
     {tracks.map((track,index)=>{
      const active=index===current;
@@ -117,8 +119,6 @@ export default function SharedPackPageV2({token,manifest}:{token:string;manifest
     })}
    </ol>
    {error&&<p className="onece-shared-error" role="alert">{error}</p>}
-   <audio ref={audioRef} preload="metadata" onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-    onEnded={nextTrack} aria-label="Pack player"/>
   </main>
   <footer className="onece-shared-footer"><span>© 2026 1CE</span><nav><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></footer>
  </div>;

@@ -54,14 +54,17 @@
 .onece-shared-tracks li.is-active{background:#ffffff11;border-color:#ffffff2c}
 .onece-shared-track-play,.onece-shared-track-download{
  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
- width:34px;height:34px;border-radius:50%;
+ box-sizing:border-box;width:34px;height:34px;padding:0;border-radius:50%;
  border:1px solid #ffffff24;background:#ffffff10;color:inherit;cursor:pointer;
  transition:background .15s,border-color .15s;
 }
+.onece-shared-track-play svg,.onece-shared-track-download svg{display:block;flex:0 0 auto;width:18px;height:18px}
 .onece-shared-track-play:hover,.onece-shared-track-download:hover:not(:disabled){background:#ffffff22;border-color:#ffffff3d}
 .onece-shared-track-download{border-radius:10px}
 .onece-shared-track-download:disabled{cursor:progress;opacity:.6}
+.onece-shared-track-play:focus-visible,.onece-shared-track-download:focus-visible{outline:2px solid #c9b4ff;outline-offset:2px}
 .onece-shared-track-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.onece-shared-audio-player{display:block;width:100%;height:42px;margin:16px 0 0;accent-color:#bca3ff}
 .onece-shared-error{
  margin:16px 0 0;padding:10px 13px;border-radius:12px;
  border:1px solid #ff8d8d40;background:#ff575715;color:#ffd6d6;font-size:13px;
