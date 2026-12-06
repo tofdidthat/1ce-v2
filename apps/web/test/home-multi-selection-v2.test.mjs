@@ -15,6 +15,22 @@ test('multi-selection is Home-scoped and preserves the existing single card call
  assert.ok(multi.includes("if(!key||!chosen.includes(key)||chosen.length<2)"));
  assert.ok(multi.includes('running.current?.abort()'));
 });
+test('touch long press opens the card menu when nothing is selected, and the menu can start a selection',()=>{
+ const multi=read('home-multi-selection-v2.tsx'),home=read('library-items-v2.tsx'),menu=read('project-context-menu-v2.tsx');
+ // No selection: the long press dispatches the card's own contextmenu (same menu as a right click).
+ assert.match(multi,/else if\(chosen\.length&&!chosen\.includes\(key\)\)toggle\(key\);\s*else openCardMenu\(target,start\.x,start\.y\);/);
+ assert.ok(multi.includes("target.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y}))"));
+ assert.ok(multi.includes('if(ownContextMenu.current)return;'));
+ // Android's native long-press contextmenu acts on the same gesture once, without waiting for the timer.
+ assert.ok(multi.includes('longPressNow.current?.();'));
+ assert.ok(multi.includes('if(held)return;'));
+ // An active selection keeps the old behavior: long press adds, or opens the group menu.
+ assert.ok(multi.includes('if(chosen.includes(key)&&chosen.length>1)openMenu(snapshot(chosen),start.x,start.y);'));
+ // "Select" appears only in touch menus on Home.
+ assert.ok(menu.includes("{onSelect&&<>{item('Select',<Check size={17}/>,onSelect)}"));
+ assert.ok(home.includes("onSelect={!position.packId&&multi.touchActive()?"));
+ assert.ok(home.includes('onSelect={multi.touchActive()?'));
+});
 test('group writes go through one owner scoped batch endpoint and download uses original files',()=>{
  const home=read('library-items-v2.tsx'),download=read('owner-download-v2.ts');
  assert.ok(home.includes("'/api/library/projects/batch'"));
