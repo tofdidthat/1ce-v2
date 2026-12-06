@@ -12,12 +12,37 @@ export function normalizeThemeV2(value:unknown):ThemeIdV2|null{
  return typeof value==='string'&&(THEME_IDS_V2 as readonly string[]).includes(value)?value as ThemeIdV2:null;
 }
 
-// Same statement as history/database/030_theme_preferences.sql (the CHECK lives
-// in the migration); applied once per process so a deploy without the migration
-// cannot break sign-in.
-export const themeSchemaStatements:readonly string[]=[
- "ALTER TABLE account_users ADD COLUMN IF NOT EXISTS theme TEXT"
-];
+// Same schema as history/database/030_theme_preferences.sql (column, default
+// 'original', normalization and CHECK), applied once per process: a deploy that
+// skips the migration still gets the CHECK, including when the column already
+// exists without it. The DDL only runs when the catalog is missing the default
+// or a CHECK that lists every current id, so a normal start takes no table lock.
+// One atomic statement: concurrent instances serialize on the table lock. The
+// ids come from THEME_IDS_V2 so runtime and request validation cannot drift.
+const THEME_IDS_SQL_V2=THEME_IDS_V2.map(id=>`'${id}'`).join(',');
+const THEME_CHECK_HAS_ALL_IDS_V2=THEME_IDS_V2.map(id=>`'%''${id}''%'`).join(',');
+export const themeSchemaStatements:readonly string[]=[`BEGIN;
+SET LOCAL lock_timeout = '5s';
+DO $theme$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname='account_users_theme_check' AND conrelid='account_users'::regclass
+                   AND pg_get_constraintdef(oid) LIKE ALL (ARRAY[${THEME_CHECK_HAS_ALL_IDS_V2}]))
+    OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema=current_schema() AND table_name='account_users'
+                      AND column_name='theme' AND column_default LIKE '''original''%')
+ THEN
+  ALTER TABLE account_users ADD COLUMN IF NOT EXISTS theme TEXT;
+  ALTER TABLE account_users ALTER COLUMN theme SET DEFAULT 'original';
+  UPDATE account_users SET theme='original'
+   WHERE theme IS NOT NULL AND theme NOT IN (${THEME_IDS_SQL_V2});
+  ALTER TABLE account_users DROP CONSTRAINT IF EXISTS account_users_theme_check;
+  ALTER TABLE account_users ADD CONSTRAINT account_users_theme_check
+   CHECK (theme IS NULL OR theme IN (${THEME_IDS_SQL_V2}));
+ END IF;
+END
+$theme$;
+COMMIT;`];
 let ready:Promise<void>|null=null;
 export function ensureThemeSchema(pool:QueryableV2):Promise<void>{
  if(!ready)ready=(async()=>{for(const statement of themeSchemaStatements)await pool.query(statement);})().catch(error=>{ready=null;throw error;});
