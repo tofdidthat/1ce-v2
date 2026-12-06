@@ -14,11 +14,14 @@ function fixture(){
  const user={id:42,email:'producer@example.test',name:'Producer',picture:null,username:'producer',
   password_hash:passwordHash,email_verified:true,google_id:'google-sub-42',web_beta:false};
  const googleUser={sub:user.google_id,email:user.email,email_verified:true,name:user.name,picture:null};
- const sessions=new Map(),attempts=new Map(),queries=[],googleFetches=[],rates=new Map();
+ const sessions=new Map(),attempts=new Map(),queries=[],googleFetches=[],rates=new Map(),approvedInvites=new Set(),revoked=new Set();
  let nextAttempt=1;
- const db={user,googleUser,sessions,attempts,queries,googleFetches,rates,async query(sql,args=[]){
+ const db={user,googleUser,sessions,attempts,queries,googleFetches,rates,approvedInvites,revoked,async query(sql,args=[]){
   queries.push({sql,args});
-  if(sql==='BEGIN'||sql==='COMMIT'||sql==='ROLLBACK')return {rowCount:0,rows:[]};
+  if(sql==='BEGIN'||sql==='COMMIT'||sql==='ROLLBACK'||/^CREATE (TABLE|INDEX) IF NOT EXISTS/.test(sql))return {rowCount:0,rows:[]};
+  // T133: approved invites and revoked accounts.
+  if(sql.startsWith("SELECT 1 FROM v2_beta_invites WHERE email=$1 AND status='approved'")){const ok=approvedInvites.has(args[0]);return {rowCount:ok?1:0,rows:ok?[{}]:[]};}
+  if(sql.startsWith('SELECT 1 FROM v2_beta_revocations WHERE user_id=$1')){const r=revoked.has(args[0]);return {rowCount:r?1:0,rows:r?[{}]:[]};}
   if(sql.startsWith('INSERT INTO v2_api_rate_limits')){
    const key=args[0]+':'+args[1],hits=(rates.get(key)||0)+1;
    rates.set(key,hits);return {rowCount:1,rows:[{hits}]};
@@ -299,6 +302,30 @@ test('new Google sign-ins require a listed verified identity and retain the web 
  assert.equal(exchange.status,200);
  const cookie=exchange.headers['Set-Cookie'].split(';')[0];
  assert.equal((await send('GET','/auth/me',undefined,{cookie})).json.user.web_beta,true);
+});
+
+test('T133 an invite approved in the admin opens a new Google account; a revoked account cannot sign in',async()=>{
+ const verifier=Buffer.alloc(32,12).toString('base64url');
+ async function callback(){
+  const start=await send('GET','/auth/google?challenge='+shaBase64(verifier));
+  const state=new URL(start.headers.Location).searchParams.get('state');
+  return send('GET','/auth/google/callback?state='+state+'&code=mock-code',undefined,{cookie:'onece_v2_google_state='+state});
+ }
+ // Existing account (by Google id) whose access was revoked: no login code, no session.
+ h.revoked.add(42);
+ assert.match((await callback()).headers.Location,/\/app\?login=beta_access$/);
+ assert.equal((await send('POST','/auth/login',{email:h.user.email,password:'correct-secret'})).status,403);
+ assert.equal(h.sessions.size,0);
+ h.revoked.delete(42);
+ assert.match((await callback()).headers.Location,/login_code=/);
+ // New e-mail, not in WEB_BETA_GOOGLE_EMAILS: only an approved invite lets it in.
+ h.googleUser.sub='invited-google-sub';h.googleUser.email='invited@example.test';
+ assert.match((await callback()).headers.Location,/\/app\?login=beta_access$/);
+ h.approvedInvites.add('invited@example.test');
+ const loginCode=new URL((await callback()).headers.Location).searchParams.get('login_code');
+ const exchange=await send('POST','/auth/google/exchange',{loginCode,verifier});
+ assert.equal(exchange.status,200);
+ assert.equal((await send('GET','/auth/me',undefined,{cookie:exchange.headers['Set-Cookie'].split(';')[0]})).json.user.web_beta,true);
 });
 
 test('untrusted browser Origin is denied before auth/database work',async()=>{

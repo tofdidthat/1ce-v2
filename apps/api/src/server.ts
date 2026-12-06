@@ -21,6 +21,8 @@ import {handleLibraryOrganization} from './library-organization.js';
 import {ensureT121Schema} from './t121-schema.js';
 import {ensureT123Schema} from './t123-schema.js';
 import {handleUploadPortal} from './upload-portal.js';
+import {ensureT133Schema} from './t133-schema.js';
+import {handleBetaInvites,betaEmailAllowedV2,betaRevokedV2} from './beta-invites.js';
 import { handleProfileFollows } from './profile-follows.js';
 import { handleProfileIdentity } from './profile-identity.js';
 import {parseGoogleAccessToken,parseVerifiedGoogleUser,type VerifiedGoogleV2} from './google-identity.js';
@@ -75,6 +77,7 @@ async function linkGoogleUser(client:PoolClient,profile:VerifiedGoogleV2):Promis
   const existing=byGoogle.rows[0];
   const collision=await client.query('SELECT id FROM account_users WHERE lower(email)=$1 AND id<>$2',[email,existing.id]);
   if(collision.rowCount)throw new Error('Google email collision');
+  if(await betaRevokedV2(client,existing.id))throw new GoogleBetaAccessRequired();
   await client.query('UPDATE account_users SET email=$1,name=COALESCE($2,name),picture=COALESCE($3,picture),email_verified=true,updated_at=now() WHERE id=$4',[email,profile.name||null,profile.picture||null,existing.id]);
   return existing.id;
  }
@@ -82,6 +85,7 @@ async function linkGoogleUser(client:PoolClient,profile:VerifiedGoogleV2):Promis
  if(byEmail.rows.length){
   const existing=byEmail.rows[0];
   if(existing.google_id&&existing.google_id!==profile.sub)throw new Error('Email already linked to another Google identity');
+  if(await betaRevokedV2(client,existing.id))throw new GoogleBetaAccessRequired();
   if(!existing.email_verified){
    await client.query('DELETE FROM account_sessions WHERE user_id=$1',[existing.id]);
    // Additional verification/reset token tables must be cleared if introduced later.
@@ -89,8 +93,8 @@ async function linkGoogleUser(client:PoolClient,profile:VerifiedGoogleV2):Promis
   await client.query('UPDATE account_users SET google_id=$1,password_hash=CASE WHEN email_verified THEN password_hash ELSE NULL END,email_verified=true,name=COALESCE($2,name),picture=COALESCE($3,picture),updated_at=now() WHERE id=$4',[profile.sub,profile.name||null,profile.picture||null,existing.id]);
   return existing.id;
  }
- const allowedEmails=(process.env.WEB_BETA_GOOGLE_EMAILS||'').split(',').map(value=>value.trim().toLowerCase());
- if(!allowedEmails.includes(email))throw new GoogleBetaAccessRequired();
+ // New accounts: an e-mail in WEB_BETA_GOOGLE_EMAILS, or an invite approved in the admin (T133).
+ if(!await betaEmailAllowedV2(client,email))throw new GoogleBetaAccessRequired();
  const created=await client.query('INSERT INTO account_users(google_id,email,email_verified,name,picture,web_beta) VALUES($1,$2,true,$3,$4,true) RETURNING id',[profile.sub,email,profile.name||null,profile.picture||null]);
  return created.rows[0].id;
 }
@@ -121,7 +125,8 @@ const server=createServer(async(req,res)=>{
 
   // T121 tables back media authorization (collaborators, link on/off), so
   // they must exist before any /api route runs; memoized after the first call.
-  if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);}
+  if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);await ensureT133Schema(pool);}
+  if(await handleBetaInvites(req,res,pathname,pool,currentUser,{webOrigin:origin}))return;
   if(await handlePublishing(req,res,pathname,pool,currentUser))return;
   if(await handleProfileIdentity(req,res,pathname,pool,currentUser))return;
   if(await handleProfileFollows(req,res,pathname,pool,currentUser))return;
@@ -156,6 +161,7 @@ const server=createServer(async(req,res)=>{
     const transaction=await client.query('UPDATE account_google_login_attempts SET callback_used_at=now() WHERE state_hash=$1 AND callback_used_at IS NULL AND expires_at>now() RETURNING id',[hash(state)]);
     if(!transaction.rowCount){await client.query('ROLLBACK');return googleError(res);}
     await client.query('COMMIT');
+    await ensureT133Schema(pool);
     const profile=await requestGoogleUser(code,googleConfig());
     await client.query('BEGIN');
     const userId=await linkGoogleUser(client,profile);
@@ -222,6 +228,8 @@ const server=createServer(async(req,res)=>{
     return json(res,401,{error:'Invalid email or password'});
    }
    if(!user.email_verified)return json(res,403,{error:'Please verify your email before logging in'});
+   await ensureT133Schema(pool);
+   if(await betaRevokedV2(pool,user.id))return json(res,403,{error:'This account does not have web beta access.'});
    const token=randomBytes(32).toString('hex');await pool.query("INSERT INTO account_sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[user.id,hash(token)]);
    return json(res,200,{user:{id:user.id,email:user.email,name:user.name,picture:user.picture}},{'Set-Cookie':cookie(token,604800)});
   }

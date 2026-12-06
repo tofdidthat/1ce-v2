@@ -153,7 +153,7 @@ export function PrivacyPage() {
   const [params]=useSearchParams();
   const codes=params.getAll('deletion');
   return (
-    <LegalLayout title="Privacy Policy" updated="September 1, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 6, 2026">
       {codes.length===1&&/^[a-f0-9]{32}$/.test(codes[0])&&<LegacyDeletionReceipt key={codes[0]} code={codes[0]}/>}
       <LegalSection id="overview" title="1. Overview">
         <p>
@@ -166,6 +166,14 @@ export function PrivacyPage() {
         <p>
           1ce may process information you provide directly, such as uploaded images, audio,
           titles, descriptions, hashtags, and generated video files.
+        </p>
+        <p id="beta-requests">
+          When you request a beta invite at /register, 1ce keeps the name, e-mail, optional Instagram
+          handle and the sentence you write, together with the date of the request. They are used only to
+          review the request, give access if it is approved and contact you about the beta; they are not
+          shown to other users or sold. To stop abuse, the service briefly keeps a one-way hash of your
+          network address and e-mail to limit repeated requests. You may ask for your request to be deleted
+          at any time through the contact information below.
         </p>
         <p>
           When you connect a third-party platform, 1ce may also process authorization tokens,

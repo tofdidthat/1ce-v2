@@ -4,7 +4,9 @@ import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import './account-settings-v2.css';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import TrashSettingsV2 from './trash-settings-v2';
-import {ArrowUpRight,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound} from 'lucide-react';
+import {ArrowUpRight,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound,Inbox} from 'lucide-react';
+import {Link} from 'react-router-dom';
+import {useBetaAdminV2} from './admin-v2';
 
 const api=import.meta.env.VITE_API_URL;
 async function request(path:string,options:RequestInit):Promise<AccountUserV2>{
@@ -20,6 +22,8 @@ function isValidUsername(value:string){
 export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLogout}:{user:AccountUserV2;onUserChange:(user:AccountUserV2)=>void;onViewProfile:()=>void;onLogout:()=>Promise<void>}){
  const [editing,setEditing]=useState(false);
  const [trashOpen,setTrashOpen]=useState(false);
+ // Only the owner (checked by the server) sees the Admin entry.
+ const adminAccess=useBetaAdminV2();
  useEffect(()=>{if(new URLSearchParams(window.location.search).get('edit')==='profile')setEditing(true);},[]);
  const [draft,setDraft]=useState(user.username||'');
  const [file,setFile]=useState<File|null>(null);
@@ -111,6 +115,10 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
       <h2 className="onece-account-group-heading">Storage</h2>
       <button type="button" className="onece-account-trash-link" onClick={()=>setTrashOpen(true)}><span className="onece-account-option-label"><Trash2 size={17} aria-hidden="true"/> Trash</span><ChevronRight size={16} aria-hidden="true"/></button>
      </section>
+     {adminAccess==='admin'&&<section className="onece-account-card onece-account-links-card" aria-label="Admin">
+      <h2 className="onece-account-group-heading">Admin</h2>
+      <Link to="/app/admin"><span className="onece-account-option-label"><Inbox size={17} aria-hidden="true"/> Invite requests and beta accounts</span><ChevronRight size={16} aria-hidden="true"/></Link>
+     </section>}
      <section className="onece-account-card onece-account-links-card" aria-label="Information">
       <h2 className="onece-account-group-heading">Information</h2>
       <a href="/terms"><span className="onece-account-option-label"><ShieldCheck size={17} aria-hidden="true"/> Terms of Service</span><ArrowUpRight size={15} aria-hidden="true"/></a>

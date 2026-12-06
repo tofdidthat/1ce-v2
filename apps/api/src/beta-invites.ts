@@ -1,0 +1,194 @@
+// T133: beta invite requests (public /register form) and the owner-only admin.
+//  Public:  POST /api/public/beta-requests                  (no account; rate limited, honeypot)
+//  Admin:   GET  /api/admin/me
+//           GET  /api/admin/beta-requests?status=pending|approved|declined|revoked|all
+//           POST /api/admin/beta-requests/:id/approve | /decline
+//           GET  /api/admin/beta-accounts
+//           POST /api/admin/beta-accounts/revoke | /restore  {email}
+// The admin is whoever ADMIN_USER_IDS or ADMIN_EMAILS (Railway variables) name.
+// Every /api/admin route checks it on the server and answers 404 to anyone else.
+// Writes pass the T129 Origin check in server.ts before reaching this module.
+import type {IncomingMessage,ServerResponse} from 'node:http';
+import type {QueryableV2} from '../../../packages/shared/contracts.js';
+import {rateLimitExceeded} from './api-rate-limits.js';
+import {portalClientIpV2} from './upload-portal.js';
+import {ensureT133Schema} from './t133-schema.js';
+
+type AdminCandidateV2={id:number|string;email?:string|null};
+type CurrentUserV2=(req:IncomingMessage)=>Promise<AdminCandidateV2|null>;
+
+export const betaRequestLimitsV2=Object.freeze({perIpPerHour:5,perEmailPerDay:3,allPerHour:300,aboutMax:300,nameMax:80});
+
+const list=(value:string|undefined)=>(value||'').split(',').map(item=>item.trim().toLowerCase()).filter(Boolean);
+/** True only for accounts named in ADMIN_USER_IDS or ADMIN_EMAILS. Empty variables: nobody. */
+export function betaAdminV2(user:AdminCandidateV2|null|undefined):boolean{
+ if(!user)return false;
+ if(list(process.env.ADMIN_USER_IDS).includes(String(user.id)))return true;
+ const email=String(user.email||'').trim().toLowerCase();
+ return !!email&&list(process.env.ADMIN_EMAILS).includes(email);
+}
+
+const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
+async function readBody(req:IncomingMessage,limit=4096):Promise<Record<string,unknown>|null>{
+ let body='';
+ for await(const chunk of req){body+=chunk;if(body.length>limit)return null;}
+ try{const value:unknown=JSON.parse(body||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;}catch{return null;}
+}
+const emailPattern=/^[^\s@<>()",;:]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+export function normalizeBetaEmailV2(value:unknown):string|null{
+ const email=typeof value==='string'?value.trim().toLowerCase():'';
+ return email.length>=3&&email.length<=254&&emailPattern.test(email)?email:null;
+}
+const oneLine=(value:unknown)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim():'';
+
+export type BetaRequestInputV2={name:string;email:string;instagram:string|null;about:string};
+/** Server-side validation of the public form. Returns an error message or the clean values. */
+export function parseBetaRequestV2(body:Record<string,unknown>|null):{ok:true;value:BetaRequestInputV2}|{ok:false;error:string}{
+ if(!body)return {ok:false,error:'Invalid request'};
+ const name=oneLine(body.name);
+ if(!name||[...name].length>betaRequestLimitsV2.nameMax)return {ok:false,error:'Enter your name (up to 80 characters).'};
+ const email=normalizeBetaEmailV2(body.email);
+ if(!email)return {ok:false,error:'Enter a valid e-mail.'};
+ const rawInstagram=oneLine(body.instagram).replace(/^@+/,'').replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/\/+$/,'').toLowerCase();
+ if(rawInstagram&&!/^[a-z0-9._]{1,30}$/.test(rawInstagram))return {ok:false,error:'Enter a valid Instagram handle, or leave it empty.'};
+ const about=oneLine(body.about);
+ if(!about||[...about].length>betaRequestLimitsV2.aboutMax)return {ok:false,error:'Tell us what you do in one sentence (up to 300 characters).'};
+ return {ok:true,value:{name,email,instagram:rawInstagram||null,about}};
+}
+
+/** Text the owner copies after approving. No e-mail is sent automatically. */
+export function approvalMessageV2(name:string,email:string,webOrigin:string){
+ const first=name.split(' ')[0]||name;
+ return `Hi ${first}! Your 1CE beta access is approved. Log in at ${webOrigin.replace(/\/+$/,'')}/login with "Continue with Google", using this Google account: ${email}. Welcome to 1CE!`;
+}
+
+const requestRow=(row:Record<string,unknown>)=>({
+ id:String(row.id),email:String(row.email),name:String(row.name),instagram:row.instagram==null?null:String(row.instagram),
+ about:String(row.about),status:String(row.status),createdAt:row.created_at,decidedAt:row.decided_at??null,hasAccount:row.has_account===true
+});
+const statuses=['pending','approved','declined','revoked'];
+
+async function publicRequest(req:IncomingMessage,res:ServerResponse,pool:QueryableV2){
+ const ip=portalClientIpV2(req as IncomingMessage&{socket?:{remoteAddress?:string}});
+ if(await rateLimitExceeded(pool,'beta-request-ip',ip,betaRequestLimitsV2.perIpPerHour,60)||
+  await rateLimitExceeded(pool,'beta-request-all','all',betaRequestLimitsV2.allPerHour,60)){
+  send(res,429,{error:'Too many requests. Please try again later.'});return;
+ }
+ const body=await readBody(req);
+ // Honeypot: people never see or fill "website". Bots get the normal answer and nothing is kept.
+ if(body&&typeof body.website==='string'&&body.website.trim()){send(res,202,{ok:true});return;}
+ const parsed=parseBetaRequestV2(body);
+ if(!parsed.ok){send(res,400,{error:parsed.error});return;}
+ const {name,email,instagram,about}=parsed.value;
+ // Same answer whether the e-mail is new, already asked or already has an account,
+ // so the form never tells anyone which accounts exist.
+ if(!await rateLimitExceeded(pool,'beta-request-email',email,betaRequestLimitsV2.perEmailPerDay,1440)){
+  await pool.query(`INSERT INTO v2_beta_invites(email,name,instagram,about)
+   SELECT $1,$2,$3,$4 WHERE NOT EXISTS(
+    SELECT 1 FROM account_users u WHERE lower(u.email)=$1 AND NOT EXISTS(SELECT 1 FROM v2_beta_revocations r WHERE r.user_id=u.id))
+   ON CONFLICT (email) DO NOTHING`,[email,name,instagram,about]);
+ }
+ send(res,202,{ok:true});
+}
+
+export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,pathname:string,pool:QueryableV2,currentUser:CurrentUserV2,{webOrigin='http://localhost:5173'}:{webOrigin?:string}={}):Promise<boolean>{
+ const parts=pathname.split('/').filter(Boolean);
+ if(parts[0]!=='api')return false;
+ if(parts[1]==='public'&&parts[2]==='beta-requests'&&parts.length===3){
+  if(req.method!=='POST'){send(res,405,{error:'Method not allowed'});return true;}
+  await ensureT133Schema(pool);
+  await publicRequest(req,res,pool);return true;
+ }
+ if(parts[1]!=='admin')return false;
+ const user=await currentUser(req);
+ // Not signed in, or not the owner: the admin area does not exist.
+ if(!betaAdminV2(user)){send(res,404,{error:'Not found'});return true;}
+ const adminId=Number(user!.id);
+ await ensureT133Schema(pool);
+
+ if(parts.length===3&&parts[2]==='me'&&req.method==='GET'){send(res,200,{admin:true});return true;}
+
+ if(parts[2]==='beta-requests'){
+  if(parts.length===3&&req.method==='GET'){
+   const wanted=new URL(req.url||'/','http://localhost').searchParams.get('status')||'pending';
+   if(wanted!=='all'&&!statuses.includes(wanted)){send(res,400,{error:'Invalid status'});return true;}
+   const rows=await pool.query(`SELECT i.id,i.email,i.name,i.instagram,i.about,i.status,i.created_at,i.decided_at,
+     EXISTS(SELECT 1 FROM account_users u WHERE lower(u.email)=i.email) AS has_account
+    FROM v2_beta_invites i WHERE ($1='all' OR i.status=$1) ORDER BY i.created_at DESC,i.id DESC LIMIT 500`,[wanted]);
+   const counts=await pool.query('SELECT status,count(*)::int AS n FROM v2_beta_invites GROUP BY status');
+   const totals=Object.fromEntries(statuses.map(status=>[status,0]));
+   for(const row of counts.rows)totals[String(row.status)]=Number(row.n);
+   send(res,200,{requests:rows.rows.map(requestRow),counts:totals});return true;
+  }
+  if(parts.length===5&&/^\d{1,18}$/.test(parts[3])&&(parts[4]==='approve'||parts[4]==='decline')&&req.method==='POST'){
+   const status=parts[4]==='approve'?'approved':'declined';
+   // Approving again also lifts an earlier revocation of that e-mail's account.
+   const result=await pool.query(`WITH changed AS (
+     UPDATE v2_beta_invites SET status=$2,decided_at=now(),decided_by=$3 WHERE id=$1
+     RETURNING id,email,name,instagram,about,status,created_at,decided_at),
+    lifted AS (
+     DELETE FROM v2_beta_revocations r USING account_users u,changed c
+     WHERE $2='approved' AND r.user_id=u.id AND lower(u.email)=c.email RETURNING r.user_id)
+    SELECT c.*,EXISTS(SELECT 1 FROM account_users u WHERE lower(u.email)=c.email) AS has_account,(SELECT count(*) FROM lifted)::int AS lifted
+    FROM changed c`,[parts[3],status,adminId]);
+   const row=result.rows[0];
+   if(!row){send(res,404,{error:'Request not found'});return true;}
+   send(res,200,{request:requestRow(row),message:status==='approved'?approvalMessageV2(String(row.name),String(row.email),webOrigin):null});return true;
+  }
+ }
+
+ if(parts[2]==='beta-accounts'){
+  if(parts.length===3&&req.method==='GET'){
+   const accounts=await pool.query(`SELECT u.id,u.email,u.name,u.username,u.created_at,r.revoked_at
+    FROM account_users u LEFT JOIN v2_beta_revocations r ON r.user_id=u.id ORDER BY u.created_at DESC,u.id DESC LIMIT 1000`);
+   const invited=await pool.query(`SELECT i.id,i.email,i.name,i.decided_at FROM v2_beta_invites i
+    WHERE i.status='approved' AND NOT EXISTS(SELECT 1 FROM account_users u WHERE lower(u.email)=i.email) ORDER BY i.decided_at DESC NULLS LAST LIMIT 500`);
+   send(res,200,{
+    accounts:accounts.rows.map(row=>({userId:Number(row.id),email:String(row.email),name:row.name==null?null:String(row.name),username:row.username==null?null:String(row.username),
+     createdAt:row.created_at,status:row.revoked_at?'revoked':'active',revokedAt:row.revoked_at??null,admin:betaAdminV2({id:Number(row.id),email:String(row.email)})})),
+    invited:invited.rows.map(row=>({inviteId:String(row.id),email:String(row.email),name:String(row.name),approvedAt:row.decided_at??null}))
+   });return true;
+  }
+  if(parts.length===4&&(parts[3]==='revoke'||parts[3]==='restore')&&req.method==='POST'){
+   const body=await readBody(req);
+   const email=normalizeBetaEmailV2(body?.email);
+   if(!email){send(res,400,{error:'Invalid e-mail'});return true;}
+   const account=(await pool.query('SELECT id,email FROM account_users WHERE lower(email)=$1 LIMIT 1',[email])).rows[0];
+   if(parts[3]==='revoke'){
+    if(account&&betaAdminV2({id:Number(account.id),email:String(account.email)})){send(res,400,{error:'An admin account cannot be revoked.'});return true;}
+    const invite=await pool.query("UPDATE v2_beta_invites SET status='revoked',decided_at=now(),decided_by=$2 WHERE email=$1 RETURNING id",[email,adminId]);
+    if(!account&&!invite.rowCount){send(res,404,{error:'No account or invite for this e-mail'});return true;}
+    if(account){
+     // The account and its data stay; it can no longer sign in, and open sessions end now.
+     await pool.query('INSERT INTO v2_beta_revocations(user_id,revoked_by) VALUES($1,$2) ON CONFLICT (user_id) DO NOTHING',[account.id,adminId]);
+     await pool.query('DELETE FROM account_sessions WHERE user_id=$1',[account.id]);
+    }
+    send(res,200,{ok:true,status:'revoked'});return true;
+   }
+   if(!account){send(res,404,{error:'No account for this e-mail'});return true;}
+   await pool.query('DELETE FROM v2_beta_revocations WHERE user_id=$1',[account.id]);
+   await pool.query("UPDATE v2_beta_invites SET status='approved',decided_at=now(),decided_by=$2 WHERE email=$1 AND status='revoked'",[email,adminId]);
+   send(res,200,{ok:true,status:'active'});return true;
+  }
+ }
+ send(res,404,{error:'Not found'});return true;
+}
+
+/** Google sign-in: may this e-mail create a new account? (WEB_BETA_GOOGLE_EMAILS keeps working.) */
+export async function betaEmailAllowedV2(db:QueryableV2,email:string):Promise<boolean>{
+ if(list(process.env.WEB_BETA_GOOGLE_EMAILS).includes(email))return true;
+ return !!(await db.query("SELECT 1 FROM v2_beta_invites WHERE email=$1 AND status='approved'",[email])).rowCount;
+}
+/** Revoked accounts keep their data but cannot sign in. */
+export async function betaRevokedV2(db:QueryableV2,userId:number):Promise<boolean>{
+ return !!(await db.query('SELECT 1 FROM v2_beta_revocations WHERE user_id=$1',[userId])).rowCount;
+}
+/** Pending requests shown in the admin's bell (last 30 days). Empty for everyone else. */
+export async function betaRequestNotificationsV2(db:QueryableV2,user:AdminCandidateV2):Promise<Array<Record<string,unknown>>>{
+ if(!betaAdminV2(user))return [];
+ await ensureT133Schema(db);
+ const rows=await db.query(`SELECT id,name,created_at FROM v2_beta_invites
+  WHERE status='pending' AND created_at>now()-interval '30 days' ORDER BY created_at DESC LIMIT 20`);
+ return rows.rows.map(row=>({id:'beta-'+String(row.id),event:'beta-request',kind:null,projectId:null,projectTitle:null,beatId:null,beatTitle:null,
+  seconds:null,duration:null,viewer:{username:null,name:String(row.name)},createdAt:row.created_at}));
+}

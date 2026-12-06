@@ -1,11 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Bell,Play,Eye,Download,MessageCircle,UserPlus,Inbox} from 'lucide-react';
+import {useNavigate} from 'react-router-dom';
 import {subscribeV2DataChanges} from './data-refresh-v2';
 import './notifications-bell-v2.css';
 
 const api=import.meta.env?.VITE_API_URL;
-type NotificationV2={id:string;event:string;kind:'beat'|'pack';projectId:string;projectTitle:string|null;beatTitle:string|null;seconds:number|null;viewer:{username:string|null;name:string|null}|null;createdAt:string};
-const iconFor=(event:string)=>event==='upload'?<Inbox size={15}/>:event.includes('download')?<Download size={15}/>:event.includes('comment')?<MessageCircle size={15}/>:event.includes('collabor')||event.includes('invite')?<UserPlus size={15}/>:event.includes('play')?<Play size={15}/>:<Eye size={15}/>;
+type NotificationV2={id:string;event:string;kind:'beat'|'pack'|null;projectId:string|null;projectTitle:string|null;beatTitle:string|null;seconds:number|null;viewer:{username:string|null;name:string|null}|null;createdAt:string};
+const iconFor=(event:string)=>event==='beta-request'?<UserPlus size={15}/>:event==='upload'?<Inbox size={15}/>:event.includes('download')?<Download size={15}/>:event.includes('comment')?<MessageCircle size={15}/>:event.includes('collabor')||event.includes('invite')?<UserPlus size={15}/>:event.includes('play')?<Play size={15}/>:<Eye size={15}/>;
 const verbFor=(event:string)=>event==='upload'?'submitted':event.includes('download')?'downloaded':event.includes('comment')?'commented on':event.includes('collabor')||event.includes('invite')?'was added to':event.includes('play')?'played':'opened';
 const when=(iso:string)=>{const date=new Date(iso);if(!Number.isFinite(date.getTime()))return '';const minutes=Math.max(1,Math.round((Date.now()-date.getTime())/60000));if(minutes<60)return minutes+'m';const hours=Math.round(minutes/60);if(hours<24)return hours+'h';const days=Math.round(hours/24);return days+'d';};
 
@@ -18,6 +19,7 @@ export default function NotificationsBellV2({userId,onNavigate}:{userId?:number;
  const [status,setStatus]=useState<'idle'|'loading'|'error'>('idle');
  const [error,setError]=useState('');
  const root=useRef<HTMLDivElement|null>(null);
+ const navigate=useNavigate();
  const load=()=>{
   if(!api||!userId)return;
   setStatus('loading');setError('');
@@ -52,6 +54,12 @@ export default function NotificationsBellV2({userId,onNavigate}:{userId?:number;
     status==='error'?<div className="v2-notifications-note" role="alert">{error}<button type="button" onClick={load}>Retry</button></div>:
     items.length?<div className="v2-notifications-list">{items.map(item=>{
      const who=item.viewer?.username?'@'+item.viewer.username:item.viewer?.name||'Someone';
+     // T133: only the admin receives these; they open the invite requests.
+     if(item.event==='beta-request')return <button type="button" key={item.id} className="v2-notification" onClick={()=>{setOpen(false);navigate('/app/admin');}}>
+      <span className="v2-notification-icon">{iconFor(item.event)}</span>
+      <span className="v2-notification-body"><b>{who}</b> asked to join the beta</span>
+      <span className="v2-notification-time">{when(item.createdAt)}</span>
+     </button>;
      const target=item.projectTitle||item.beatTitle||'your project';
      return <button type="button" key={item.id} className="v2-notification" onClick={()=>{setOpen(false);onNavigate();}}>
       <span className="v2-notification-icon">{iconFor(item.event)}</span>
