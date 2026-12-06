@@ -5,7 +5,7 @@
 .v2-notifications-panel{position:absolute;top:calc(100% + 10px);right:0;z-index:60;width:min(330px,calc(100vw - 32px));overflow:hidden;border:1px solid #ffffff14;border-radius:16px;background:#121116f2;box-shadow:0 24px 60px #00000073;backdrop-filter:blur(18px);color:#f4f4f5}
 .v2-notifications-panel header{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border-bottom:1px solid #ffffff10}
 .v2-notifications-panel h2{margin:0;font-size:12.5px;font-weight:650}
-.v2-notifications-panel header button{width:24px;height:24px;border:0;border-radius:50%;background:#ffffff12;color:#f4f4f5;font-size:16px;line-height:1;cursor:pointer}
+.v2-notifications-panel header button{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#ffffff12;color:#f4f4f5;font-size:16px;line-height:1;cursor:pointer}
 .v2-notifications-list{max-height:340px;overflow:auto;padding:5px}
 .v2-notification{display:flex;align-items:flex-start;gap:9px;width:100%;padding:9px;border:0;border-radius:10px;background:transparent;color:#e9e5ef;font:inherit;text-align:left;cursor:pointer}
 .v2-notification:hover{background:#ffffff08}
@@ -19,4 +19,6 @@
 .v2-notifications-empty{display:flex;flex-direction:column;align-items:center;gap:5px;padding:26px 20px;color:#8f899e;text-align:center}
 .v2-notifications-empty p{margin:0;color:#d6d0de;font-size:12px}
 .v2-notifications-empty small{max-width:220px;font-size:10.5px;line-height:1.45}
-@media(max-width:600px){.v2-notifications-panel{position:fixed;top:auto;right:12px;left:12px;bottom:calc(70px + env(safe-area-inset-bottom))}}
+/* Phone: the panel opens under the header, aligned to its right edge (the header
+   icons are moved with a transform, so a fixed panel would end up off screen). */
+@media(max-width:600px){.onece-workspace-actions{position:relative}.v2-notifications{position:static}}

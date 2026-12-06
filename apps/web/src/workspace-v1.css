@@ -89,8 +89,9 @@
  .onece-workspace-shell.onece-pack-scroll-contained>.onece-v2-workspace-main{
   padding-top:calc(80px + env(safe-area-inset-top));
  }
+ /* overflow-x:clip: the record that slides out of the sleeve must not make the page scroll sideways. */
  .onece-pack-scroll-contained>.onece-v2-workspace-main{
-  height:auto;min-height:100vh;padding-bottom:110px;
+  height:auto;min-height:100vh;padding-bottom:110px;overflow-x:clip;
  }
  .onece-pack-scroll-contained .onece-v2-workspace-main>.beat-profile.library-page.onece-v2-library{
   height:auto;min-height:calc(100vh - 80px);overflow:visible;padding:16px 16px 100px;

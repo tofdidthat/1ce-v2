@@ -17,12 +17,12 @@ test('signed-in header shows a notifications bell that reads real share activity
  assert.match(bellCss,/\.v2-notifications-badge/);
 });
 
-test('the top bar reaches every destination on phones too (T124: no bottom tab bar)',()=>{
+test('the original header menu reaches every destination on phones too (T125: no tab bar)',()=>{
  const header=workspace.slice(workspace.indexOf('function HeaderV2('),workspace.indexOf('function EmptyLibrary('));
- for(const view of ['upload','profile','account'])assert.match(header,new RegExp("onNavigate\\('"+view+"'\\)"),view);
- assert.match(header,/onClick=\{\(\)=>onNavigate\(item\.id\)\}/);
- assert.match(workspace,/\{ id: 'discover', label: 'World'/);
- assert.doesNotMatch(workspace,/MobileTabBarV2/);
+ assert.match(header,/onClick=\{\(\)=>onNavigate\('profile'\)\}/);
+ assert.match(header,/<CompactWorkspaceNav view=\{view\} disabled=\{false\} onNavigate=\{onNavigate\}\/>/);
+ for(const view of ['library','discover','upload','account'])assert.match(workspace,new RegExp("\\{ id: '"+view+"', label:"),view);
+ assert.doesNotMatch(workspace,/MobileTabBarV2|SidebarV2|v2-topnav/);
 });
 
 test('Home search filters this library by name, without accents or case',async()=>{
