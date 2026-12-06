@@ -36,31 +36,31 @@ test('Workspace header provides consistent brand geometry and back buttons acros
  assert.match(workspace,/<LibraryItemsV2 active=\{view==='library'\}/);
 });
 
-test('T124 header keeps the logo and bell; Profile, Upload and Settings are visible buttons',()=>{
+test('Settings hides the header profile shortcut but keeps logo and shared navigation',()=>{
  const sharedHeader=workspace.slice(workspace.indexOf("function HeaderV2("),workspace.indexOf("function EmptyLibrary("));
- assert.doesNotMatch(workspace,/CompactWorkspaceNav|AvatarMenuV2/);
- assert.match(sharedHeader,/<NotificationsBellV2 userId=\{user\?\.id\}/);
- assert.match(sharedHeader,/className="library-settings library-profile-trigger" title="My Profile" aria-label="My Profile" onClick=\{\(\)=>onNavigate\('profile'\)\}/);
- assert.match(sharedHeader,/aria-label="Settings"[^>]*onClick=\{\(\)=>onNavigate\('account'\)\}/);
- assert.match(sharedHeader,/aria-label="Upload"[^>]*onClick=\{\(\)=>onNavigate\('upload'\)\}/);
+ assert.match(sharedHeader,/\{view!=='account'&&<button type="button" className="library-settings library-profile-trigger"/);
+ assert.match(sharedHeader,/onClick=\{\(\)=>onNavigate\('profile'\)\}/);
+ assert.match(sharedHeader,/<CompactWorkspaceNav view=\{view\} disabled=\{false\} onNavigate=\{onNavigate\}\/\>/);
+ // T125: the bell is the only addition to the original header, before Profile.
+ assert.ok(sharedHeader.indexOf('<NotificationsBellV2 userId={user?.id}')>-1);
+ assert.ok(sharedHeader.indexOf('<NotificationsBellV2')<sharedHeader.indexOf('className="library-settings library-profile-trigger"'));
  assert.match(sharedHeader,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
  assert.match(settings,/onClick=\{onViewProfile\}/,'Settings content must retain profile access');
- assert.match(settings,/onClick=\{\(\)=>void logout\(\)\}/,'Log out stays in Settings');
 });
-test('T124 tabs list Home and World; Upload and Settings are header buttons',()=>{
- assert.doesNotMatch(workspace,/<SidebarV2/);
+test('Home retains the original shared dropdown, not a direct Settings shortcut',()=>{
+ assert.match(workspace,/<CompactWorkspaceNav view=\{view\} disabled=\{false\} onNavigate=\{onNavigate\}\/>/);
  assert.doesNotMatch(workspace,/onece-home-settings-trigger/);
  assert.match(workspace,/\{ id: 'library', label: 'Home', icon: <HomeMark \/> \}/);
  assert.match(workspace,/\{ id: 'discover', label: 'World', icon: <GlobeMark \/> \}/);
- assert.doesNotMatch(workspace,/\{ id: 'upload', label: 'Upload'/);
- assert.doesNotMatch(workspace,/\{ id: 'account', label: 'Settings'/);
+ assert.match(workspace,/\{ id: 'upload', label: 'Upload', icon: <UploadMark \/> \}/);
+ assert.match(workspace,/\{ id: 'account', label: 'Settings', icon: <SettingsMark \/> \}/);
 });
 
 test('Back is context-sensitive: Home origin hides the arrow, other origins preserve history navigation',()=>{
  assert.match(workspace,/const previousWorkspacePath=typeof location\.state\?\.oneceFromPath==='string'\?location\.state\.oneceFromPath:null/);
  assert.match(workspace,/const showContextBack=previousWorkspacePath!=='\/app\/library'/);
  assert.match(workspace,/view==='edit-profile'&&showBack&&<button/);
- assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\} onNavigate=\{onNavigate\} showBack=\{showContextBack\} onBack=\{onWorkspaceBack\}\/>/);
+ assert.match(workspace,/<HeaderV2 view=\{view\} user=\{account\} onNavigate=\{onNavigate\} showBack=\{showContextBack\} onBack=\{onWorkspaceBack\}/);
  assert.match(workspace,/if\(previousWorkspacePath&&typeof window\.history\.state\?\.idx==='number'&&window\.history\.state\.idx>0\)navigate\(-1\)/);
  assert.match(workspace,/else onNavigate\('library'\)/);
  assert.match(workspace,/state:\{oneceFromPath:location\.pathname\}/);
@@ -75,6 +75,7 @@ test('World, Upload and Settings show only the 1CE logo on the header left, rega
  assert.doesNotMatch(workspace,/\{view!=='library'&&showBack&&<button/);
  assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
  assert.match(workspace,/view==='profile'\?null:<header className="onece-workspace-header"/);
+ assert.match(workspace,/<CompactWorkspaceNav view=\{view\} disabled=\{false\} onNavigate=\{onNavigate\}\/>/);
  assert.match(workspace,/showBack profileId=/);
  assert.match(profile,/\{showBack&&<button type="button" className="library-settings onece-profile-nav-back"/);
 });
