@@ -141,7 +141,10 @@ test('valid email password login creates only a hashed seven-day session; logout
  assert.equal(h.sessions.has(hash(token)),true);
  assert.equal(h.sessions.has(token),false);
  assert.equal((await send('GET','/auth/me',undefined,{cookie:'onece_v2_session='+token})).json.user.id,42);
- const logout=await send('POST','/auth/logout',undefined,{cookie:'onece_v2_session='+token});
+ // T129: a cookie write without the web Origin is refused (CSRF); the web app sends it.
+ assert.equal((await send('POST','/auth/logout',undefined,{cookie:'onece_v2_session='+token})).status,403);
+ assert.equal(h.sessions.size,1);
+ const logout=await send('POST','/auth/logout',undefined,{cookie:'onece_v2_session='+token,origin:process.env.WEB_ORIGIN||'http://localhost:5173'});
  assert.equal(logout.status,200);
  assert.match(logout.headers['Set-Cookie'],/Max-Age=0$/);
  assert.equal(h.sessions.size,0);

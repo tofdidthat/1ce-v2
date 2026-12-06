@@ -106,6 +106,13 @@ const server=createServer(async(req,res)=>{
    catch(err){console.error('v2 database health check failed',redactSensitiveLogText(String((err as Error)?.message||'')));return json(res,503,{ok:false,database:'unavailable'});}
  }
  if(!allowed && req.headers.origin)return json(res,403,{error:'Origin not allowed'});
+ // CSRF (T129): the session cookie is SameSite=None (web and API are different
+ // sites), so a write that carries it must come from the web app. Browsers send
+ // Origin on every cross-origin fetch; a cookie-carrying write without it is
+ // refused. Unaffected: the desktop app (Bearer token, no cookie), provider and
+ // Meta/TikTok server calls (no cookie) and the public /send portal (web Origin).
+ if(!allowed&&!['GET','HEAD','OPTIONS'].includes(req.method||'GET')&&parseCookies(req.headers.cookie)[cookieName])
+  return json(res,403,{error:'Origin not allowed'});
  try{
 
   const desktopSession=parseCookies(req.headers.cookie)[cookieName];
