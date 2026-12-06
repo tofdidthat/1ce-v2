@@ -17,14 +17,16 @@ export function normalizeThemeV2(value:unknown):ThemeIdV2|null{
 // skips the migration still gets the CHECK, including when the column already
 // exists without it. The DDL only runs when the catalog is missing the default
 // or a CHECK that lists every current id, so a normal start takes no table lock.
-// One atomic statement: concurrent instances serialize on the table lock. The
-// ids come from THEME_IDS_V2 so runtime and request validation cannot drift.
+// One DO block, which runs as a single implicit transaction: on any error
+// (e.g. lock_timeout) Postgres rolls it back by itself, so the pooled
+// connection never stays in an aborted transaction. No explicit BEGIN/COMMIT
+// on purpose. Concurrent instances serialize on the table lock. The ids come
+// from THEME_IDS_V2 so runtime and request validation cannot drift.
 const THEME_IDS_SQL_V2=THEME_IDS_V2.map(id=>`'${id}'`).join(',');
 const THEME_CHECK_HAS_ALL_IDS_V2=THEME_IDS_V2.map(id=>`'%''${id}''%'`).join(',');
-export const themeSchemaStatements:readonly string[]=[`BEGIN;
-SET LOCAL lock_timeout = '5s';
-DO $theme$
+export const themeSchemaStatements:readonly string[]=[`DO $theme$
 BEGIN
+ PERFORM set_config('lock_timeout','5s',true);
  IF NOT EXISTS (SELECT 1 FROM pg_constraint
                  WHERE conname='account_users_theme_check' AND conrelid='account_users'::regclass
                    AND pg_get_constraintdef(oid) LIKE ALL (ARRAY[${THEME_CHECK_HAS_ALL_IDS_V2}]))
@@ -41,8 +43,7 @@ BEGIN
    CHECK (theme IS NULL OR theme IN (${THEME_IDS_SQL_V2}));
  END IF;
 END
-$theme$;
-COMMIT;`];
+$theme$;`];
 let ready:Promise<void>|null=null;
 export function ensureThemeSchema(pool:QueryableV2):Promise<void>{
  if(!ready)ready=(async()=>{for(const statement of themeSchemaStatements)await pool.query(statement);})().catch(error=>{ready=null;throw error;});

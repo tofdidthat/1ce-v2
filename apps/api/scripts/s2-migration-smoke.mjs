@@ -82,6 +82,27 @@ try{
  await pool.query(themeSql);
  if((await pool.query("SELECT theme FROM account_users WHERE id=$1",[themeAccount])).rows[0]?.theme!=='verde-limao')
   throw Error('Re-applying theme migration changed a valid saved theme');
+ // A failed runtime bootstrap (lock_timeout while another session holds the
+ // table) must leave its pooled connection usable, not in an aborted transaction.
+ await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');
+ const themeLocker=await pool.connect();
+ const themeClient=await pool.connect();
+ try{
+  await themeLocker.query('BEGIN');
+  await themeLocker.query('LOCK TABLE account_users IN ACCESS EXCLUSIVE MODE');
+  let lockFailed=false;
+  try{for(const statement of themeSchemaStatements)await themeClient.query(statement);}
+  catch(error){lockFailed=error.code==='55P03';}
+  if(!lockFailed)throw Error('Theme bootstrap did not hit lock_timeout under a held lock');
+  if((await themeClient.query('SELECT 1 AS ok')).rows[0]?.ok!==1)throw Error('Theme bootstrap failure left the connection unusable');
+  await themeLocker.query('ROLLBACK');
+  for(const statement of themeSchemaStatements)await themeClient.query(statement);
+  if(!(await themeClient.query("SELECT 1 FROM pg_constraint WHERE conname='account_users_theme_check'")).rowCount)
+   throw Error('Theme bootstrap did not restore the CHECK after the lock was released');
+ }finally{
+  themeLocker.release();
+  themeClient.release();
+ }
  const table=await pool.query("SELECT to_regclass('public.v2_api_rate_limits')::text AS name");
  if(table.rows[0]?.name!=='v2_api_rate_limits')throw Error('Throttle table missing');
  const index=await pool.query("SELECT to_regclass('public.v2_api_rate_limits_window_idx')::text AS name");

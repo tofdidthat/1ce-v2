@@ -23,7 +23,6 @@ test('runtime bootstrap installs the same column, CHECK and values as migration 
  for(const piece of [
   'ALTER TABLE account_users ADD COLUMN IF NOT EXISTS theme TEXT',
   "ALTER TABLE account_users ALTER COLUMN theme SET DEFAULT 'original'",
-  "SET LOCAL lock_timeout = '5s'",
   'UPDATE account_users SET theme=\'original\'',
   'ALTER TABLE account_users DROP CONSTRAINT IF EXISTS account_users_theme_check',
   'ALTER TABLE account_users ADD CONSTRAINT account_users_theme_check'
@@ -39,10 +38,19 @@ test('runtime bootstrap installs the same column, CHECK and values as migration 
  }
 });
 
-test('runtime bootstrap is a single atomic, re-runnable statement',()=>{
+test('runtime bootstrap is one DO block without explicit transaction control',()=>{
+ // An explicit BEGIN/COMMIT in a pooled query would leave the connection in an
+ // aborted transaction if the DDL fails; a lone DO block rolls back by itself.
  assert.equal(themeSchemaStatements.length,1);
- assert.match(runtimeSQL,/^\s*BEGIN;/);
- assert.match(runtimeSQL,/COMMIT;\s*$/);
+ assert.match(runtimeSQL,/^\s*DO \$theme\$/);
+ assert.match(runtimeSQL,/\$theme\$;\s*$/);
+ assert.doesNotMatch(runtimeSQL,/\bBEGIN\s*;|\bCOMMIT\b|\bROLLBACK\b|SET LOCAL/i);
+});
+
+test('runtime bootstrap keeps the migration lock_timeout',async()=>{
+ const migration=await readFile(migrationPath,'utf8');
+ assert.ok(migration.includes("SET LOCAL lock_timeout = '5s'"));
+ assert.ok(runtimeSQL.includes("PERFORM set_config('lock_timeout','5s',true)"));
 });
 
 test('runtime bootstrap re-runs the DDL when the CHECK is missing or lacks any approved id',()=>{
