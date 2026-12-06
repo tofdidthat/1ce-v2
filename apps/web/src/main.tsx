@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import './styles.css';
+import './theme-v2.css';
 import { TermsPage, PrivacyPage } from './legal';
 import DesktopUploadConsent from './desktop-upload-consent';
 import { LoginPage } from './login';
 import WorkspaceV2 from './workspace-v1';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
+import {normalizeThemeV2,readStoredThemeV2,storeThemeV2,type ThemeIdV2} from './theme-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {validShareTokenV2,sharedProjectDestinationV2,rememberSharedReturnV2} from './shared-project-navigation-v2';
 import SharedPackPageV2 from './shared-pack-page-v2';
@@ -46,30 +48,49 @@ function WorkspaceRoute(){
  const {id}=useParams();
  const location=useLocation();
  const publicProfile=location.pathname.startsWith('/u/');
- const [session,setSession]=useState<{status:'checking'|'ready';viewer:AccountUserV2|null}>({status:'checking',viewer:null});
+ const [session,setSession]=useState<{status:'checking'|'ready';viewer:AccountUserV2|null;theme:ThemeIdV2}>({status:'checking',viewer:null,theme:'original'});
  useEffect(()=>{
   const api=import.meta.env.VITE_API_URL;
-  if(!api){setSession({status:'ready',viewer:null});return;}
+  if(!api){setSession({status:'ready',viewer:null,theme:'original'});return;}
   const controller=new AbortController();
+  // T134: fetch the saved theme in parallel with the session, so the first
+  // paint of the app already uses it. If that call fails, the per-account
+  // browser copy keeps the last theme instead of flashing Original.
+  const fetchTheme=async():Promise<ThemeIdV2|null>=>{
+   try{
+    const response=await fetch(api+'/api/theme',{credentials:'include',signal:controller.signal,cache:'no-store'});
+    if(!response.ok)return null;
+    const data:unknown=await response.json().catch(()=>null);
+    return normalizeThemeV2((data as {theme?:unknown}|null)?.theme);
+   }catch{return null;}
+  };
+  const themePromise=fetchTheme();
   (async()=>{
    for(let attempt=0;attempt<2;attempt++){
     try{
      const response=await fetch(api+'/auth/me',{credentials:'include',signal:controller.signal,cache:'no-store'});
      if(response.ok||response.status===401){
       const result=response.ok?await response.json():null;
-      if(!controller.signal.aborted)setSession({status:'ready',viewer:isAccountUserV2(result?.user)?result.user:null});
+      const viewer=isAccountUserV2(result?.user)?result.user:null;
+      let theme:ThemeIdV2='original';
+      if(viewer){
+       const saved=await themePromise;
+       theme=saved??readStoredThemeV2(viewer.id);
+       storeThemeV2(viewer.id,theme);
+      }
+      if(!controller.signal.aborted)setSession({status:'ready',viewer,theme});
       return;
      }
     }catch{if(controller.signal.aborted)return;}
     if(attempt===0)await new Promise(resolve=>setTimeout(resolve,800));
    }
-   if(!controller.signal.aborted)setSession({status:'ready',viewer:null});
+   if(!controller.signal.aborted)setSession({status:'ready',viewer:null,theme:'original'});
   })();
   return()=>controller.abort();
  },[]);
  if(session.status==='checking')return null;
  if(!publicProfile&&!session.viewer)return <Navigate to="/login" replace/>;
- return <WorkspaceV2 user={session.viewer} profileId={publicProfile?id:undefined}/>;
+ return <WorkspaceV2 user={session.viewer} profileId={publicProfile?id:undefined} initialTheme={session.theme}/>;
 }
 function SharedProjectPage(){
  const {token}=useParams();

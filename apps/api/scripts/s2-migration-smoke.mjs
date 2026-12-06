@@ -30,6 +30,7 @@ const sql=await migration('010_api_rate_limits.sql');
 const plansSql=await migration('011_storage_plans_completion_leases.sql');
 const t121Sql=await migration('027_t121_sharing_folders_versions.sql');
 const t123Sql=await migration('028_t123_upload_portals.sql');
+const themeSql=await migration('030_theme_preferences.sql');
 const pool=new pg.Pool({connectionString,max:8,connectionTimeoutMillis:5000});
 try{
  // Base schema is created ONLY in this disposable local PostgreSQL database.
@@ -53,6 +54,11 @@ try{
  // reads v2_portal_submissions for the "Submitted by" label.
  await pool.query(t123Sql);
  await pool.query(t123Sql);
+ // T134 themes: additive, re-runnable, and only the nine ids reach the column.
+ await pool.query(themeSql);
+ await pool.query(themeSql);
+ const themeColumn=await pool.query("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='account_users' AND column_name='theme'");
+ if(themeColumn.rows[0]?.data_type!=='text')throw Error('Theme column missing');
  const table=await pool.query("SELECT to_regclass('public.v2_api_rate_limits')::text AS name");
  if(table.rows[0]?.name!=='v2_api_rate_limits')throw Error('Throttle table missing');
  const index=await pool.query("SELECT to_regclass('public.v2_api_rate_limits_window_idx')::text AS name");

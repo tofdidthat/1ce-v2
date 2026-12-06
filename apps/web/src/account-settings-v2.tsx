@@ -4,9 +4,10 @@ import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import './account-settings-v2.css';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import TrashSettingsV2 from './trash-settings-v2';
-import {ArrowUpRight,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound,Inbox} from 'lucide-react';
+import {ArrowUpRight,Check,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound,Inbox} from 'lucide-react';
 import {Link} from 'react-router-dom';
 import {useBetaAdminV2} from './admin-v2';
+import {THEMES_V2,type ThemeIdV2} from './theme-v2';
 
 const api=import.meta.env.VITE_API_URL;
 async function request(path:string,options:RequestInit):Promise<AccountUserV2>{
@@ -19,7 +20,27 @@ async function request(path:string,options:RequestInit):Promise<AccountUserV2>{
 function isValidUsername(value:string){
  return /^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$/.test(value)&&!value.includes('..')&&!/^[0-9]+$/.test(value);
 }
-export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLogout}:{user:AccountUserV2;onUserChange:(user:AccountUserV2)=>void;onViewProfile:()=>void;onLogout:()=>Promise<void>}){
+// T134: one card per approved theme. Hover/focus applies the theme at once (a
+// real preview); leaving restores the saved one; clicking saves it.
+function ThemePickerV2({theme,saving,error,onChange,onPreview,onPreviewEnd}:{theme:ThemeIdV2;saving:boolean;error:string;onChange:(theme:ThemeIdV2)=>Promise<void>;onPreview:(theme:ThemeIdV2)=>void;onPreviewEnd:()=>void}){
+ return <section className="onece-account-card onece-theme-card" aria-label="Customize">
+  <div className="onece-theme-head">
+   <div>
+    <h2 className="onece-account-group-heading">Personalizar</h2>
+    <p className="onece-theme-copy">Pick a look for the whole app. Public pages keep the default.</p>
+   </div>
+   <button type="button" className="onece-theme-reset" disabled={saving||theme==='original'} onClick={()=>void onChange('original')}>Back to Original</button>
+  </div>
+  <div className="onece-theme-grid" role="group" aria-label="Site theme">
+   {THEMES_V2.map(option=><button key={option.id} type="button" className="onece-theme-option" aria-pressed={theme===option.id} disabled={saving} title={option.name} onPointerEnter={()=>onPreview(option.id)} onPointerLeave={onPreviewEnd} onFocus={()=>onPreview(option.id)} onBlur={onPreviewEnd} onClick={()=>void onChange(option.id)}>
+    <img className="onece-theme-preview" src={option.preview} alt="" loading="lazy" decoding="async"/>
+    <span className="onece-theme-meta"><img className="onece-theme-logo" src={option.logo} alt=""/><span className="onece-theme-name">{option.name}</span>{theme===option.id&&<Check size={14} aria-hidden="true"/>}</span>
+   </button>)}
+  </div>
+  {error&&<p className="onece-account-error" role="alert">{error}</p>}
+ </section>;
+}
+export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLogout,theme,themeSaving,themeError,onThemeChange,onThemePreview,onThemePreviewEnd}:{user:AccountUserV2;onUserChange:(user:AccountUserV2)=>void;onViewProfile:()=>void;onLogout:()=>Promise<void>;theme:ThemeIdV2;themeSaving:boolean;themeError:string;onThemeChange:(theme:ThemeIdV2)=>Promise<void>;onThemePreview:(theme:ThemeIdV2)=>void;onThemePreviewEnd:()=>void}){
  const [editing,setEditing]=useState(false);
  const [trashOpen,setTrashOpen]=useState(false);
  // Only the owner (checked by the server) sees the Admin entry.
@@ -129,6 +150,7 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
      </section>
     </>}
    </div>
-  </div>
- </section>;
+   </div>
+   <ThemePickerV2 theme={theme} saving={themeSaving} error={themeError} onChange={onThemeChange} onPreview={onThemePreview} onPreviewEnd={onThemePreviewEnd}/>
+  </section>;
 }
