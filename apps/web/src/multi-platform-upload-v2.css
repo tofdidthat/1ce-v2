@@ -302,7 +302,9 @@
   transition: grid-template-columns .45s cubic-bezier(.2, .8, .2, 1), margin-right .45s cubic-bezier(.2, .8, .2, 1);
 }
 .onece-multi-upload.editing .onece-multi-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(260px, .78fr) 340px;
+  /* With the editor open the left column narrows to about the Destinations list
+     (~400 px at 1440) and the editor takes the space, so it scrolls less. */
+  grid-template-columns: minmax(300px, .9fr) minmax(260px, 1fr) minmax(340px, 1.2fr);
   margin-right: 0;
 }
 .onece-multi-video-column {
@@ -326,7 +328,7 @@
   background: #100f16;
 }
 /* The column draws the card so its bottom edge stays aligned while the content scrolls. */
-.onece-multi-video-column .onece-video-editor { box-sizing: border-box; width: 338px; padding: 20px; border: 0; border-radius: 0; background: none; }
+.onece-multi-video-column .onece-video-editor { box-sizing: border-box; width: 100%; padding: 20px; border: 0; border-radius: 0; background: none; }
 .onece-multi-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
 .onece-multi-preview-heading h2 { margin: 0 !important; }
 .onece-multi-edit-video {
