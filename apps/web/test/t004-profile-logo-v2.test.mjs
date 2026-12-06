@@ -21,7 +21,7 @@ test('Profile keeps the Back control and its navbar brand container',()=>{
 
 test('Shared workspace header still exposes the logo Home action outside Profile',()=>{
  const sharedHeader=workspace.slice(workspace.indexOf('function HeaderV2('),workspace.indexOf('function EmptyLibrary('));
- assert.match(sharedHeader,/<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo\.png" alt="1CE"\/><\/button>/);
+ assert.match(sharedHeader,/<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick=\{\(\)=>onNavigate\('library'\)\}><img src=\{logoSrc\} alt="1CE"\/><\/button>/);
  assert.match(workspace,/\{view==='profile'\?null:<header className="onece-workspace-header"/);
 });
 

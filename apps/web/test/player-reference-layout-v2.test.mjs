@@ -54,7 +54,7 @@ test('player remains one accessible portal with responsive waveform and upward v
  assert.match(css,/\.onece-player-volume > \.onece-player-icon \{ position: relative; z-index: 2; \}/);
  assert.match(css,/bottom: max\(32px, env\(safe-area-inset-bottom\)\)/);
  assert.doesNotMatch(css,/bottom:calc\(100% \+ 2px\)/);
- assert.match(css,/#a78bfa/);
+ assert.match(css,/var\(--1ce-accent\)/);
 });
 
 test('one persistent audio owner delegates only dock rendering and owner-scoped waveform data',()=>{
@@ -85,9 +85,9 @@ test('T096 active Shuffle and Repeat are purple in the dock, including Repeat on
  assert.match(dock,/className=\{'onece-player-icon'\+\(repeat!=='off'\?' is-active':''\)\} title=\{'Repeat: '\+repeat\} aria-label="Repeat" aria-pressed=\{repeat!=='off'\}/);
  assert.match(dock,/repeat==='one'\?<Repeat1\/>:<Repeat\/>/);
  assert.match(dock,/setRepeat\(v=>v==='off'\?'all':v==='all'\?'one':'off'\)/);
- assert.match(css,/\.v2-active-player \.onece-player-controls \.onece-player-icon\{[\s\S]*?color:#b7b1c1;opacity:1/);
+ assert.match(css,/\.v2-active-player \.onece-player-controls \.onece-player-icon\{[\s\S]*?color:var\(--1ce-n-b7b1c1\);opacity:1/);
  const pressedSelector='.v2-active-player .onece-player-controls .onece-player-options .onece-player-icon[aria-pressed="true"]';
- assert.ok(css.includes(pressedSelector+'{\n color:#a78bfa;\n}'));
+ assert.ok(css.includes(pressedSelector+'{\n color:var(--1ce-accent);\n}'));
  // The active override must follow the generic gray and hover-to-white rules.
  assert.ok(css.indexOf(pressedSelector)>css.indexOf('.v2-active-player .onece-player-controls .onece-player-icon:hover:not(:disabled)'));
  assert.doesNotMatch(css,/\.v2-active-player \.onece-player-controls \.onece-player-options \.onece-player-icon\[aria-pressed="false"\]\{/);

@@ -27,10 +27,10 @@ test('inline URL editor preserves one-line URL-only input and exact cancel, save
 
 test('URL focus has no purple border, actions transparent and aligned; delete red',()=>{
  assert.match(css,/\.onece-edit-link-field input:focus,\.onece-edit-link-field input:focus-visible\{outline:none;box-shadow:none;border:0\}/);
- assert.match(css,/\.onece-edit-link-field:focus-within\{outline:none;box-shadow:none;border-color:#353138\}/);
+ assert.match(css,/\.onece-edit-link-field:focus-within\{outline:none;box-shadow:none;border-color:var\(--1ce-n-353138\)\}/);
  assert.match(css,/\.onece-edit-link-row\{[^}]*align-items:center;[^}]*width:100%;min-width:0/);
  assert.match(css,/\.onece-edit-link-row>button\{[^}]*display:grid;place-items:center;[^}]*height:40px;[^}]*background:transparent/);
- assert.match(css,/\.onece-edit-link-row>button\.onece-edit-link-delete\{color:#ed4652\}/);
+ assert.match(css,/\.onece-edit-link-row>button\.onece-edit-link-delete\{color:var\(--1ce-danger-ed4652\)\}/);
  assert.match(css,/\.onece-edit-link-row>button:focus-visible\{outline:1px/);
 });
 
