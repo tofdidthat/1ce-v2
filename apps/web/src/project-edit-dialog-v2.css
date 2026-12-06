@@ -1,7 +1,24 @@
-/* Edit window: live artwork preview on the left, controls on the right. */
-.v2-edit-dialog{width:min(820px,100%)!important;gap:14px!important;padding:22px!important}
+/* Edit window (T127): fits the visible height above the player dock. Title and
+   Save stay in place; only the content scrolls. Desktop: preview, name, cover and
+   colour on the left; templates on the right, full height, scrolling on their own. */
+.v2-edit-overlay{z-index:9600;bottom:var(--v2-edit-dock,0px)!important}
+.v2-edit-dialog{--v2-edit-height:calc(100dvh - 32px - var(--v2-edit-dock,0px));width:min(1060px,100%)!important;height:min(860px,var(--v2-edit-height));max-height:var(--v2-edit-height)!important;overflow:hidden!important;gap:14px!important;padding:22px!important}
+.v2-edit-header{flex:none}
 .v2-edit-header p{margin:4px 0 0;color:#a1a1a6;font-size:12px;text-transform:capitalize}
-.v2-edit-body{display:grid;grid-template-columns:300px minmax(0,1fr);gap:26px;align-items:start}
+.v2-edit-body{flex:1;min-height:0;display:flex!important;flex-direction:column;gap:14px!important}
+.v2-edit-columns{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:26px}
+.v2-edit-left{min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:18px;padding-right:6px}
+.v2-edit-right{min-height:0;display:flex;flex-direction:column}
+.v2-edit-template-block{flex:1;min-height:0}
+/* Dark thin scrollbar of the Upload page (#ffffff26 on a clear track), not the
+   white native one. Chromium/Safari draw it without arrows; others use the
+   standard properties. */
+.v2-edit-scroll::-webkit-scrollbar{width:6px;height:6px}
+.v2-edit-scroll::-webkit-scrollbar-track,.v2-edit-scroll::-webkit-scrollbar-corner{background:transparent}
+.v2-edit-scroll::-webkit-scrollbar-thumb{background:#ffffff26;border-radius:99px}
+.v2-edit-scroll::-webkit-scrollbar-thumb:hover{background:#ffffff40}
+.v2-edit-scroll::-webkit-scrollbar-button{display:none;width:0;height:0}
+@supports not selector(::-webkit-scrollbar){.v2-edit-scroll{scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}}
 .v2-edit-preview{display:flex;flex-direction:column;align-items:center;gap:14px}
 .v2-edit-art{width:236px;max-width:100%;aspect-ratio:1;position:relative;overflow:hidden;box-shadow:0 12px 30px #0007}
 .v2-edit-art.is-frame{border-radius:14px}
@@ -28,7 +45,7 @@
 .v2-edit-tabs{display:flex;gap:6px}
 .v2-edit-tabs button{min-height:26px;padding:0 11px;border:1px solid #ffffff1a;border-radius:999px;background:transparent;color:#b4b4ba;font:inherit;font-size:11.5px;cursor:pointer}
 .v2-edit-tabs button.is-on{background:#ffffff14;color:#f4f4f5;border-color:#ffffff30}
-.v2-edit-templates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-height:230px;overflow:auto;padding:2px}
+.v2-edit-templates{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));align-content:start;gap:10px;overflow:auto;overscroll-behavior:contain;padding:2px 6px 2px 2px}
 .v2-edit-template{display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:transparent;color:#b4b4ba;font:inherit;font-size:10.5px;cursor:pointer;min-width:0}
 .v2-edit-template>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v2-edit-template-art{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;overflow:hidden;border:1px solid #ffffff14;border-radius:10px;background:#ffffff08}
@@ -39,14 +56,18 @@
 .v2-edit-template.is-none .v2-edit-template-art{width:34px;height:34px;flex:0 0 34px;border-radius:7px}
 .v2-edit-template.is-none .v2-edit-template-art img{width:60%;height:60%}
 .v2-edit-error{color:#ffb2b2;font-size:12px}
-.v2-edit-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ffffff14;padding-top:14px;margin:0!important}
+.v2-edit-footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #ffffff14;padding-top:14px;margin:0!important}
 .v2-edit-footer>div{display:flex;gap:10px}
 .v2-edit-footer button{display:inline-flex;align-items:center;gap:6px}
 .v2-edit-reset{background:transparent!important;color:#b4b4ba!important}
 .v2-edit-footer button.is-primary{background:#efeff0;color:#171719;font-weight:600}
 .v2-edit-footer button.is-primary:disabled{opacity:.45}
+/* Mobile: one column that scrolls as a whole; Save stays reachable below it. */
 @media(max-width:720px){
- .v2-edit-body{grid-template-columns:1fr}
+ .v2-edit-dialog{height:var(--v2-edit-height);padding:16px!important}
+ .v2-edit-columns{display:flex;flex-direction:column;gap:18px;overflow:auto;overscroll-behavior:contain}
+ .v2-edit-left{overflow:visible;flex:none;padding-right:0}
+ .v2-edit-right,.v2-edit-template-block{flex:none}
  .v2-edit-art{width:200px}
- .v2-edit-templates{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .v2-edit-templates{overflow:visible;grid-template-columns:repeat(4,minmax(0,1fr));padding:2px}
 }

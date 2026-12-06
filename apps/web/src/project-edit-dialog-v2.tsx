@@ -1,4 +1,5 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {RotateCcw} from 'lucide-react';
 import ProjectCoverV2 from './project-cover-v2';
 import CoverTemplateV2 from './cover-template-v2';
@@ -27,6 +28,34 @@ async function jsonRequest(path:string,method:string,body?:unknown){
 const sameStyle=(a:CoverStyleV2,b:CoverStyleV2)=>a.color===b.color&&a.template===b.template&&a.showTitle===b.showTitle;
 const styleKey=(style:CoverStyleV2)=>JSON.stringify(style);
 
+/**
+ * Space taken by the fixed player dock at the bottom of the screen (T127), so the
+ * window fits above it with Save visible. Follows the dock as it appears, hides
+ * or changes size.
+ */
+function useDockSpace(){
+ const [space,setSpace]=useState(0);
+ useLayoutEffect(()=>{
+  let frame=0,observed:Element|null=null;
+  const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>schedule());
+  const measure=()=>{
+   frame=0;
+   const dock=document.querySelector('.onece-player-dock');
+   if(dock!==observed){if(observed)resize?.unobserve(observed);if(dock)resize?.observe(dock);observed=dock;}
+   const top=dock?.getBoundingClientRect().top;
+   const next=top===undefined||top>=window.innerHeight?0:Math.ceil(window.innerHeight-top);
+   setSpace(current=>current===next?current:next);
+  };
+  function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
+  measure();
+  const added=new MutationObserver(schedule);
+  added.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('resize',schedule);
+  return()=>{cancelAnimationFrame(frame);added.disconnect();resize?.disconnect();window.removeEventListener('resize',schedule);};
+ },[]);
+ return space;
+}
+
 // One Edit window for a pack or a beat: name, cover, palette colour, cover
 // template and with/without title. Rename and Change cover leave the context
 // menu; this is the only place they live now.
@@ -41,6 +70,7 @@ export default function ProjectEditDialogV2({project,userId,onClose,onSaved}:Pro
  const [previewUrl,setPreviewUrl]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const dockSpace=useDockSpace();
  useEffect(()=>{
   if(!file){setPreviewUrl('');return;}
   const url=URL.createObjectURL(file);setPreviewUrl(url);
@@ -67,10 +97,14 @@ export default function ProjectEditDialogV2({project,userId,onClose,onSaved}:Pro
   }catch(caught){setError(caught instanceof Error?caught.message:'Unable to update project');}
   finally{setBusy(false);}
  };
- return <GlassDialogOverlayV2 className="v2-edit-overlay" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose()}}>
+ // On body, above the top bar, the cards and the open pack; it ends where the player starts.
+ return createPortal(<GlassDialogOverlayV2 className="v2-edit-overlay" role="presentation"
+  style={{'--v2-edit-dock':dockSpace+'px'} as React.CSSProperties} onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose()}}>
   <GlassDialogSurfaceV2 onDismiss={onClose} busy={busy} className="v2-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="v2-edit-title">
    <header className="v2-edit-header"><div><h2 id="v2-edit-title">Edit</h2><p>{project.title} · {project.kind}</p></div><button type="button" aria-label="Close" disabled={busy} onClick={onClose}>×</button></header>
    <form className="v2-edit-body" onSubmit={event=>void save(event)}>
+    <div className="v2-edit-columns v2-edit-scroll">
+    <div className="v2-edit-left v2-edit-scroll">
     <div className="v2-edit-preview">
      <div className={'v2-edit-art'+(project.kind==='beat'?' is-disc':' is-frame')}>
       {previewUrl?<img src={previewUrl} alt="Selected cover"/>
@@ -100,12 +134,16 @@ export default function ProjectEditDialogV2({project,userId,onClose,onSaved}:Pro
        {COVER_PALETTE_V2.map(entry=><button type="button" key={entry.id} className={'v2-edit-swatch'+(style.color===entry.id?' is-on':'')} style={{background:coverColorCssV2(entry)}} title={entry.name} aria-label={entry.name} aria-pressed={style.color===entry.id} disabled={busy} onClick={()=>setStyle(current=>({...current,color:entry.id}))}/>)}
       </div>
      </div>
-     <div className="v2-edit-block"><span>Template <em>{templates.length} options</em></span>
+     {error&&<p className="v2-edit-error" role="alert">{error}</p>}
+    </div>
+    </div>
+    <div className="v2-edit-right">
+     <div className="v2-edit-block v2-edit-template-block"><span>Template <em>{templates.length} options</em></span>
       <button type="button" className={'v2-edit-template is-none'+(style.template===null?' is-on':'')} aria-pressed={style.template===null} disabled={busy} onClick={()=>setStyle(current=>({...current,template:null}))}>
        <span className="v2-edit-template-art" style={{background:coverColorCssV2(color)}}><img src="/1ce-logo.png" alt=""/></span>
        <span>None (logo)</span>
       </button>
-      <div className="v2-edit-templates" role="group" aria-label="Cover templates">
+      <div className="v2-edit-templates v2-edit-scroll" role="group" aria-label="Cover templates">
        {templates.map(entry=>
         <button type="button" key={entry.id} className={'v2-edit-template'+(style.template===entry.id?' is-on':'')} aria-pressed={style.template===entry.id} disabled={busy} onClick={()=>setStyle(current=>({...current,template:entry.id}))}>
          <span className="v2-edit-template-art">
@@ -115,7 +153,7 @@ export default function ProjectEditDialogV2({project,userId,onClose,onSaved}:Pro
         </button>)}
       </div>
      </div>
-     {error&&<p className="v2-edit-error" role="alert">{error}</p>}
+    </div>
     </div>
     <footer className="v2-edit-footer">
      <button type="button" className="v2-edit-reset" disabled={busy} onClick={reset}><RotateCcw size={15}/> Reset</button>
@@ -124,5 +162,5 @@ export default function ProjectEditDialogV2({project,userId,onClose,onSaved}:Pro
     </footer>
    </form>
   </GlassDialogSurfaceV2>
- </GlassDialogOverlayV2>;
+ </GlassDialogOverlayV2>,document.body);
 }
