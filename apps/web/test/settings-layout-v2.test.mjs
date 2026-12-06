@@ -25,7 +25,7 @@ test('Settings keeps original account operations within the wider reference-base
 });
 test('Workspace header provides consistent brand geometry and back buttons across pages, including Profile',()=>{
  assert.match(workspace,/\{view==='edit-profile'&&showBack&&<button type="button" className="library-settings onece-workspace-back"/);
- assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
+ assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src=\{logoSrc\} alt="1CE"\/>/);
  assert.match(workspace,/\.onece-workspace-brand \{ display: flex; align-items: center; gap: 14px/);
  assert.match(profile,/onece-workspace-brand onece-profile-header-brand/);
  assert.match(profile,/onClick=\{onBack\}/);
@@ -44,7 +44,7 @@ test('Settings hides the header profile shortcut but keeps logo and shared navig
  // T125: the bell is the only addition to the original header, before Profile.
  assert.ok(sharedHeader.indexOf('<NotificationsBellV2 userId={user?.id}')>-1);
  assert.ok(sharedHeader.indexOf('<NotificationsBellV2')<sharedHeader.indexOf('className="library-settings library-profile-trigger"'));
- assert.match(sharedHeader,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
+ assert.match(sharedHeader,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src=\{logoSrc\} alt="1CE"\/>/);
  assert.match(settings,/onClick=\{onViewProfile\}/,'Settings content must retain profile access');
 });
 test('Home retains the original shared dropdown, not a direct Settings shortcut',()=>{
@@ -67,13 +67,13 @@ test('Back is context-sensitive: Home origin hides the arrow, other origins pres
  assert.match(profile,/\{showBack&&<button type="button" className="library-settings onece-profile-nav-back"/);
  assert.match(workspace,/showBack profileId=/);
  assert.doesNotMatch(profile,/onece-workspace-logo-home|1ce-logo\.png/);
- assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
+ assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src=\{logoSrc\} alt="1CE"\/>/);
 });
 
 test('World, Upload and Settings show only the 1CE logo on the header left, regardless of origin',()=>{
  assert.match(workspace,/\{view==='edit-profile'&&showBack&&<button type="button" className="library-settings onece-workspace-back"/);
  assert.doesNotMatch(workspace,/\{view!=='library'&&showBack&&<button/);
- assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src="\/1ce-logo.png" alt="1CE"\/>/);
+ assert.match(workspace,/onClick=\{\(\)=>onNavigate\('library'\)\}><img src=\{logoSrc\} alt="1CE"\/>/);
  assert.match(workspace,/view==='profile'\?null:<header className="onece-workspace-header"/);
  assert.match(workspace,/<CompactWorkspaceNav view=\{view\} disabled=\{false\} onNavigate=\{onNavigate\}\/>/);
  assert.match(workspace,/showBack profileId=/);

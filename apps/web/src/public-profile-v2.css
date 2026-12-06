@@ -1,52 +1,52 @@
 /* Public profile: centered untitled-inspired hierarchy, isolated to v2. */
-.onece-public-profile{width:min(1320px,calc(100% - 48px));margin:0 auto 90px;color:#f6f4fa;font-family:inherit}
+.onece-public-profile{width:min(1320px,calc(100% - 48px));margin:0 auto 90px;color:var(--1ce-n-f6f4fa);font-family:inherit}
 .onece-profile-top{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;box-sizing:border-box;min-height:294px;padding:68px 0 5px;text-align:center}
-.onece-profile-avatar{display:grid;place-items:center;width:120px;height:120px;flex:0 0 120px;overflow:hidden;border-radius:50%;background:#292331;color:#c4b5fd;font-size:40px;font-weight:500}
+.onece-profile-avatar{display:grid;place-items:center;width:120px;height:120px;flex:0 0 120px;overflow:hidden;border-radius:50%;background:var(--1ce-n-292331);color:var(--1ce-accent-hover);font-size:40px;font-weight:500}
 .onece-profile-avatar img{width:100%;height:100%;object-fit:cover}
 .onece-profile-name{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:20px;max-width:100%;min-width:0}
 .onece-profile-name h1{margin:0;font-size:20px;line-height:1.35;font-weight:650;letter-spacing:-.025em;overflow-wrap:anywhere}
-.onece-profile-display-name{margin:7px 0 0;color:#a8a0b2;font-size:12px}
+.onece-profile-display-name{margin:7px 0 0;color:var(--1ce-n-a8a0b2);font-size:12px}
 /* Public profile reuses the exact social glyphs shown in the editor. */
 /* Center link icons between the username and raised tabs without moving either. */
 .onece-profile-top .onece-social-links.is-compact{justify-content:center;margin-top:8px;max-width:100%;gap:9px}
-.onece-profile-top .onece-social-links.is-compact .onece-social-link{width:34px;height:34px;flex-basis:34px;background:#242226;border-color:#ffffff11;color:#bcb3c6}
-.onece-profile-top .onece-social-links.is-compact .onece-social-link:hover{background:#353038;color:#f8f5fa}
+.onece-profile-top .onece-social-links.is-compact .onece-social-link{width:34px;height:34px;flex-basis:34px;background:var(--1ce-n-242226);border-color:#ffffff11;color:var(--1ce-n-bcb3c6)}
+.onece-profile-top .onece-social-links.is-compact .onece-social-link:hover{background:var(--1ce-n-353038);color:var(--1ce-n-f8f5fa)}
 /* Profile link below the username: diagonal chain only, no pill/disc. */
 .onece-profile-top .onece-social-links.is-compact .onece-social-link.is-generic{
  display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;
- padding:0;border:0;background:transparent;box-shadow:none;color:#c7c0cf
+ padding:0;border:0;background:transparent;box-shadow:none;color:var(--1ce-n-c7c0cf)
 }
 .onece-profile-top .onece-social-links.is-compact .onece-social-link.is-generic:hover{
  border:0;background:transparent;box-shadow:none;color:#fff
 }
 
 .onece-profile-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
-.onece-profile-actions button{display:grid;place-items:center;width:27px;height:27px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#aaa2b4;cursor:pointer;transition:background .18s ease,color .18s ease}
+.onece-profile-actions button{display:grid;place-items:center;width:27px;height:27px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--1ce-n-aaa2b4);cursor:pointer;transition:background .18s ease,color .18s ease}
 .onece-profile-actions button:hover{background:#ffffff12;color:#fff}
-.onece-profile-actions button:focus-visible,.onece-profile-tabs button:focus-visible{outline:2px solid #a78bfa;outline-offset:3px}
+.onece-profile-actions button:focus-visible,.onece-profile-tabs button:focus-visible{outline:2px solid var(--1ce-accent);outline-offset:3px}
 .onece-profile-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;width:min(620px,100%);margin:-20px auto 0;border-bottom:1px solid #ffffff13}
-.onece-profile-tabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:12px 5px;border:0;background:transparent;color:#8f8998;font:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:color .18s ease}
+.onece-profile-tabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:12px 5px;border:0;background:transparent;color:var(--1ce-n-8f8998);font:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:color .18s ease}
 .onece-profile-tabs button svg{width:24px;height:24px;stroke-width:1.8}
-.onece-profile-tabs button:hover{color:#d6c5fa}
-.onece-profile-tabs button.is-active{color:#f8f6fc}
-.onece-profile-tabs button.is-active:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#f6f4fa;border-radius:2px}
+.onece-profile-tabs button:hover{color:var(--1ce-accent-d6c5fa)}
+.onece-profile-tabs button.is-active{color:var(--1ce-n-f8f6fc)}
+.onece-profile-tabs button.is-active:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--1ce-n-f6f4fa);border-radius:2px}
 .onece-profile-panel{width:min(520px,100%);min-height:340px;margin:0 auto;padding:70px 0 38px}
-.onece-profile-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:260px;text-align:center;color:#8f8998}
-.onece-profile-empty>svg{color:#8e7aab;stroke-width:1.4;margin-bottom:17px}
-.onece-profile-empty h2{margin:0 0 8px;color:#e4dfea;font-size:16px;font-weight:550}
+.onece-profile-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:260px;text-align:center;color:var(--1ce-n-8f8998)}
+.onece-profile-empty>svg{color:var(--1ce-accent-8e7aab);stroke-width:1.4;margin-bottom:17px}
+.onece-profile-empty h2{margin:0 0 8px;color:var(--1ce-n-e4dfea);font-size:16px;font-weight:550}
 .onece-profile-empty p{max-width:420px;margin:0;font-size:13px;line-height:1.7}
 @media(max-width:680px){.onece-public-profile{width:calc(100% - 32px)}.onece-profile-top{min-height:280px;padding:32px 0 34px}.onece-profile-tabs{margin:0 auto}.onece-profile-avatar{width:108px;height:108px;flex-basis:108px}.onece-profile-tabs button{font-size:11px;min-height:52px}.onece-profile-name h1{font-size:19px}.onece-profile-panel{padding-top:34px}}
 
-.onece-profile-status{text-align:center;color:#aaa2b4;font-size:13px;padding:28px 0}
+.onece-profile-status{text-align:center;color:var(--1ce-n-aaa2b4);font-size:13px;padding:28px 0}
 .onece-profile-panel-projects{width:100%}
 /* Same flex-wrap/card geometry as Home's .beat-pack-grid. No compact/large-count modes. */
 .onece-profile-projects{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:var(--onece-project-grid-gap);box-sizing:border-box;width:100%;max-width:var(--onece-project-grid-max-width);margin:0 auto;padding:8px 0 0}
 .onece-profile-project{box-sizing:border-box;flex:0 0 var(--onece-project-card-size);width:var(--onece-project-card-size);min-width:0;max-width:100%;margin:0;position:relative}
-.onece-profile-project-cover{width:100%;aspect-ratio:1;overflow:hidden;border-radius:var(--onece-project-cover-radius);background:#26212f;display:grid;place-items:center;color:#bfb0d3;font-size:44px}
+.onece-profile-project-cover{width:100%;aspect-ratio:1;overflow:hidden;border-radius:var(--onece-project-cover-radius);background:var(--1ce-n-26212f);display:grid;place-items:center;color:var(--1ce-n-bfb0d3);font-size:44px}
 .onece-profile-project-cover img{width:100%;height:100%;object-fit:cover}
 .onece-profile-project-info{display:flex;flex-direction:column;gap:5px;padding:10px 0 0 2px}
 .onece-profile-project-info strong{font-size:var(--onece-project-title-size);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.onece-profile-project-info span{font-size:12px;color:#938a9f}
+.onece-profile-project-info span{font-size:12px;color:var(--1ce-n-938a9f)}
 /* Legacy profile-only menu removed: both views use ProjectContextMenuV2. */
 
 .onece-profile-project-art{position:relative}
@@ -58,8 +58,8 @@
  transition:background .15s ease,transform .15s ease;
 }
 .onece-profile-project-art .v2-card-play.onece-profile-project-play svg{width:16px;height:16px}
-.onece-profile-project-art .v2-card-play.onece-profile-project-play:hover{background:#3a3a3a;transform:scale(1.04)}
-.onece-profile-project-art .v2-card-play.onece-profile-project-play:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
+.onece-profile-project-art .v2-card-play.onece-profile-project-play:hover{background:var(--1ce-n-3a3a3a);transform:scale(1.04)}
+.onece-profile-project-art .v2-card-play.onece-profile-project-play:focus-visible{outline:2px solid var(--1ce-accent-hover);outline-offset:3px}
 
 /* Match Home's two-card responsive wrapping and spacing at <=600px. */
 @media(max-width:600px){
@@ -78,31 +78,31 @@
 .onece-profile-copy-status{
  position:absolute;top:calc(100% + 8px);right:0;white-space:nowrap;
  padding:8px 12px;border:1px solid #ffffff20;border-radius:10px;
- background:#242328;color:#ede9f0;font-size:12px;box-shadow:0 6px 24px #0006;
+ background:var(--1ce-n-242328);color:var(--1ce-n-ede9f0);font-size:12px;box-shadow:0 6px 24px #0006;
 }
 .onece-profile-following-list{display:flex;flex-direction:column;gap:8px;padding-top:8px}
 .onece-profile-following-person{
  display:flex;align-items:center;gap:12px;width:100%;min-height:64px;
  padding:8px 12px;border:1px solid #ffffff0e;border-radius:13px;
- background:#ffffff06;color:#f6f4fa;text-align:left;font:inherit;cursor:pointer;
+ background:#ffffff06;color:var(--1ce-n-f6f4fa);text-align:left;font:inherit;cursor:pointer;
 }
 .onece-profile-following-person:hover{background:#ffffff0d}
-.onece-profile-following-person:focus-visible{outline:2px solid #a78bfa;outline-offset:3px}
-.onece-profile-following-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;overflow:hidden;background:#292331;color:#d5cbec;font-size:17px}
+.onece-profile-following-person:focus-visible{outline:2px solid var(--1ce-accent);outline-offset:3px}
+.onece-profile-following-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:50%;overflow:hidden;background:var(--1ce-n-292331);color:var(--1ce-n-d5cbec);font-size:17px}
 .onece-profile-following-avatar img{display:block;width:100%;height:100%;object-fit:cover}
 .onece-profile-following-identity{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
 .onece-profile-following-identity strong{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.onece-profile-following-identity small{font-size:12px;color:#938a9f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.onece-profile-following-person>svg{color:#9d96a8;flex:0 0 auto}
+.onece-profile-following-identity small{font-size:12px;color:var(--1ce-n-938a9f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.onece-profile-following-person>svg{color:var(--1ce-n-9d96a8);flex:0 0 auto}
 
 
 /* Track picker for an authorized public pack MP3 download (no new media route). */
 .onece-profile-download-overlay{z-index:1050}
 .onece-profile-download-dialog[data-glass-dialog]{max-height:min(75dvh,600px);overflow:hidden}
-.onece-profile-download-dialog>p{margin:12px 0;color:#a1a1a6;font-size:12px;line-height:1.6}
+.onece-profile-download-dialog>p{margin:12px 0;color:var(--1ce-text-muted);font-size:12px;line-height:1.6}
 .onece-profile-download-tracks{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:auto}
-.onece-profile-download-tracks button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 10px;border:0;border-radius:10px;background:#ffffff06;color:#f4f4f5;font:inherit;text-align:left;cursor:pointer}
+.onece-profile-download-tracks button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 10px;border:0;border-radius:10px;background:#ffffff06;color:var(--1ce-n-f4f4f5);font:inherit;text-align:left;cursor:pointer}
 .onece-profile-download-tracks button:hover:not(:disabled){background:#ffffff13}
 .onece-profile-download-tracks button:disabled{opacity:.5;cursor:wait}
 .onece-profile-download-tracks button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.onece-profile-download-error{color:#ff9eab!important}
+.onece-profile-download-error{color:var(--1ce-danger-ff9eab)!important}

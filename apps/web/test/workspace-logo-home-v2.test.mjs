@@ -7,7 +7,7 @@ const profile=read('public-profile-v2.tsx');
 
 test('1CE workspace logo is an accessible client-side Home action without full-page navigation',()=>{
  assert.match(workspace,/<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick=\{\(\)=>onNavigate\('library'\)\}>/);
- assert.match(workspace,/<img src="\/1ce-logo\.png" alt="1CE"\/>/);
+ assert.match(workspace,/<img src=\{logoSrc\} alt="1CE"\/>/);
  assert.match(workspace,/next==='library'\?'\/app\/library'/);
  assert.match(workspace,/\.onece-workspace-logo-home:focus-visible/);
  assert.doesNotMatch(workspace,/window\.location\.(?:assign|href|replace)\(['"]\/app\/library/);

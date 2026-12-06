@@ -23,6 +23,7 @@ import {ensureT123Schema} from './t123-schema.js';
 import {handleUploadPortal} from './upload-portal.js';
 import {ensureT133Schema} from './t133-schema.js';
 import {handleBetaInvites,betaEmailAllowedV2,betaRevokedV2} from './beta-invites.js';
+import {handleThemePreferences} from './theme-preferences.js';
 import { handleProfileFollows } from './profile-follows.js';
 import { handleProfileIdentity } from './profile-identity.js';
 import {parseGoogleAccessToken,parseVerifiedGoogleUser,type VerifiedGoogleV2} from './google-identity.js';
@@ -127,6 +128,7 @@ const server=createServer(async(req,res)=>{
   // they must exist before any /api route runs; memoized after the first call.
   if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);await ensureT133Schema(pool);}
   if(await handleBetaInvites(req,res,pathname,pool,currentUser,{webOrigin:origin}))return;
+  if(await handleThemePreferences(req,res,pathname,pool,currentUser))return;
   if(await handlePublishing(req,res,pathname,pool,currentUser))return;
   if(await handleProfileIdentity(req,res,pathname,pool,currentUser))return;
   if(await handleProfileFollows(req,res,pathname,pool,currentUser))return;

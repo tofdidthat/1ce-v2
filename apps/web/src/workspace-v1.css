@@ -1,5 +1,5 @@
 /* Lower player layout is styled once in library-items-v2.css and shared across pages. */
-.onece-workspace-shell{min-height:100vh;background:#09080e;color:#f5f3ff}
+.onece-workspace-shell{min-height:100vh;background:var(--1ce-background);color:var(--1ce-text)}
 :is(.onece-workspace-header, .v2-pack-copy-link) .library-settings {
   box-sizing: border-box;
   display: flex;
@@ -13,30 +13,30 @@
   border: 1px solid #ffffff0b;
   border-radius: 15px;
   background: #ffffff09;
-  color: #aaa1b6;
+  color: var(--1ce-n-aaa1b6);
   cursor: pointer;
   transition: background 160ms ease, color 160ms ease;
 }
-:is(.onece-workspace-header, .v2-pack-copy-link) .library-settings:hover:not(:disabled) { background: #ffffff13; color: #f5f3ff; }
-:is(.onece-workspace-header, .v2-pack-copy-link) .library-settings:focus-visible { outline: 2px solid #a78bfa; outline-offset: 4px; }
+:is(.onece-workspace-header, .v2-pack-copy-link) .library-settings:hover:not(:disabled) { background: #ffffff13; color: var(--1ce-text); }
+:is(.onece-workspace-header, .v2-pack-copy-link) .library-settings:focus-visible { outline: 2px solid var(--1ce-accent); outline-offset: 4px; }
 :is(.onece-workspace-header, .v2-pack-copy-link) .library-settings:disabled { opacity: .35; cursor: default; }
 :is(.onece-workspace-header, .v2-pack-copy-link) .library-settings svg { display: block; width: 22px; height: 22px; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   :is(.onece-workspace-header, .v2-pack-copy-link) .library-settings { transition: none; }
 }
 .onece-v2-workspace-main{min-height:100vh;padding-top:80px;padding-bottom:130px}
-.onece-v2-workspace-main .beat-profile.library-page{padding:28px 24px 130px;background:#09080e;min-height:calc(100vh - 80px)}
+.onece-v2-workspace-main .beat-profile.library-page{padding:28px 24px 130px;background:var(--1ce-background);min-height:calc(100vh - 80px)}
 .onece-v2-library .beat-profile-content,.onece-v2-library .library-items{width:100%;max-width:1320px;margin:0 auto}
 .onece-v2-library .beat-tabs{display:flex;border-bottom:1px solid #ffffff0a;margin-bottom:40px;gap:20px}
-.onece-v2-library .beat-tabs button{flex:1;display:flex;justify-content:center;padding:15px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#81778d;font-size:12px}
-.onece-v2-library .beat-tabs button[aria-selected=true]{border-color:#8b5cf6;color:#c4b5fd}
-.onece-v2-library .library-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:310px;color:#8d849e}
-.onece-v2-library .library-empty svg{width:44px;height:44px;color:#837294}
-.onece-v2-library .library-empty h2{margin:0;color:#f5f3ff;font-size:20px;font-weight:600}
-.onece-v2-library .library-add-audio{padding:12px 22px;border:1px solid #ffffff1a;border-radius:12px;background:#ffffff0b;color:#f5f3ff;cursor:pointer;font-size:13px}
-.onece-workspace-placeholder{max-width:960px;margin:45px auto;padding:30px 24px;color:#b5acc5}
+.onece-v2-library .beat-tabs button{flex:1;display:flex;justify-content:center;padding:15px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--1ce-n-81778d);font-size:12px}
+.onece-v2-library .beat-tabs button[aria-selected=true]{border-color:var(--1ce-focus);color:var(--1ce-accent-hover)}
+.onece-v2-library .library-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:310px;color:var(--1ce-n-8d849e)}
+.onece-v2-library .library-empty svg{width:44px;height:44px;color:var(--1ce-n-837294)}
+.onece-v2-library .library-empty h2{margin:0;color:var(--1ce-text);font-size:20px;font-weight:600}
+.onece-v2-library .library-add-audio{padding:12px 22px;border:1px solid var(--1ce-border);border-radius:12px;background:#ffffff0b;color:var(--1ce-text);cursor:pointer;font-size:13px}
+.onece-workspace-placeholder{max-width:960px;margin:45px auto;padding:30px 24px;color:var(--1ce-n-b5acc5)}
 .onece-workspace-placeholder h1{font-size:24px;color:#fff}
-.onece-workspace-placeholder input[type=file]{display:block;max-width:100%;margin:24px 0;padding:15px;background:#18141f;border:1px solid #ffffff22;border-radius:12px;color:#f5f3ff}
+.onece-workspace-placeholder input[type=file]{display:block;max-width:100%;margin:24px 0;padding:15px;background:var(--1ce-n-18141f);border:1px solid #ffffff22;border-radius:12px;color:var(--1ce-text)}
 @media(max-width:600px){.onece-v2-workspace-main{padding-top:76px}.onece-v2-workspace-main .beat-profile.library-page{padding:20px 16px 110px}}
 
 /* Remove the outlined empty-state container; retain its contents and layout. */

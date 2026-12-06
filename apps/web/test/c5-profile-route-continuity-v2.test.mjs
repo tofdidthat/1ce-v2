@@ -15,7 +15,7 @@ test('all /app routes and /u profiles reuse one route component, no route-level 
  assert.match(main,/function WorkspaceRoute\(\)/);
  assert.match(main,/useLocation\(\)/);
  assert.match(main,/const publicProfile=location\.pathname\.startsWith\('\/u\/'\)/);
- assert.match(main,/return <WorkspaceV2 user=\{session\.viewer\} profileId=\{publicProfile\?id:undefined\}\/>/);
+ assert.match(main,/return <WorkspaceV2 user=\{session\.viewer\} profileId=\{publicProfile\?id:undefined\} initialTheme=\{session\.theme\}\/>/);
  assert.doesNotMatch(main,/function PublicUserPage\(/);
  assert.doesNotMatch(main,/function ProtectedLibrary\(/);
 });

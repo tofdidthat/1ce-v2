@@ -201,8 +201,8 @@ test('T092 pack disc inherits its dominant hue from each authorized loaded cover
  assert.match(covers,/sleeve.style.setProperty\('--v2-pack-disc-color',color\)/);
  assert.match(covers,/onLoad=\{onCoverLoad\}/);
  assert.match(covers,/const src=useProjectCoverUrlV2\(ownerId,fileId\)/);
- assert.match(tokens,/background:var\(--v2-pack-disc-color,#514c59\)/);
- assert.match(tokens,/color-mix\(in srgb,var\(--v2-pack-disc-color,#514c59\)/);
+ assert.match(tokens,/background:var\(--v2-pack-disc-color,var\(--1ce-disc-fallback\)\)/);
+ assert.match(tokens,/color-mix\(in srgb,var\(--v2-pack-disc-color,var\(--1ce-disc-fallback\)\)/);
  assert.doesNotMatch(tokens,/#d6d3c9|#b9beb6|#6f7b77/);
  // No additional cover network request and no persistent palette cache.
  assert.doesNotMatch(covers,/fetch\(.*dominantPackCoverColorV2/);

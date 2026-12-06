@@ -32,7 +32,7 @@ test('profile and all desktop workspaces use the approved shared HeaderV2 placem
  assert.match(workspace,/max\(16px, env\(safe-area-inset-left\)\)/);
  assert.match(workspace,/transform: translateY\(6px\)/);
  assert.match(workspace,/transform: translateY\(4px\)/);
- assert.match(workspaceCss,/:is\(\.onece-workspace-header, \.v2-pack-copy-link\) \.library-settings \{[^}]*width: 44px;[^}]*height: 44px;[^}]*background: #ffffff09;[^}]*color: #aaa1b6;/);
+ assert.match(workspaceCss,/:is\(\.onece-workspace-header, \.v2-pack-copy-link\) \.library-settings \{[^}]*width: 44px;[^}]*height: 44px;[^}]*background: #ffffff09;[^}]*color: var\(--1ce-n-aaa1b6\);/);
  // Approved desktop alignment is defined once in HeaderV2 (including the
  // profile header), with the old mobile breakpoint unchanged.
  assert.match(workspace,/@media \(min-width: 681px\) \{/);

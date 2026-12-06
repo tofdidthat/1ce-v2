@@ -1,6 +1,6 @@
 // Ported from v1 src/workspace/WorkspaceShell.jsx and src/playback.jsx.
 // Deliberately isolated from all v1 services, storage keys and databases.
-import React,{useEffect,useState,useRef} from 'react';
+import React,{useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {House} from 'lucide-react';
 import {ChevronLeft} from 'lucide-react';
 import {useNavigate,useLocation} from 'react-router-dom';
@@ -18,6 +18,7 @@ import {ProjectMergeDragProviderV2} from './project-merge-drag-v2';
 import AccountSettingsV2 from './account-settings-v2';
 import {profilePictureV2} from './profile-picture-v2';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
+import {applyThemeV2,clearThemeV2,normalizeThemeV2,storeThemeV2,themeLogoV2,type ThemeIdV2} from './theme-v2';
 type WorkspaceView='library'|'discover'|'upload'|'account'|'edit-profile'|'profile';
 function HomeMark() {
   // Home navigation uses a house. The Catalog tab retains its own 3-stroke glyph.
@@ -174,7 +175,7 @@ function CompactWorkspaceNav({ view, disabled, onNavigate }:{view:WorkspaceView;
 }
 
 
-function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;user:AccountUserV2|null;onNavigate:(next:WorkspaceView)=>void;showBack:boolean;onBack:()=>void}){
+function HeaderV2({view,user,onNavigate,showBack,onBack,logoSrc}:{view:WorkspaceView;user:AccountUserV2|null;onNavigate:(next:WorkspaceView)=>void;showBack:boolean;onBack:()=>void;logoSrc:string}){
  const picture=profilePictureV2(user);
  return <>
  <style>{`.onece-workspace-header {
@@ -197,13 +198,13 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: rgba(9, 8, 14, .94);
+  background: color-mix(in srgb, var(--1ce-background) 94%, transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 20px), rgba(0, 0, 0, .85) calc(100% - 14px), rgba(0, 0, 0, .3) calc(100% - 7px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 20px), rgba(0, 0, 0, .85) calc(100% - 14px), rgba(0, 0, 0, .3) calc(100% - 7px), transparent 100%);
 }
 @supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
   .onece-workspace-header::before {
-    background: linear-gradient(to bottom, rgba(9, 8, 14, .92) 0%, rgba(9, 8, 14, .82) calc(100% - 20px));
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--1ce-background) 92%, transparent) 0%, color-mix(in srgb, var(--1ce-background) 82%, transparent) calc(100% - 20px));
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
   }
@@ -211,9 +212,9 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
 .onece-workspace-brand { display: flex; align-items: center; gap: 14px; width: auto; height: 48px; min-width: 0; flex: 0 1 auto; transform: translateY(6px); }
 .onece-workspace-brand img { display: block; width: 120px; height: 44px; max-width: 100%; object-fit: contain; object-position: left center; }
 .onece-workspace-logo-home { display: flex; align-items: center; justify-content: flex-start; width: 120px; max-width: min(120px, 30vw); height: 48px; padding: 0; margin: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
-.onece-workspace-logo-home:focus-visible { outline: 2px solid #a78bfa; outline-offset: 4px; border-radius: 4px; }
+.onece-workspace-logo-home:focus-visible { outline: 2px solid var(--1ce-accent); outline-offset: 4px; border-radius: 4px; }
 .onece-workspace-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 12px; height: 48px; transform: translateY(6px); }
- .onece-workspace-header .onece-workspace-back { color:#e0dce8; }
+ .onece-workspace-header .onece-workspace-back { color:var(--1ce-text-1); }
  .onece-workspace-header .onece-workspace-back svg { width:19px;height:19px; }
 .onece-workspace-header .library-profile-trigger > img { display: block; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
 .onece-compact-nav { position: relative; flex: 0 0 44px; width: 44px; height: 44px; }
@@ -242,7 +243,7 @@ function HeaderV2({view,user,onNavigate,showBack,onBack}:{view:WorkspaceView;use
 }
 `}</style>
  {view==='profile'?null:<header className="onece-workspace-header" aria-label="Workspace header">
- <div className="onece-workspace-brand">{view==='edit-profile'&&showBack&&<button type="button" className="library-settings onece-workspace-back" aria-label="Go back" title="Back" onClick={onBack}><ChevronLeft aria-hidden="true"/></button>}<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick={()=>onNavigate('library')}><img src="/1ce-logo.png" alt="1CE"/></button></div>
+ <div className="onece-workspace-brand">{view==='edit-profile'&&showBack&&<button type="button" className="library-settings onece-workspace-back" aria-label="Go back" title="Back" onClick={onBack}><ChevronLeft aria-hidden="true"/></button>}<button type="button" className="onece-workspace-logo-home" aria-label="Go to Home" title="Home" onClick={()=>onNavigate('library')}><img src={logoSrc} alt="1CE"/></button></div>
  <div className="onece-workspace-actions">
  {/* T125: the original top bar; the bell is its only addition, next to Profile. */}
  <NotificationsBellV2 userId={user?.id} onNavigate={()=>onNavigate('library')}/>
@@ -260,10 +261,40 @@ function EmptyLibrary({onUpload}:{onUpload:()=>void}){
   </div>
  </section>;
 }
-export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;profileId?:string}){
+export default function WorkspaceV2({user,profileId,initialTheme}:{user:AccountUserV2|null;profileId?:string;initialTheme:ThemeIdV2}){
  const navigate=useNavigate();const location=useLocation();
  const [account,setAccount]=useState<AccountUserV2|null>(user);
  useEffect(()=>setAccount(user),[user?.id]);
+ // T134: WorkspaceRoute already resolved the saved theme (server, then the
+ // per-account browser copy), so the app never paints the wrong theme first.
+ const [theme,setTheme]=useState<ThemeIdV2>(initialTheme);
+ const [themeSaving,setThemeSaving]=useState(false);
+ const [themeError,setThemeError]=useState('');
+ useLayoutEffect(()=>{
+  if(account?.id)applyThemeV2(theme);else clearThemeV2();
+  return()=>clearThemeV2();
+ },[account?.id,theme]);
+ const chooseTheme=async(next:ThemeIdV2)=>{
+  const id=account?.id;
+  if(!id||themeSaving)return;
+  const previous=theme;
+  const selected=normalizeThemeV2(next);
+  setTheme(selected);storeThemeV2(id,selected);setThemeError('');setThemeSaving(true);
+  try{
+   const api=import.meta.env.VITE_API_URL;
+   if(!api)throw Error('API is not configured.');
+   const response=await fetch(api+'/api/theme',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'include',cache:'no-store',body:JSON.stringify({theme:selected})});
+   const data:unknown=await response.json().catch(()=>null);
+   if(!response.ok)throw Error(typeof (data as {error?:unknown}|null)?.error==='string'?(data as {error:string}).error:'Unable to save your theme.');
+   const saved=normalizeThemeV2((data as {theme?:unknown}|null)?.theme);
+   setTheme(saved);storeThemeV2(id,saved);
+  }catch(error){
+   setTheme(previous);storeThemeV2(id,previous);
+   setThemeError(error instanceof Error?error.message:'Unable to save your theme.');
+  }finally{setThemeSaving(false);}
+ };
+ const previewTheme=(next:ThemeIdV2)=>applyThemeV2(next);
+ const endThemePreview=()=>applyThemeV2(theme);
  // Revalidate identity when another tab updates the avatar/username, or
  // after returning from a different browser window. Never overwrite a
  // different signed-in account during an in-flight request.
@@ -343,7 +374,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
  const packDetailVisible=(view==='library'&&homePackVisible)||(view==='profile'&&profilePackVisible);
  return <ProjectCoverCacheProviderV2 viewerId={Number(account?.id)||null}><ProjectFlagsProviderV2 viewerId={Number(account?.id)||null}><ProjectMergeDragProviderV2 viewerId={account?.id}><div className={'onece-workspace-shell'+(view==='library'&&!homePackVisible?' onece-library-view':'')+(packDetailVisible?' onece-pack-scroll-contained':'')+(packDetailVisible&&playerVisible?' onece-pack-player-visible':'')}>
  <style>{`.onece-library-inactive{position:static!important;padding:0!important;margin:0!important;min-height:0!important;height:0!important;overflow:visible!important}.onece-library-inactive>.beat-profile-content{display:none!important}`}</style>
- {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack}/>}
+ {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack} logoSrc={themeLogoV2(theme)}/>}
  {packDetailVisible&&<div className="v2-pack-header-surface" aria-hidden="true"/>}
  <main className="onece-v2-workspace-main">
  <LibraryItemsV2 active={view==='library'} packImport={ownedImport} playRequest={playRequest} queueRequest={queueRequest} openRequest={openRequest} profileRouteKey={view==='profile'?(profileId||'own'):null} onProfilePackVisibility={setProfilePackVisible} onHomePackVisibility={setHomePackVisible} userId={account?.id} viewerName={account?.username?'@'+account.username:account?.name||undefined} onUpload={()=>onNavigate('upload')} onPlayerVisibility={setPlayerVisible} onPlaybackChange={setPlayback}/>
@@ -368,7 +399,7 @@ export default function WorkspaceV2({user,profileId}:{user:AccountUserV2|null;pr
   if(open)navigate('/app/library',{replace:true});
  }}/>}
  {view==='library'||view==='profile'||view==='discover'||view==='upload'?null:
- view==='account'&&account?<AccountSettingsV2 user={account} onUserChange={setAccount} onViewProfile={()=>onNavigate('profile')} onLogout={logout}/>:
+ view==='account'&&account?<AccountSettingsV2 user={account} onUserChange={setAccount} onViewProfile={()=>onNavigate('profile')} onLogout={logout} theme={theme} themeSaving={themeSaving} themeError={themeError} onThemeChange={chooseTheme} onThemePreview={previewTheme} onThemePreviewEnd={endThemePreview}/>:
 view==='edit-profile'?<section className="onece-workspace-placeholder"><h1>Edit Profile</h1><p>Profile editing is not yet available in v2.</p></section>:
  <section className="onece-workspace-placeholder"><h1>Settings</h1><p>Sign in to manage account settings.</p></section>}
  </main>

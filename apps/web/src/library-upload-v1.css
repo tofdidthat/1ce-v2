@@ -10,14 +10,14 @@
   padding: 32px;
   border: 1px solid #ffffff0b;
   border-radius: 28px;
-  background: #100f16;
+  background: var(--1ce-n-100f16);
   box-shadow: 0 24px 70px #0006;
   box-sizing: border-box;
 }
 
 .library-upload-heading h1 {
   margin: 0;
-  color: #f5f3ff;
+  color: var(--1ce-text);
   font-size: 28px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -25,7 +25,7 @@
 
 .library-upload-heading p {
   margin: 8px 0 0;
-  color: #aaa3b8;
+  color: var(--1ce-n-aaa3b8);
   font-size: 13px;
 }
 
@@ -50,7 +50,7 @@
   padding: 0;
   border: 1px dashed #ffffff1f;
   border-radius: 24px;
-  background: #14121b;
+  background: var(--1ce-n-14121b);
   overflow: hidden;
   cursor: pointer;
   transition: border-color 160ms ease, background 160ms ease;
@@ -58,8 +58,8 @@
 
 .upload-cover-drop:hover,
 .upload-cover-drop.is-dragging {
-  border-color: #a78bfa66;
-  background: #171522;
+  border-color: color-mix(in srgb,var(--1ce-accent) 40%,transparent);
+  background: var(--1ce-n-171522);
 }
 
 .upload-cover-drop img {
@@ -74,7 +74,7 @@
   place-items: center;
   width: 100%;
   height: 100%;
-  color: #8e8799;
+  color: var(--1ce-n-8e8799);
   font-size: 14px;
 }
 
@@ -88,8 +88,8 @@
   padding: 28px 20px;
   border: 1px dashed #ffffff1f;
   border-radius: 20px;
-  background: #14121b;
-  color: #f5f3ff;
+  background: var(--1ce-n-14121b);
+  color: var(--1ce-text);
   font: inherit;
   cursor: pointer;
   transition: border-color 160ms ease, background 160ms ease;
@@ -97,8 +97,8 @@
 
 .upload-audio-drop:hover,
 .upload-audio-drop.is-dragging {
-  border-color: #a78bfa66;
-  background: #171522;
+  border-color: color-mix(in srgb,var(--1ce-accent) 40%,transparent);
+  background: var(--1ce-n-171522);
 }
 
 .upload-audio-drop strong {
@@ -107,7 +107,7 @@
 }
 
 .upload-audio-drop span {
-  color: #aaa3b8;
+  color: var(--1ce-n-aaa3b8);
   font-size: 12px;
   text-align: center;
 }
@@ -129,18 +129,18 @@
   padding: 12px 14px;
   border: 1px solid #ffffff0b;
   border-radius: 14px;
-  background: #14121b;
+  background: var(--1ce-n-14121b);
 }
 
 .upload-file-list strong {
   display: block;
-  color: #f5f3ff;
+  color: var(--1ce-text);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
 .upload-file-list span {
-  color: #8e8799;
+  color: var(--1ce-n-8e8799);
   font-size: 11px;
 }
 
@@ -150,7 +150,7 @@
   border: 1px solid #ffffff12;
   border-radius: 999px;
   background: transparent;
-  color: #aaa1b6;
+  color: var(--1ce-n-aaa1b6);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
@@ -169,7 +169,7 @@
 }
 
 .upload-field span {
-  color: #aaa3b8;
+  color: var(--1ce-n-aaa3b8);
   font-size: 12px;
 }
 
@@ -179,15 +179,15 @@
   padding: 0 16px;
   border: 1px solid #ffffff12;
   border-radius: 14px;
-  background: #14121b;
-  color: #f5f3ff;
+  background: var(--1ce-n-14121b);
+  color: var(--1ce-text);
   font: inherit;
   font-size: 14px;
   box-sizing: border-box;
 }
 
 .upload-field input:focus {
-  outline: 2px solid #a78bfa;
+  outline: 2px solid var(--1ce-accent);
   outline-offset: 2px;
 }
 
@@ -204,7 +204,7 @@
   border: 1px solid #ffffff12;
   border-radius: 999px;
   background: transparent;
-  color: #ddd4f2;
+  color: var(--1ce-n-ddd4f2);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -224,33 +224,33 @@
   margin: 16px 0 0;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #2a1620;
-  color: #f2b0b7;
+  background: var(--1ce-n-2a1620);
+  color: var(--1ce-danger);
   font-size: 12px;
 }
 
 .upload-stage {
   margin: 16px 0 0;
-  color: #c4b5fd;
+  color: var(--1ce-accent-hover);
   font-size: 12px;
 }
 
 .upload-result {
   margin-top: 16px;
   padding: 14px 16px;
-  border: 1px solid #a78bfa33;
+  border: 1px solid color-mix(in srgb,var(--1ce-accent) 20%,transparent);
   border-radius: 14px;
-  background: #191427;
+  background: var(--1ce-n-191427);
 }
 
 .upload-result strong {
-  color: #f5f3ff;
+  color: var(--1ce-text);
   font-size: 13px;
 }
 
 .upload-result p {
   margin: 6px 0 0;
-  color: #f2b0b7;
+  color: var(--1ce-danger);
   font-size: 12px;
 }
 
@@ -269,8 +269,8 @@
   padding: 0 28px;
   border: 0;
   border-radius: 999px;
-  background: #f5f3ff;
-  color: #15101e;
+  background: var(--1ce-text);
+  color: var(--1ce-n-15101e);
   font: inherit;
   font-size: 13px;
   font-weight: 650;

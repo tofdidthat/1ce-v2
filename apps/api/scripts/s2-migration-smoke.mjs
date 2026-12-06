@@ -10,6 +10,7 @@ import {accountStorageQuota,GIB} from '../dist/storage-plans.js';
 import {acquireCompletionLease,failPendingWithLease,discardPendingWithLease,promoteReadyWithLease} from '../dist/upload-leases.js';
 import {moveProjectToTrash,purgeTrashMetadata,handleTrash} from '../dist/trash.js';
 import {resolvePlayableProject,resolveAuthorizedMediaFile} from '../dist/project-media.js';
+import {themeSchemaStatements} from '../dist/theme-preferences.js';
 
 const connectionString=process.env.S2_TEST_DATABASE_URL;
 if(!connectionString)throw new Error('S2_TEST_DATABASE_URL is required');
@@ -30,6 +31,7 @@ const sql=await migration('010_api_rate_limits.sql');
 const plansSql=await migration('011_storage_plans_completion_leases.sql');
 const t121Sql=await migration('027_t121_sharing_folders_versions.sql');
 const t123Sql=await migration('028_t123_upload_portals.sql');
+const themeSql=await migration('030_theme_preferences.sql');
 const pool=new pg.Pool({connectionString,max:8,connectionTimeoutMillis:5000});
 try{
  // Base schema is created ONLY in this disposable local PostgreSQL database.
@@ -53,6 +55,54 @@ try{
  // reads v2_portal_submissions for the "Submitted by" label.
  await pool.query(t123Sql);
  await pool.query(t123Sql);
+ // T134 themes: a deploy that runs the API before/without migration 030 must
+ // still get the CHECK from the runtime bootstrap, and the migration stays
+ // additive and re-runnable afterwards.
+ // Worst case: the column already exists (old runtime) without CHECK/default
+ // and holds a legacy value; the runtime must normalize it and add both.
+ await pool.query('ALTER TABLE account_users ADD COLUMN IF NOT EXISTS theme TEXT');
+ const legacyAccount=(await pool.query("INSERT INTO account_users(email,theme) VALUES('s2-theme-legacy@example.test','neon') RETURNING id")).rows[0].id;
+ for(const statement of themeSchemaStatements)await pool.query(statement);
+ for(const statement of themeSchemaStatements)await pool.query(statement);
+ if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[legacyAccount])).rows[0]?.theme!=='original')
+  throw Error('Runtime theme bootstrap kept an unapproved legacy value');
+ const themeColumn=await pool.query("SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='account_users' AND column_name='theme'");
+ if(themeColumn.rows[0]?.data_type!=='text')throw Error('Theme column missing');
+ const themeCheck=await pool.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname='account_users_theme_check' AND conrelid='account_users'::regclass");
+ if(!themeCheck.rows[0])throw Error('Runtime theme bootstrap did not install the CHECK');
+ const themeAccount=(await pool.query("INSERT INTO account_users(email) VALUES('s2-theme@example.test') RETURNING id")).rows[0].id;
+ if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[themeAccount])).rows[0]?.theme!=='original')
+  throw Error('Theme column default is not original');
+ await pool.query("UPDATE account_users SET theme='verde-limao' WHERE id=$1",[themeAccount]);
+ let themeRejected=false;
+ try{await pool.query("UPDATE account_users SET theme='neon' WHERE id=$1",[themeAccount]);}
+ catch(error){themeRejected=error.code==='23514';}
+ if(!themeRejected)throw Error('Theme CHECK accepted an unapproved id');
+ await pool.query(themeSql);
+ await pool.query(themeSql);
+ if((await pool.query("SELECT theme FROM account_users WHERE id=$1",[themeAccount])).rows[0]?.theme!=='verde-limao')
+  throw Error('Re-applying theme migration changed a valid saved theme');
+ // A failed runtime bootstrap (lock_timeout while another session holds the
+ // table) must leave its pooled connection usable, not in an aborted transaction.
+ await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');
+ const themeLocker=await pool.connect();
+ const themeClient=await pool.connect();
+ try{
+  await themeLocker.query('BEGIN');
+  await themeLocker.query('LOCK TABLE account_users IN ACCESS EXCLUSIVE MODE');
+  let lockFailed=false;
+  try{for(const statement of themeSchemaStatements)await themeClient.query(statement);}
+  catch(error){lockFailed=error.code==='55P03';}
+  if(!lockFailed)throw Error('Theme bootstrap did not hit lock_timeout under a held lock');
+  if((await themeClient.query('SELECT 1 AS ok')).rows[0]?.ok!==1)throw Error('Theme bootstrap failure left the connection unusable');
+  await themeLocker.query('ROLLBACK');
+  for(const statement of themeSchemaStatements)await themeClient.query(statement);
+  if(!(await themeClient.query("SELECT 1 FROM pg_constraint WHERE conname='account_users_theme_check'")).rowCount)
+   throw Error('Theme bootstrap did not restore the CHECK after the lock was released');
+ }finally{
+  themeLocker.release();
+  themeClient.release();
+ }
  const table=await pool.query("SELECT to_regclass('public.v2_api_rate_limits')::text AS name");
  if(table.rows[0]?.name!=='v2_api_rate_limits')throw Error('Throttle table missing');
  const index=await pool.query("SELECT to_regclass('public.v2_api_rate_limits_window_idx')::text AS name");
@@ -317,7 +367,7 @@ try{
  if((await pool.query('SELECT 1 FROM library_beat_versions WHERE beat_id=$1',[versionBeat])).rowCount)throw Error('Versions survived their beat');
  if((await pool.query('SELECT 1 FROM library_folder_items WHERE project_id=$1',[versionBeat])).rowCount)throw Error('Folder entry survived its beat');
  if((await pool.query('SELECT 1 FROM library_folders WHERE id=$1',[folder])).rowCount!==1)throw Error('Purge removed the folder itself');
- console.log('S2 isolated PostgreSQL migration: PASS (010+011+012+027+028, owner leases, Trash safe metadata purge and R2 outbox, link on/off, collaborators, versions, upload portals)');
+ console.log('S2 isolated PostgreSQL migration: PASS (010+011+012+027+028+030, owner leases, Trash safe metadata purge and R2 outbox, link on/off, collaborators, versions, upload portals, theme bootstrap parity)');
 
 }finally{
  await pool.end();

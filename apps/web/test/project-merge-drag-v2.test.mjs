@@ -23,7 +23,7 @@ test('T095 target artwork blurs with a muted gray Plus, never a border, label or
  const overlay=css.match(/\.v2-merge-card :is\(\.beat-pack-art,\.onece-profile-project-art\)>\.v2-merge-overlay\{([^}]*)\}/);
  assert.ok(overlay);
  assert.match(overlay[1],/backdrop-filter:blur\(7px\)/);
- assert.match(overlay[1],/color:#aaa6b1/);
+ assert.match(overlay[1],/color:var\(--1ce-n-aaa6b1\)/);
  assert.match(overlay[1],/pointer-events:none/);
  assert.doesNotMatch(overlay[1],/(?:^|;)\s*(?:border|outline|transform):|scale\(/);
  assert.match(css,/\.v2-merge-card \.v2-project-disc>\.v2-merge-overlay\{border-radius:50%\}/);

@@ -29,7 +29,7 @@
  content:"";position:absolute;z-index:1;pointer-events:none;
  top:50%;left:50%;transform:translate(-50%,-50%);
  width:32%;aspect-ratio:1;border-radius:50%;
- background:radial-gradient(circle,#141317 0 36%,#25242b 38% 68%,#101015 70% 100%);
+ background:radial-gradient(circle,var(--1ce-n-141317) 0 36%,var(--1ce-n-25242b) 38% 68%,var(--1ce-n-101015) 70% 100%);
  box-shadow:0 0 0 1px #0008;
 }
 /* The original 1CE disc fallback was a large transparent PNG, not a
@@ -72,11 +72,11 @@
    Every visual mark rotates together; the cover itself stays still. */
 .v2-pack-sleeve-vinyl{
  position:absolute;inset:0;display:block;overflow:hidden;border-radius:50%;
- background:var(--v2-pack-disc-color,#514c59);
+ background:var(--v2-pack-disc-color,var(--1ce-disc-fallback));
  background:radial-gradient(circle at 35% 30%,
-  color-mix(in srgb,var(--v2-pack-disc-color,#514c59) 82%,white) 0%,
-  var(--v2-pack-disc-color,#514c59) 55%,
-  color-mix(in srgb,var(--v2-pack-disc-color,#514c59) 78%,black) 100%);
+  color-mix(in srgb,var(--v2-pack-disc-color,var(--1ce-disc-fallback)) 82%,white) 0%,
+  var(--v2-pack-disc-color,var(--1ce-disc-fallback)) 55%,
+  color-mix(in srgb,var(--v2-pack-disc-color,var(--1ce-disc-fallback)) 78%,black) 100%);
  box-shadow:inset 0 0 0 1px #ffffff1b,0 3px 10px #0005;
  transform:rotate(0deg);transform-origin:center center;
  /* A real transparent spindle opening, shared with the small dock disc. */
@@ -158,8 +158,8 @@
 }
 
 /* T121: version badge next to the beat name, and the drop target for a new version. */
-.v2-version-badge{display:inline-flex;align-items:center;flex:0 0 auto;margin-left:6px;padding:1px 6px;border-radius:999px;border:1px solid #ffffff24;background:#ffffff10;color:#d9d3e6;font-size:10.5px;font-weight:600;line-height:1.5;letter-spacing:.02em;vertical-align:middle}
+.v2-version-badge{display:inline-flex;align-items:center;flex:0 0 auto;margin-left:6px;padding:1px 6px;border-radius:999px;border:1px solid #ffffff24;background:#ffffff10;color:var(--1ce-n-d9d3e6);font-size:10.5px;font-weight:600;line-height:1.5;letter-spacing:.02em;vertical-align:middle}
 .beat-pack-caption .v2-version-badge{margin-left:6px}
 .v2-library-card.v2-version-drop{position:relative}
-.v2-library-card.v2-version-drop .beat-pack-art{outline:2px dashed #a78bfa;outline-offset:6px}
-.v2-version-drop-hint{position:absolute;left:50%;top:calc(var(--onece-project-card-size) / 2);transform:translate(-50%,-50%);z-index:3;padding:6px 10px;border-radius:10px;background:#0b0a0ef0;color:#f4f1fa;font-size:12px;white-space:nowrap;pointer-events:none}.v2-submitted-badge{display:inline-block;max-width:100%;margin-top:5px;padding:1px 7px;border-radius:999px;border:1px solid #a78bfa40;background:#a78bfa14;color:#d8ccff;font-size:10.5px;font-weight:600;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
+.v2-library-card.v2-version-drop .beat-pack-art{outline:2px dashed var(--1ce-accent);outline-offset:6px}
+.v2-version-drop-hint{position:absolute;left:50%;top:calc(var(--onece-project-card-size) / 2);transform:translate(-50%,-50%);z-index:3;padding:6px 10px;border-radius:10px;background:#0b0a0ef0;color:var(--1ce-n-f4f1fa);font-size:12px;white-space:nowrap;pointer-events:none}.v2-submitted-badge{display:inline-block;max-width:100%;margin-top:5px;padding:1px 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--1ce-accent) 25%,transparent);background:color-mix(in srgb,var(--1ce-accent) 8%,transparent);color:var(--1ce-accent-d8ccff);font-size:10.5px;font-weight:600;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}

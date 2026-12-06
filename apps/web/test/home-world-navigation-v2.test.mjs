@@ -63,7 +63,7 @@ test('World has accessible independent For you and Following tabs and responsive
  assert.match(world,/event\.key==='ArrowRight'/);
  assert.match(worldCss,/\.onece-world-tabs button\.is-active::after/);
  assert.match(worldCss,/@media\(max-width:680px\)/);
- assert.match(worldCss,/#09080e|#a78bfa/);
+ assert.match(worldCss,/var\(--1ce-background\)|var\(--1ce-accent\)/);
 });
 test('Following uses current users real relationships; For you never invents posts',()=>{
  assert.match(world,/getProfileFollowsV2\(viewerId,controller\.signal\)/);
