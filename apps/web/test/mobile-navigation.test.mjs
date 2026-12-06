@@ -45,13 +45,13 @@ test('the T124 tabs and their stylesheet are gone; the phone pack page does not 
  assert.match(read('workspace-v1.css'),/@media\(max-width:760px\)\{[\s\S]*?\.onece-pack-scroll-contained>\.onece-v2-workspace-main\{\s*height:auto;min-height:100vh;padding-bottom:110px;overflow-x:clip;/);
 });
 
-test('Home keeps its search with the "/" shortcut and the folder chips with New folder',()=>{
+test('Home has no search, All chip or New folder; a folder chip toggles its filter',()=>{
  const library=read('library-items-v2.tsx');
- assert.match(library,/<div className="v2-home-search" role="search">/);
- assert.match(library,/if\(event\.key!=='\/'\|\|event\.metaKey/);
- assert.match(library,/homeSearch\.current\?\.focus\(\)/);
+ assert.doesNotMatch(library,/v2-home-search" role="search"|homeSearch|homeQuery/);
+ assert.doesNotMatch(library,/>All<\/button>/);
+ assert.doesNotMatch(library,/New folder<\/button>|createFolder|v2-folder-form/);
  assert.match(library,/<div className="v2-folder-strip" role="navigation" aria-label="Folders">/);
- assert.match(library,/>\+ New folder<\/button>/);
+ assert.match(library,/setActiveFolder\(current=>current===folder\.id\?null:folder\.id\)/);
  assert.match(library,/Receive files/);
  assert.match(read('world-v2.tsx'),/aria-label="Search World"/);
 });

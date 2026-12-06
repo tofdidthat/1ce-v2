@@ -944,10 +944,6 @@
 .v2-folder-chip-remove:hover{color:#ffb2b2;background:#ffffff0d}
 .v2-folder-new{min-height:28px;padding:0 11px;border:1px dashed #ffffff2e;border-radius:999px;background:transparent;color:#a9a3b1;font:inherit;font-size:11.5px;cursor:pointer}
 .v2-folder-new:hover{color:#f4f4f5;border-color:#ffffff52}
-.v2-folder-form{display:inline-flex;align-items:center;gap:4px}
-.v2-folder-form input{width:130px;height:28px;padding:0 9px;border:1px solid #ffffff24;border-radius:999px;background:#0c0c0e99;color:#f4f4f5;font:inherit;font-size:11.5px}
-.v2-folder-form button{height:28px;padding:0 9px;border:1px solid #ffffff1a;border-radius:999px;background:#ffffff12;color:#f4f4f5;font:inherit;font-size:11px;cursor:pointer}
-.v2-folder-form button:disabled{opacity:.45}
 
 /* The chosen CD template is the player cover when a beat has no image. */
 .v2-beat-template{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden}
@@ -988,15 +984,6 @@
 .v2-beat-comment-delete{flex:0 0 auto;display:inline-flex;padding:3px;border:0;border-radius:6px;background:transparent;color:#8f899e;cursor:pointer}
 .v2-beat-comment-delete:hover{color:#ffc4c4;background:#ff575715}
 @media(prefers-reduced-motion:reduce){.v2-beat-wave-spin{animation:none}.v2-beat-wave-marker:hover{transform:none}}
-/* T121: Home search (this library only). */
-.v2-home-search{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:min(420px,100%);height:42px;margin:0 0 14px;padding:0 8px 0 14px;border:1px solid #ffffff14;border-radius:999px;background:#ffffff08;color:#8d87a2}
-.v2-home-search:focus-within{border-color:#a78bfa80;background:#ffffff0c}
-.v2-home-search input{flex:1 1 auto;min-width:0;height:100%;padding:0;border:0;outline:none;background:transparent;color:#f5f3ff;font:inherit;font-size:13.5px}
-.v2-home-search input::placeholder{color:#8d87a2}
-.v2-home-search input::-webkit-search-cancel-button{display:none}
-.v2-home-search kbd{padding:1px 6px;border:1px solid #ffffff1a;border-radius:6px;color:#77737f;font:11px/1.5 inherit}
-.v2-home-search button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#bbb7cc;cursor:pointer}
-.v2-home-search button:hover{background:#ffffff12;color:#f5f3ff}
 .v2-home-search-empty{margin:18px 0}
-@media(max-width:600px){.v2-home-search{width:100%;height:40px}.v2-home-search kbd{display:none}}.v2-folder-receive{display:inline-flex;align-items:center;gap:6px;min-height:28px;margin-left:auto;padding:0 12px;border:1px solid #a78bfa55;border-radius:999px;background:#a78bfa1a;color:#e4dcff;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.v2-folder-receive{display:inline-flex;align-items:center;gap:6px;min-height:28px;margin-left:auto;padding:0 12px;border:1px solid #a78bfa55;border-radius:999px;background:#a78bfa1a;color:#e4dcff;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
 .v2-folder-receive:hover{background:#a78bfa2e}
