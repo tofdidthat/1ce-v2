@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {COVER_TEMPLATE_BASE_CSS_V2,COVER_TEMPLATE_HUB_LOGO_IDS_V2} from '../src/cover-templates-v2.ts';
+const libraryCss=readFileSync(new URL('../src/library-items-v2.css',import.meta.url),'utf8');
+
+test('T128 app-wide widget rules cannot move the template disc off its hole',()=>{
+ // The old player widget styles `.spin` and `.bar` globally; templates use both class names.
+ assert.match(libraryCss,/(^|\n)\.spin \{\s*width: 100%;\s*height: 100%;\s*\}/);
+ assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl .spin{width:auto;height:auto}'));
+ assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl .bar{margin:0}'));
+});
+
+test('T128 the hole is one dark circle without rings',()=>{
+ assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl .hole{background:#111114!important;box-shadow:0 0 0 1px #0008!important}'));
+ const crystal=COVER_TEMPLATE_BASE_CSS_V2.match(/\[data-tpl="boss-cd-cristal-giro"\]\) \.crystal\{background:([^}]*)\}/);
+ assert.ok(crystal);
+ assert.doesNotMatch(crystal[1],/#ffffff30 17\.5%/);
+ const acrylic=COVER_TEMPLATE_BASE_CSS_V2.match(/\[data-tpl="boss-pack-acrilico-brilho"\]\) \.crystal\{background:([^}]*)\}/);
+ assert.ok(acrylic);
+ assert.doesNotMatch(acrylic[1],/#ffffff30 17\.5%/);
+});
+
+test('T128 the centre logo is printed below the hole, not around it',()=>{
+ for(const id of ['boss-cd-anel-luz','boss-pack-mecanico-giro','boss-pack-mecanico','boss-pack-acrilico-brilho','edu-cd-glitch'])assert.ok(COVER_TEMPLATE_HUB_LOGO_IDS_V2.includes(id),id);
+ assert.match(COVER_TEMPLATE_BASE_CSS_V2,/\.cd :is\(\.logo,\.ch,\.sl\)\{translate:0 37%;scale:\.75\}/);
+ assert.doesNotMatch(COVER_TEMPLATE_BASE_CSS_V2,/translate:4\.39%/);
+});
