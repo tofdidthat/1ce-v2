@@ -7,7 +7,6 @@ const library=read('library-upload-v1.tsx');
 const editor=read('video-editor-v2.tsx');
 const draft=read('upload-draft-v2.ts');
 const css=read('video-editor-v2.css');
-const templates=read('cover-templates-v2.ts');
 
 test('T126 the editor opens without media: no inherited cover and no saved front or background',()=>{
  assert.doesNotMatch(upload,/initialCover/);
@@ -53,12 +52,6 @@ test('T126 the background moves by drag or sliders with the same offset in the e
  // The preview draws the whole media at the export size, so a moved background matches the PNG.
  assert.match(editor,/const backWidth=ratio\?112\*Math\.max\(1,16\/9\*ratio\):0/);
  assert.match(editor,/measureBack\(media\.videoWidth,media\.videoHeight\)/);
-});
-
-test('T126 hub logos sit on the CD hole and the crystal hub is closed',()=>{
- for(const id of ['boss-cd-anel-luz','boss-pack-mecanico-giro','boss-pack-mecanico'])assert.match(templates,new RegExp("'"+id+"'"));
- assert.match(templates,/\.cd>:is\(\.logo,\.ch\)\{translate:4\.39% -1\.76%\}/);
- assert.match(templates,/\[data-tpl="boss-cd-cristal-giro"\]\) \.hole\{box-shadow:/);
 });
 
 test('T126 backgroundShift clamps untrusted offsets',async()=>{

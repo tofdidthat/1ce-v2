@@ -7,10 +7,9 @@ export type CoverTemplateMetaV2=CoverTemplateCatalogEntryV2;
 export const COVER_TEMPLATE_LOGO_SRC_V2='/1ce-logo.png';
 
 /**
- * Templates whose 1CE logo sits on the centre of the disc. The logo's "C" is
- * not at the centre of the image (its ring is 4.39% left and 1.76% below it),
- * so the C and the disc hole looked like two holes, drifting apart while the
- * disc spins. Shifting the logo by that amount puts the C around the hole (T126).
+ * Templates whose 1CE logo sits on the centre of the disc. Over the hole, the
+ * logo's "C" draws a ring around it that reads as a second hole, so the logo is
+ * printed smaller, below the hole (T128).
  */
 export const COVER_TEMPLATE_HUB_LOGO_IDS_V2=[
  'boss-cd-anel-luz','boss-cd-fosco','boss-cd-vinil-giro','boss-cd-vinil-gravado',
@@ -33,11 +32,26 @@ export const COVER_TEMPLATE_BASE_CSS_V2=[
  '.v2-tpl.is-loading::before{content:"";position:absolute;left:calc(var(--v2tpl-bx)*1%);top:calc(var(--v2tpl-by)*1%);width:calc(var(--v2tpl-bw)*1%);height:calc(var(--v2tpl-bh)*1%);background:linear-gradient(150deg,hsl(var(--h) var(--s) calc(var(--l) + 12%)),hsl(var(--h) var(--s) var(--l)) 55%,hsl(var(--h) var(--s) calc(var(--l) - 10%)))}',
  '.v2-tpl.is-loading[data-kind="cd"]::before{border-radius:50%}',
  '.v2-tpl.is-loading[data-kind="pack-frame"]::before{border-radius:4cqw}',
- // `translate` composes with the templates' own transform animations (glitch, spin).
- '.v2-tpl:is('+COVER_TEMPLATE_HUB_LOGO_IDS_V2.map(id=>'[data-tpl="'+id+'"]').join(',')+') .cd>:is(.logo,.ch){translate:4.39% -1.76%}',
- // Crystal discs: the clear ring around the hole showed the picture behind it as
- // a second hole. Tint it like the rest of the disc.
- '.v2-tpl:is([data-tpl="boss-cd-cristal"],[data-tpl="boss-cd-cristal-giro"]) .hole{box-shadow:0 0 0 3cqw #2a2a30e6,0 0 0 3.4cqw #ffffff40!important}',
+ // T128: one hole per disc.
+ // The app's old player widget styles `.spin` (width/height 100%) and `.bar`
+ // (margins) globally. On a template that moved the spinning disc off its centre,
+ // so the disc's own cut-out showed as a second hole circling the real one.
+ '.v2-tpl .spin{width:auto;height:auto}',
+ '.v2-tpl .bar{margin:0}',
+ // The hole is a single dark circle: no lighter hub ring inside it and no rings around it.
+ '.v2-tpl .hole{background:#111114!important;box-shadow:0 0 0 1px #0008!important}',
+ // Crystal and acrylic discs: no concentric rings around the hole (their own
+ // first background layer); the sheen and the tint stay.
+ ...(()=>{
+  const sheen='conic-gradient(from 200deg,#ffffff10,#ffffff55 20deg,#ffffff10 40deg,#ffffff08 120deg,#9cc2f555 150deg,#f0b7ff66 165deg,#fff3a855 180deg,#9fd8c955 195deg,#ffffff10 215deg,#ffffff08 300deg,#ffffff40 330deg,#ffffff10 350deg)';
+  return [
+   '.v2-tpl:is([data-tpl="boss-cd-cristal"],[data-tpl="boss-cd-cristal-giro"]) .crystal{background:'+sheen+',radial-gradient(circle,#2a2a30cc,#16161acc)!important}',
+   '.v2-tpl:is([data-tpl="boss-pack-acrilico"],[data-tpl="boss-pack-acrilico-brilho"]) .crystal{background:'+sheen+',radial-gradient(circle at 35% 30%,hsl(var(--h) var(--s) calc(var(--l) + 12%)),hsl(var(--h) var(--s) calc(var(--l) - 4%)))!important}'
+  ];
+ })(),
+ // Logo below the hole. `translate`/`scale` compose with the templates' own
+ // transform animations (glitch, spin); the logo turns with the disc.
+ '.v2-tpl:is('+COVER_TEMPLATE_HUB_LOGO_IDS_V2.map(id=>'[data-tpl="'+id+'"]').join(',')+') .cd :is(.logo,.ch,.sl){translate:0 37%;scale:.75}',
  '@media (prefers-reduced-motion:reduce){.v2-tpl,.v2-tpl *{animation:none!important;transition:none!important}}'
 ].join('');
 
