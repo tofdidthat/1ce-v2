@@ -1,7 +1,7 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Search,Inbox} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Inbox} from 'lucide-react';
 import './library-items-v2.css';
 import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
 import PlayerDockV2 from './player-dock-v2';
@@ -41,7 +41,6 @@ type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
 /** Case- and accent-insensitive key for the Home search. */
-export const homeSearchKeyV2=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
@@ -100,10 +99,6 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [versionBeat,setVersionBeat]=useState<VersionBeatV2|null>(null);
  // Folder filter for the Home grid (chips at the top of Home).
  const [activeFolder,setActiveFolder]=useState<string|null>(null);
- const [homeQuery,setHomeQuery]=useState('');
- const homeSearch=useRef<HTMLInputElement|null>(null);
- const [folderForm,setFolderForm]=useState(false);
- const [folderName,setFolderName]=useState('');
  const [folderBusy,setFolderBusy]=useState(false);
  // A hidden, persistent Library must not retain another viewer's open metadata panels.
  useEffect(()=>{
@@ -111,7 +106,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   setOpenedPack(null);setOpenedTracks([]);setOpenedBeat(null);
   setContextBeat(null);setContextPack(null);setActionDialog(null);
   setEditProject(null);setShareProject(null);
-  setFolderPicker(null);setPortalFolder(null);setActiveFolder(null);setHomeQuery('');
+  setFolderPicker(null);setPortalFolder(null);setActiveFolder(null);
   setVersionBeat(null);
   detailRequest.current?.abort();setDetailOrigin(null);setDetailPending(false);setDetailError('');
   // Account switching must clear old private audio and queue state.
@@ -560,24 +555,12 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const standaloneBeats=visibleData.beats.filter(b=>b.library_visible!==false);
  const folders=visibleData.folders??[];
  const inFolder=(item:{folder_ids?:string[]})=>!activeFolder||Boolean(item.folder_ids?.includes(activeFolder));
- // Home search (T121): this library only — beats, packs and folders by name.
- const query=homeSearchKeyV2(homeQuery);
- const matches=(title:string)=>!query||homeSearchKeyV2(title).includes(query);
- const shownPacks=visibleData.packs.filter(item=>inFolder(item)&&matches(item.title));
- const shownBeats=standaloneBeats.filter(item=>inFolder(item)&&matches(item.title));
- const shownFolders=folders.filter(folder=>matches(folder.title)||folder.id===activeFolder);
+ // Home shows every item; a folder chip filters the grid and a second click on it shows everything again.
+ const shownPacks=visibleData.packs.filter(inFolder);
+ const shownBeats=standaloneBeats.filter(inFolder);
+ const shownFolders=folders;
  const activeFolderItem=activeFolder?folders.find(folder=>folder.id===activeFolder)??null:null;
  const folderSize=(folderId:string)=>[...visibleData.packs,...standaloneBeats].filter(item=>item.folder_ids?.includes(folderId)).length;
- useEffect(()=>{
-  if(!active)return;
-  const focus=(event:KeyboardEvent)=>{
-   const target=event.target as HTMLElement|null;
-   if(event.key!=='/'||event.metaKey||event.ctrlKey||event.altKey||target?.closest('input,textarea,select,[contenteditable=true]'))return;
-   event.preventDefault();homeSearch.current?.focus();
-  };
-  document.addEventListener('keydown',focus);
-  return()=>document.removeEventListener('keydown',focus);
- },[active]);
  // Warm the first standalone waveform while the user browses the Library.
  useEffect(()=>{const first=visibleData.beats.find(b=>b.library_visible!==false);if(first&&userId)void loadWaveform(first.audio_file_id,userId).catch(()=>{})},[data.beats,loadedViewerId,userId]);
  const empty=!standaloneBeats.length&&!visibleData.packs.length;
@@ -587,15 +570,6 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(payload.error||'Unable to update folder');
- };
- const createFolder=async(event:React.FormEvent)=>{
-  event.preventDefault();
-  const title=folderName.trim();
-  if(!title||folderBusy)return;
-  setFolderBusy(true);setActionError('');
-  try{await folderRequest('/api/library/folders','POST',{title});setFolderName('');setFolderForm(false);notifyV2DataChanged(['library'],userId);}
-  catch(error){setActionError(error instanceof Error?error.message:'Unable to create folder');}
-  finally{setFolderBusy(false);}
  };
  const deleteFolder=async(folder:{id:string;title:string})=>{
   if(folderBusy)return;
@@ -855,27 +829,15 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   {profilePackPage?(packDetail||profilePackMessage):openedPack&&detailOrigin==='home'?packDetail:loadedViewerId!==Number(userId)?(loading||!error?<p className="v2-library-status">Loading your Home…</p>:null):
    empty?<div className="library-empty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg><h2>Your Home is empty</h2><button type="button" className="library-add-audio" onClick={onUpload}>Add Audio</button></div>:
    <div className="v2-library-contents" ref={multi.grid} {...multi.handlers}>
-     <div className="v2-home-search" role="search">
-      <Search size={16} aria-hidden="true"/>
-      <input ref={homeSearch} type="search" aria-label="Search your beats, packs and folders" placeholder="Search your beats, packs and folders" maxLength={120}
-       value={homeQuery} onChange={event=>setHomeQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'&&homeQuery){event.stopPropagation();setHomeQuery('');}}}/>
-      {homeQuery?<button type="button" aria-label="Clear search" onClick={()=>{setHomeQuery('');homeSearch.current?.focus();}}><X size={15}/></button>:<kbd aria-hidden="true">/</kbd>}
-     </div>
-     <div className="v2-folder-strip" role="navigation" aria-label="Folders">
-      <button type="button" className={'v2-folder-chip'+(!activeFolder?' is-on':'')} aria-pressed={!activeFolder} onClick={()=>setActiveFolder(null)}>All</button>
+     {(shownFolders.length>0||activeFolderItem)&&<div className="v2-folder-strip" role="navigation" aria-label="Folders">
       {shownFolders.map(folder=><span className={'v2-folder-chip-wrap'+(activeFolder===folder.id?' is-on':'')} key={folder.id}>
-       <button type="button" className="v2-folder-chip" aria-pressed={activeFolder===folder.id} onClick={()=>setActiveFolder(folder.id)}>{folder.title}<small>{folderSize(folder.id)}</small></button>
+       <button type="button" className="v2-folder-chip" aria-pressed={activeFolder===folder.id} onClick={()=>setActiveFolder(current=>current===folder.id?null:folder.id)}>{folder.title}<small>{folderSize(folder.id)}</small></button>
        <button type="button" className="v2-folder-chip-remove" aria-label={'Delete folder '+folder.title} title="Delete folder" disabled={folderBusy} onClick={()=>void deleteFolder(folder)}>×</button>
       </span>)}
-      {folderForm?<form className="v2-folder-form" onSubmit={event=>void createFolder(event)}>
-       <input autoFocus aria-label="Folder name" maxLength={80} value={folderName} disabled={folderBusy} placeholder="Folder name" onChange={event=>setFolderName(event.target.value)}/>
-       <button type="submit" disabled={folderBusy||!folderName.trim()}>Create</button>
-       <button type="button" aria-label="Cancel new folder" onClick={()=>{setFolderForm(false);setFolderName('')}}>×</button>
-      </form>:<button type="button" className="v2-folder-new" onClick={()=>setFolderForm(true)}>+ New folder</button>}
       {activeFolderItem&&<button type="button" className="v2-folder-receive" onClick={()=>setPortalFolder({id:activeFolderItem.id,title:activeFolderItem.title})}><Inbox size={13} aria-hidden="true"/>Receive files</button>}
-     </div>
+     </div>}
     {multi.count>0&&<p className="v2-multi-count" role="status"><strong>{multi.count}</strong>{' '}<span>selected</span></p>}
-    {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{query?'Nothing in your library matches “'+homeQuery.trim()+'”.':'This folder is empty. Use “Add to folder” on a beat or pack, or “Receive files” to get files from other people.'}</p>}
+    {!shownPacks.length&&!shownBeats.length&&<p className="v2-library-status v2-home-search-empty" role="status">{'This folder is empty. Use “Add to folder” on a beat or pack, or “Receive files” to get files from other people.'}</p>}
     <div className="beat-pack-grid">
      {shownPacks.map((p,index)=><ProjectCardV2 key={'pack-'+p.id} variant="library" selected={multi.selected.has('pack:'+p.id)} className={multi.dropTarget==='pack:'+p.id?'v2-multi-drop-target':''} project={{...p,kind:'pack'}} ownerId={userId} tone={index%3} secondary={p.track_count+' beats'} mergeEnabled={Boolean(active&&userId)} playing={activePackId===p.id&&current?.owner_id===p.owner_id&&playing} packCurrent={activePackId===p.id&&current?.owner_id===p.owner_id}
        onContextMenu={e=>showPackMenu(e,p)} onOpen={()=>openPack(p)} onPlay={()=>playPack(p)}/>)}

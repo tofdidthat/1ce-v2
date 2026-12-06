@@ -25,14 +25,6 @@ test('the original header menu reaches every destination on phones too (T125: no
  assert.doesNotMatch(workspace,/MobileTabBarV2|SidebarV2|v2-topnav/);
 });
 
-test('Home search filters this library by name, without accents or case',async()=>{
- assert.match(library,/const shownPacks=visibleData\.packs\.filter\(item=>inFolder\(item\)&&matches\(item\.title\)\)/);
- assert.match(library,/aria-label="Search your beats, packs and folders"/);
- const key=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- assert.match(library,/export const homeSearchKeyV2=\(value:string\)=>value\.normalize\('NFD'\)\.replace\(\/\[\\u0300-\\u036f\]\/g,''\)\.toLowerCase\(\)\.trim\(\)/);
- assert.ok(key('Canção Noturna ').includes(key('cancao')));
-});
-
 test('Home folders filter the grid and can be managed from the strip',()=>{
  assert.match(library,/v2-folder-strip/);
  assert.match(library,/activeFolder/);
