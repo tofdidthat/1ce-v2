@@ -36,7 +36,8 @@
  --1ce-panel:#17151e;--1ce-panel-deep:#121018;--1ce-card:#211f24;
  --1ce-player-top:#302e35;--1ce-player-bottom:#25232b;
  --1ce-avatar-a:#44297f;--1ce-avatar-b:#231447;--1ce-avatar-c:#170c33;
- /* Neutral text and surface tiers (exact today shade until a theme is on). */
+ /* Semantic text and surface tiers, for hand-written rules. Converted shades
+    are pinned per hex below, so Original keeps the exact current color. */
  --1ce-text-1:#f6f4fa;
  --1ce-text-2:#e9e5ef;
  --1ce-text-3:#d6d3db;
@@ -52,7 +53,7 @@
  --1ce-surface-5:#343038;
  --1ce-surface-6:#444148;
  --1ce-surface-7:#4a4351;
- /* Saturated accent and danger shades pinned to their today hex. */
+ /* One variable per saturated shade, pinned to its today hex. */
  --1ce-accent-6d42b4:#6d42b4;
  --1ce-accent-8a5cff:#8a5cff;
  --1ce-accent-8e7aab:#8e7aab;
