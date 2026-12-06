@@ -13,6 +13,7 @@ import SharedPackPageV2 from './shared-pack-page-v2';
 import {fetchSharedLinkV2,withShareKeyV2,SharedLinkLockedErrorV2,type SharedLinkV2} from './shared-link-v2';
 import SharedUnlockV2 from './shared-unlock-v2';
 import UploadPortalPageV2 from './upload-portal-page-v2';
+import LandingPageV2 from './landing-v2';
 function UploadPortalRoute(){const {token}=useParams();return <UploadPortalPageV2 token={token}/>}
 
 function Header() { return <header className="site-header"><Link to="/" className="brand"><img src="/1ce-logo.png" alt="1CE" className="brand-logo"/></Link><nav><Link to="/">Home</Link><Link to="/login" className="button">Log in</Link></nav></header> }
@@ -37,7 +38,7 @@ function Landing() {
   return()=>controller.abort();
  },[]);
  if(enter)return <Navigate to="/app/library" replace/>;
- return <PublicPage><div className="empty-landing" aria-label="Landing content reserved for future design"/></PublicPage>;
+ return <LandingPageV2/>;
 }
 function Register() { return <PublicPage><section className="auth-card"><h1>Join the 1CE web beta</h1><p>Access is by invitation. If you have beta access, sign in with your approved Google account.</p><Link to="/login">Go to login</Link></section></PublicPage> }
 function WorkspaceRoute(){
