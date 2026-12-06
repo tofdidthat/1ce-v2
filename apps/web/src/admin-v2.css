@@ -1,0 +1,50 @@
+/* Owner-only admin (T133), in the dark app style. */
+.ad{min-height:100vh;background:#0b0a0f;color:#f4f4f6;font-family:Inter,ui-sans-serif,system-ui,"Segoe UI",Arial,sans-serif}
+.ad *{box-sizing:border-box}
+.ad-header{display:flex;align-items:center;justify-content:space-between;padding:22px max(24px,calc((100vw - 1100px)/2))}
+.ad-logo img{height:36px;width:auto;display:block}
+.ad-back{font-size:14px;color:#a8a6b3}
+.ad-back:hover{color:#fff}
+.ad-main{max-width:1100px;margin:0 auto;padding:10px 24px 80px}
+.ad-main h1{font-size:34px;letter-spacing:-.03em;margin:8px 0 22px}
+.ad-main h2{font-size:17px;margin:30px 0 12px;font-weight:700}
+.ad-main h2 span{color:#8b8997;font-weight:500;margin-left:6px}
+.ad-tabs{display:flex;gap:6px;border-bottom:1px solid #ffffff1a;margin-bottom:20px}
+.ad-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a8a6b3;font:inherit;font-weight:600;font-size:15px;padding:10px 14px;border-radius:0;cursor:pointer}
+.ad-tabs button[aria-selected="true"]{color:#fff;border-bottom-color:#c8ff2e}
+.ad-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.ad-filters button{display:inline-flex;align-items:center;gap:8px;background:#16151c;border:1px solid #ffffff1f;color:#d6d4de;font:inherit;font-size:13px;font-weight:600;padding:8px 13px;border-radius:999px;cursor:pointer}
+.ad-filters button span{background:#ffffff14;border-radius:999px;padding:1px 7px;font-size:12px}
+.ad-filters button.is-on{background:#c8ff2e;color:#0a0a0b;border-color:#c8ff2e}
+.ad-filters button.is-on span{background:#0a0a0b22}
+.ad-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ad-row{display:grid;grid-template-columns:minmax(200px,1.1fr) 2fr auto auto;gap:18px;align-items:center;background:#131219;border:1px solid #ffffff14;border-radius:14px;padding:16px 18px}
+.ad-account{grid-template-columns:minmax(220px,1.4fr) 1fr auto}
+.ad-who{display:grid;gap:3px;min-width:0}
+.ad-who b{font-size:15px}
+.ad-who span,.ad-who a{font-size:13px;color:#a8a6b3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ad-who a{color:#c4b5fd}
+.ad-about{margin:0;font-size:14px;line-height:1.45;color:#dedce6}
+.ad-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:#8b8997}
+.ad-badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#ffffff14;color:#e5e4ea}
+.ad-pending{background:#facc1526;color:#fde68a}
+.ad-approved,.ad-active{background:#c8ff2e26;color:#d9ff7a}
+.ad-declined,.ad-revoked{background:#ef444426;color:#fca5a5}
+.ad-admin{background:#a78bfa33;color:#ddd6fe}
+.ad-note{color:#a8a6b3}
+.ad-actions{display:flex;gap:8px;justify-content:flex-end}
+.ad-actions button,.ad-approval button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:700;padding:9px 14px;border-radius:999px;cursor:pointer;border:1px solid transparent}
+.ad-approve{background:#c8ff2e;color:#0a0a0b}
+.ad-decline{background:transparent;color:#fca5a5;border-color:#fca5a555!important}
+.ad-actions button:disabled{opacity:.5;cursor:wait}
+.ad-approval{display:grid;gap:10px;background:#16200a;border:1px solid #c8ff2e55;border-radius:14px;padding:16px 18px;margin-bottom:16px;font-size:14px;color:#e8f5c8}
+.ad-approval textarea{width:100%;font:inherit;font-size:14px;line-height:1.45;color:#fff;background:#0b0a0f;border:1px solid #ffffff26;border-radius:10px;padding:10px 12px;resize:vertical}
+.ad-approval-actions{display:flex;gap:8px}
+.ad-approval button{background:#c8ff2e;color:#0a0a0b}
+.ad-approval .ad-ghost{background:transparent;color:#e8f5c8;border-color:#ffffff33}
+.ad-error{color:#fca5a5;font-weight:600}
+.ad-empty{color:#8b8997;padding:30px 0}
+@media(max-width:800px){
+ .ad-row,.ad-account{grid-template-columns:1fr;gap:10px}
+ .ad-actions{justify-content:flex-start}
+}

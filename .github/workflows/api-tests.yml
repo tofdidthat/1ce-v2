@@ -95,6 +95,10 @@ jobs:
         env:
           S2_TEST_DATABASE_URL: postgresql://s2_ci:isolated-ci-only@127.0.0.1:5432/onece_s2_ci
         run: node apps/api/scripts/t129-account-isolation.mjs
+      - name: T133 beta invites and owner-only admin on a fresh disposable database
+        env:
+          S2_TEST_DATABASE_URL: postgresql://s2_ci:isolated-ci-only@127.0.0.1:5432/onece_s2_ci
+        run: node apps/api/scripts/t133-beta-invites.mjs
 
   s2-local-s3-syntax-preflight:
     runs-on: ubuntu-latest

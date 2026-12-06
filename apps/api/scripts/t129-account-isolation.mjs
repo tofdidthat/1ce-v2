@@ -45,7 +45,7 @@ for(const file of readdirSync(migrations).filter(name=>/^\d{3}_.*\.sql$/.test(na
 // The compiled API reads its configuration when imported.
 const WEB='https://web.t129.invalid';
 Object.assign(process.env,{
- DATABASE_URL:databaseUrl,WEB_ORIGIN:WEB,
+ DATABASE_URL:databaseUrl,WEB_ORIGIN:WEB,ADMIN_EMAILS:'a@t129.invalid',ADMIN_USER_IDS:'',
  GOOGLE_CLIENT_ID:'t129-client',GOOGLE_CLIENT_SECRET:'t129-client-secret-not-real',GOOGLE_REDIRECT_URI:'https://api.t129.invalid/auth/google/callback',
  R2_ACCOUNT_ID:'t129-fake-account',R2_ACCESS_KEY_ID:'t129-fake-key',R2_SECRET_ACCESS_KEY:'t129-fake-secret',R2_BUCKET_NAME:'t129-never-used'
 });
@@ -92,6 +92,8 @@ a.worldComment=String((await db.query(`INSERT INTO v2_project_comments(user_id,o
 await db.query(`INSERT INTO v2_folder_portals(folder_id,owner_id,active,max_file_mb,max_submission_mb) VALUES($1,$2,true,150,500)`,[a.folder,A.id]);
 await db.query('INSERT INTO v2_folder_portal_links(token_hash,folder_id,owner_id) VALUES($1,$2,$3)',[sha(randomBytes(32).toString('base64url')),a.folder,A.id]);
 await db.query("INSERT INTO v2_share_events(owner_id,kind,project_id,viewer_id,event) VALUES($1,'beat',$2,NULL,'open')",[A.id,a.beat]);
+// T133: A is the admin (ADMIN_EMAILS). A pending beta request carries the marker.
+a.invite=String((await db.query(`INSERT INTO v2_beta_invites(email,name,about) VALUES('guest@t129.invalid',$1,'I make beats') RETURNING id`,[secret.slice(0,40)])).rows[0].id);
 // Publishing: A's YouTube connection and a failed (retryable) target.
 await apiPool.query('SELECT 1');
 const listen=()=>new Promise((ok,fail)=>{apiServer.once('error',fail);apiServer.listen(0,'127.0.0.1',ok);});
@@ -125,7 +127,7 @@ for(const path of ['/api/library/files/beat/'+a.beat,'/api/library/beats/'+a.bea
  const out=await call(A,'GET',path);
  assert.equal(out.status,200,'A control '+path+' '+out.text);
 }
-for(const path of ['/api/library/files/items','/api/library/folders','/api/library/trash','/api/notifications']){
+for(const path of ['/api/library/files/items','/api/library/folders','/api/library/trash','/api/notifications','/api/admin/beta-requests']){
  const out=await call(A,'GET',path);
  assert.equal(out.status,200,path);assert.ok(out.text.includes(secret),'A sees own '+path);
 }
@@ -205,7 +207,12 @@ const attacks=[
  ['GET','/api/library/folders/'+a.folder+'/portal'],['PATCH','/api/library/folders/'+a.folder+'/portal',{active:false}],
  ['POST','/api/library/folders/'+a.folder+'/portal/links',{}],['DELETE','/api/library/folders/'+a.folder+'/portal/links'],
  // Publishing
- ['POST','/api/publishing/targets/'+a.target+'/retry',{}]
+ ['POST','/api/publishing/targets/'+a.target+'/retry',{}],
+ // T133 admin: only the owner named in ADMIN_EMAILS/ADMIN_USER_IDS; everyone else gets 404
+ ['GET','/api/admin/me',undefined,[404]],['GET','/api/admin/beta-requests',undefined,[404]],['GET','/api/admin/beta-requests?status=all',undefined,[404]],
+ ['POST','/api/admin/beta-requests/'+a.invite+'/approve',{},[404]],['POST','/api/admin/beta-requests/'+a.invite+'/decline',{},[404]],
+ ['GET','/api/admin/beta-accounts',undefined,[404]],
+ ['POST','/api/admin/beta-accounts/revoke',{email:'a@t129.invalid'},[404]],['POST','/api/admin/beta-accounts/restore',{email:'b@t129.invalid'},[404]]
 ];
 const failures=[];
 for(const [method,path,body,expected=denied] of attacks){
@@ -232,4 +239,4 @@ assert.equal((await call(A,'GET','/api/sharing/beat/'+a.beat)).status,200);
 
 apiServer.close();await apiPool.end();await db.end();
 if(failures.length){console.error('T129 isolation gaps:\n - '+failures.join('\n - '));process.exit(1);}
-console.log('T129 isolation ok: '+attacks.length+' cross-account attempts denied, 10 lists clean, no row of A changed');
+console.log('T129 isolation ok: '+attacks.length+' cross-account attempts denied (admin routes included), 10 lists clean, no row of A changed');

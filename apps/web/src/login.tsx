@@ -96,7 +96,7 @@ export function LoginPage(){
    <label className="v1-auth-field v1-auth-password"><span className="v1-auth-password-label"><span>Password</span><button type="button" onClick={()=>setNotice('Password reset will be available with v2 authentication.')}>Forgot password?</button></span><input type="password" required placeholder="Your password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
    <button className="v1-auth-submit" type="submit" disabled={loading}>{loading?'Signing in…':'Log in →'}</button>
   </form></>}
-  {notice&&<p role="status" className="v1-auth-notice">{notice}</p>}
+  {notice&&<p role="status" className="v1-auth-notice">{notice}{notice.includes('beta access')&&<> <Link to="/register">Request an invite</Link></>}</p>}
   <p className="v1-auth-signup">Don't have an account? <Link to="/register">Sign up</Link></p>
   <p className="v1-auth-agreement">By continuing, you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
   </section></main>

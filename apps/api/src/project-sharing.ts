@@ -9,6 +9,7 @@ import {promisify} from 'node:util';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {S3Client,GetObjectCommand} from '@aws-sdk/client-s3';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
+import {betaRequestNotificationsV2} from './beta-invites.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {ensureT121Schema} from './t121-schema.js';
 import {resolveAuthorizedMediaFile} from './project-media.js';
@@ -16,7 +17,7 @@ import {isR2ReadableBody} from './r2-body.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
-type AccountV2={id:number};
+type AccountV2={id:number;email?:string|null};
 type CurrentUserV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 type ResultV2={status:number;data:unknown};
 export type DownloadModeV2='all'|'none'|'custom';
@@ -389,7 +390,9 @@ export async function handleProjectSharing(req:IncomingMessage,res:ServerRespons
     AND (e.viewer_id IS NULL OR e.viewer_id<>$1)
     AND NOT EXISTS(SELECT 1 FROM v2_project_share_settings s WHERE s.owner_id=e.owner_id AND s.kind=e.kind AND s.project_id=e.project_id AND s.notify=false)
     ORDER BY e.created_at DESC LIMIT 40`,[owner]);
-   const items=q.rows.map(decodeEvent);
+   // The owner (admin) also sees new beta invite requests (T133); nobody else does.
+   const items=[...q.rows.map(decodeEvent),...await betaRequestNotificationsV2(pool,user)]
+    .sort((a,b)=>new Date(String(b.createdAt)).getTime()-new Date(String(a.createdAt)).getTime()).slice(0,40);
    const unread=seen?items.filter(item=>new Date(String(item.createdAt))>new Date(String(seen))).length:items.length;
    send(res,200,{unread,items});return true;
   }
