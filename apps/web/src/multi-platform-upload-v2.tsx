@@ -152,12 +152,11 @@ type Props={
  userId?:number;
  active:boolean;
  initialAudio:File|null;
- initialCover:File|null;
  initialTitle:string;
  onBack:()=>void;
 };
 
-export default function MultiPlatformUploadV2({userId,active,initialAudio,initialCover,initialTitle,onBack}:Props){
+export default function MultiPlatformUploadV2({userId,active,initialAudio,initialTitle,onBack}:Props){
  const [visual,setVisual]=useState<File|null>(null);
  const [video,setVideo]=useState<File|null>(null);
  const [audio,setAudio]=useState<File|null>(null);
@@ -172,7 +171,8 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  const visualInput=useRef<HTMLInputElement|null>(null);
  const audioInput=useRef<HTMLInputElement|null>(null);
  useEffect(()=>{if(initialTitle)setTitle(current=>current||initialTitle)},[initialTitle]);
- const image=video?null:(visual||initialCover);
+ // T126: only media chosen here; the Home upload cover and saved drafts never fill it.
+ const image=video?null:visual;
  const audioFile=audio||initialAudio;
  const [editor,setEditor]=useState<VideoEditorState>({font:'script',beatName:'',bpm:'',musicalKey:'',credit:'',start:0,length:defaultSegmentLength,layout:defaultLayout,background:defaultBackground});
  const [selectedElement,setSelectedElement]=useState<VideoElementId|null>(null);
@@ -250,16 +250,13 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  useEffect(()=>{
   setDraftReady(null);restoredAudio.current=null;
   if(!userId)return;
-  if(initialAudio||initialCover){setDraftReady(userId);return;}
+  if(initialAudio){setDraftReady(userId);return;}
   let alive=true;
   void loadUploadDraftV2(userId).then(draft=>{
    if(!alive)return;
    if(draft){
-    restoredAudio.current=draft.video&&draft.videoAudioMode==='original'?draft.video:draft.audio;
-    if(draft.video){setVideo(draft.video);setVideoAudioMode(draft.videoAudioMode);}
-    else if(draft.cover)setVisual(draft.cover);
+    restoredAudio.current=draft.audio;
     if(draft.audio)setAudio(draft.audio);
-    if(draft.background)setBackgroundFile(draft.background);
     setEditor(current=>({...current,...draft.editor,layout:{...defaultLayout,...draft.editor.layout},background:{...defaultBackground,...draft.editor.background}}));
    }
    setDraftReady(userId);
@@ -269,8 +266,8 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  },[userId]);
  useEffect(()=>{
   if(!userId||draftReady!==userId)return;
-  void saveUploadMediaV2(userId,{cover:image,video,audio:audioFile,background:backgroundFile});
- },[userId,draftReady,image,video,audioFile,backgroundFile]);
+  void saveUploadMediaV2(userId,{audio:audioFile});
+ },[userId,draftReady,audioFile]);
  useEffect(()=>{
   if(!userId||draftReady!==userId)return;
   const timer=setTimeout(()=>void saveUploadSettingsV2(userId,{editor,videoAudioMode}),400);
@@ -566,6 +563,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
         <div className={'onece-multi-preview-frame '+format.id}>
          {format.id==='vertical'?<VideoTemplatePreview state={editor} coverUrl={editorBase?visualUrl:''} progress={segmentPosition}
            selected={selectedElement} onSelect={setSelectedElement} onLayout={layout=>patchEditor({layout})}
+           onBackground={background=>patchEditor({background})}
            peaks={segmentPeaks} coverIsVideo={!!video} videoStart={videoStart}
            backgroundUrl={backgroundUrl} backgroundIsVideo={isVideoFile(backgroundFile)}/>:
           video&&visualUrl?<video src={visualUrl} controls playsInline muted={videoAudioMode==='replace'}/>:

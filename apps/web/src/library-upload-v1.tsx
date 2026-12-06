@@ -327,7 +327,7 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
         </button>
       </div>
     </section>}
-    {active&&<MultiPlatformUploadV2 active={multiPlatform} userId={userId} key={userId||'anonymous'} initialAudio={audioFiles[0]||null} initialCover={cover} initialTitle={itemName} onBack={()=>setMultiPlatform(false)}/>}
+    {active&&<MultiPlatformUploadV2 active={multiPlatform} userId={userId} key={userId||'anonymous'} initialAudio={audioFiles[0]||null} initialTitle={itemName} onBack={()=>setMultiPlatform(false)}/>}
     </>
   )
 }
