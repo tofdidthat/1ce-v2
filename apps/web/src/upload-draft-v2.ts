@@ -1,10 +1,12 @@
-// Keeps the multi-platform video draft (cover or video, audio, editor settings) in this
-// browser so a reload does not lose it. Stored per account in IndexedDB; never sent anywhere.
+// Keeps the multi-platform video draft (audio and editor settings) in this browser
+// so a reload does not lose it. Stored per account in IndexedDB; never sent anywhere.
 // Media and settings live under separate keys so editing does not rewrite large files.
+// T126: front and background media are never kept. The editor opens without media;
+// only files the user picks in this visit are used.
 import type {VideoEditorState} from './video-editor-v2';
 
 export type VideoAudioMode='original'|'replace';
-export type UploadMediaDraftV2={cover:File|null;video:File|null;audio:File|null;background:File|null};
+export type UploadMediaDraftV2={audio:File|null};
 export type UploadSettingsDraftV2={editor:VideoEditorState;videoAudioMode:VideoAudioMode};
 export type UploadDraftV2=UploadMediaDraftV2&UploadSettingsDraftV2;
 
@@ -40,10 +42,11 @@ export async function loadUploadDraftV2(userId:number):Promise<UploadDraftV2|nul
  try{
   const settings=record(await run<unknown>('readonly',store=>store.get(settingsKey(userId))));
   if(!settings||!record(settings.editor))return null;
-  // Drafts saved before the split kept cover and audio next to the settings.
+  // Drafts saved before the split kept the audio next to the settings. Any cover,
+  // video or background saved by older versions is ignored.
   const media=record(await run<unknown>('readonly',store=>store.get(mediaKey(userId))))||settings;
   return {
-   cover:file(media.cover),video:file(media.video),audio:file(media.audio),background:file(media.background),
+   audio:file(media.audio),
    editor:settings.editor as VideoEditorState,
    videoAudioMode:settings.videoAudioMode==='replace'?'replace':'original'
   };
@@ -54,6 +57,7 @@ export async function saveUploadSettingsV2(userId:number,settings:UploadSettings
  try{await run('readwrite',store=>store.put(settings,settingsKey(userId)));}catch{/* storage full or blocked: keep working without a draft */}
 }
 
+/** Replaces the stored media, which also drops images or videos kept by older versions. */
 export async function saveUploadMediaV2(userId:number,media:UploadMediaDraftV2):Promise<void>{
- try{await run('readwrite',store=>store.put(media,mediaKey(userId)));}catch{/* storage full or blocked: keep working without a draft */}
+ try{await run('readwrite',store=>store.put({audio:media.audio},mediaKey(userId)));}catch{/* storage full or blocked: keep working without a draft */}
 }

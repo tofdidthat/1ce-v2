@@ -16,8 +16,11 @@ export type VideoElementId='cover'|'art'|'title'|'info'|'wave'|'credit';
 export type VideoPlacement={x:number;y:number;scale:number};
 export type VideoLayout=Record<VideoElementId,VideoPlacement>;
 /** color: solid colour; blur: the front media blurred; media: its own image or video.
- * blur is in px of the 1080 px wide frame; dim darkens the front media. */
-export type VideoBackground={mode:'color'|'blur'|'media';color:string;dim:number;blur:number};
+ * blur is in px of the 1080 px wide frame; dim darkens the front media.
+ * x/y move the background image or video, in % of the frame width/height (T126). */
+export type VideoBackground={mode:'color'|'blur'|'media';color:string;dim:number;blur:number;x:number;y:number};
+/** Elements that can be turned off in the preview, the PNG and the MP4 (T126). */
+export type OptionalVideoElementId='title'|'info'|'wave'|'credit';
 export type VideoEditorState={
  font:VideoFontId;
  beatName:string;
@@ -30,6 +33,8 @@ export type VideoEditorState={
  background:VideoBackground;
  /** 1CE cover template drawn over the front media (T121). Missing = none. */
  art?:VideoArtV2;
+ /** Elements turned off (T126). Missing = all shown. */
+ hidden?:OptionalVideoElementId[];
 };
 
 // Same positions as bob's 1080x1920 cuts, over a full-frame cover.
@@ -41,11 +46,18 @@ export const defaultLayout:VideoLayout={
  wave:{x:50,y:68.8,scale:1},
  credit:{x:50,y:76.7,scale:1}
 };
-export const defaultBackground:VideoBackground={mode:'color',color:'#000000',dim:45,blur:40};
+export const defaultBackground:VideoBackground={mode:'color',color:'#000000',dim:45,blur:40,x:0,y:0};
 const MAX_BLUR=120;
-const sameBackground=(a:VideoBackground,b:VideoBackground)=>a.mode===b.mode&&a.color===b.color&&a.dim===b.dim&&a.blur===b.blur;
+const MAX_BACKGROUND_SHIFT=50;
+const sameBackground=(a:VideoBackground,b:VideoBackground)=>a.mode===b.mode&&a.color===b.color&&a.dim===b.dim&&a.blur===b.blur&&backgroundShift(a.x)===backgroundShift(b.x)&&backgroundShift(a.y)===backgroundShift(b.y);
+/** Background offset in % of the frame; drafts saved before T126 have none. */
+export const backgroundShift=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?Math.round(Math.max(-MAX_BACKGROUND_SHIFT,Math.min(MAX_BACKGROUND_SHIFT,value))*10)/10:0;
 export const videoElementIds:VideoElementId[]=['cover','art','title','info','wave','credit'];
-export const elementLabels:Record<VideoElementId,string>={cover:'Cover',art:'Template',title:'Beat name',info:'BPM and key',wave:'Waveform',credit:'Credits'};
+export const elementLabels:Record<VideoElementId,string>={cover:'Cover',art:'Template',title:'Title',info:'BPM and key',wave:'Waveform',credit:'Credits'};
+export const optionalVideoElementIds:OptionalVideoElementId[]=['title','info','wave','credit'];
+/** False when the element is turned off (preview, PNG and MP4 all follow it). */
+export const isVideoElementShown=(state:Pick<VideoEditorState,'hidden'>,id:VideoElementId)=>
+ !(Array.isArray(state.hidden)&&state.hidden.includes(id as OptionalVideoElementId));
 // Layouts saved before an element existed fall back to its default placement.
 const placementOf=(layout:VideoLayout,id:VideoElementId)=>layout[id]??defaultLayout[id];
 const sameLayout=(a:VideoLayout,b:VideoLayout)=>videoElementIds.every(id=>{const p=placementOf(a,id),q=placementOf(b,id);return p.x===q.x&&p.y===q.y&&p.scale===q.scale;});
@@ -189,7 +201,12 @@ export function VideoEditorPanel({audioFile,audioUrl,state,onChange,onPlayback,o
  };
  const art=normalizeVideoArtV2(state.art);
  const setArt=(patch:Partial<VideoArtV2>)=>onChange({art:{...art,...patch}});
- const unavailable=(id:VideoElementId)=>(id==='cover'&&!hasCover)||(id==='art'&&!art.template);
+ const unavailable=(id:VideoElementId)=>(id==='cover'&&!hasCover)||(id==='art'&&!art.template)||!isVideoElementShown(state,id);
+ const setShown=(id:OptionalVideoElementId,shown:boolean)=>{
+  const hidden=(Array.isArray(state.hidden)?state.hidden:[]).filter(item=>item!==id);
+  onChange({hidden:shown?hidden:[...hidden,id]});
+  if(!shown&&selected===id)onSelect(null);
+ };
  const sized=selected&&!unavailable(selected)?selected:null;
  const setScale=(id:VideoElementId,scale:number)=>onChange({layout:{...state.layout,[id]:{...placementOf(state.layout,id),scale:clampScale(id,scale)}}});
  const artText={beatName:state.beatName,credit:state.credit,bpm:state.bpm,musicalKey:state.musicalKey};
@@ -227,17 +244,24 @@ export function VideoEditorPanel({audioFile,audioUrl,state,onChange,onPlayback,o
  return <div className="onece-multi-panel onece-video-editor">
   <div className="onece-video-heading">
    <h2>Video 9:16</h2>
-   <button type="button" className="onece-video-reset" onClick={()=>onChange({layout:defaultLayout,background:defaultBackground})}
-    disabled={sameLayout(state.layout,defaultLayout)&&sameBackground(state.background,defaultBackground)}><RotateCcw size={13}/> Reset</button>
+   <button type="button" className="onece-video-reset" onClick={()=>onChange({layout:defaultLayout,background:defaultBackground,hidden:[]})}
+    disabled={sameLayout(state.layout,defaultLayout)&&sameBackground(state.background,defaultBackground)&&!state.hidden?.length}><RotateCcw size={13}/> Reset</button>
    <button type="button" className="onece-video-close" onClick={onClose} aria-label="Close video editor" title="Close"><X size={16}/></button>
   </div>
-  <p className="onece-video-hint"><Move size={14}/> On the preview, drag any element or the {coverIsVideo?'video':'cover'} to move it. Drag the corner, scroll, or use Size to resize.</p>
+  <p className="onece-video-hint"><Move size={14}/> On the preview, drag any element, the {coverIsVideo?'video':'cover'} or the background to move it. Drag the corner, scroll, or use Size to resize.</p>
 
   <div className="onece-video-section">
    <span className="onece-video-label">Element</span>
    <div className="onece-video-elements" role="radiogroup" aria-label="Element to edit">
     {videoElementIds.map(id=><button key={id} type="button" role="radio" aria-checked={selected===id}
      disabled={unavailable(id)} onClick={()=>onSelect(selected===id?null:id)}>{labelFor(id,coverIsVideo)}</button>)}
+   </div>
+   <div className="onece-video-show" role="group" aria-label="Show on the video">
+    <span>Show</span>
+    {optionalVideoElementIds.map(id=><label key={id}>
+     <input type="checkbox" checked={isVideoElementShown(state,id)} onChange={event=>setShown(id,event.target.checked)}/>
+     <span>{elementLabels[id]}</span>
+    </label>)}
    </div>
    {sized?<label className="onece-video-size">
     <span>Size</span>
@@ -274,7 +298,7 @@ export function VideoEditorPanel({audioFile,audioUrl,state,onChange,onPlayback,o
     </div>
     {artMeta.title!=='none'&&<label className="onece-video-art-title">
      <input type="checkbox" checked={art.showTitle} onChange={event=>setArt({showTitle:event.target.checked})}/>
-     <span>Beat name on the template</span>
+     <span>Title on the template</span>
     </label>}
    </>}
   </div>
@@ -293,6 +317,20 @@ export function VideoEditorPanel({audioFile,audioUrl,state,onChange,onPlayback,o
     </label>}
    </div>
    {state.background.mode==='media'&&<MediaPicker label="Background" file={backgroundFile} onFile={onBackgroundFile} onRemove={()=>onBackgroundFile(null)}/>}
+   {state.background.mode!=='color'&&<>
+    <label className="onece-video-size">
+     <span>Left / right</span>
+     <input type="range" min={-MAX_BACKGROUND_SHIFT} max={MAX_BACKGROUND_SHIFT} step={0.5} value={backgroundShift(state.background.x)}
+      onChange={event=>setBackground({x:Number(event.target.value)})} aria-label="Background horizontal position"/>
+     <output>{Math.round(backgroundShift(state.background.x))}</output>
+    </label>
+    <label className="onece-video-size">
+     <span>Up / down</span>
+     <input type="range" min={-MAX_BACKGROUND_SHIFT} max={MAX_BACKGROUND_SHIFT} step={0.5} value={backgroundShift(state.background.y)}
+      onChange={event=>setBackground({y:Number(event.target.value)})} aria-label="Background vertical position"/>
+     <output>{Math.round(backgroundShift(state.background.y))}</output>
+    </label>
+   </>}
    {state.background.mode!=='color'&&<label className="onece-video-size">
     <span>Blur</span>
     <input type="range" min={0} max={MAX_BLUR} step={1} value={state.background.blur}
@@ -312,12 +350,12 @@ export function VideoEditorPanel({audioFile,audioUrl,state,onChange,onPlayback,o
     <div className="onece-video-fonts" role="radiogroup" aria-label="Title font">
      {videoFonts.map(font=><button key={font.id} type="button" role="radio" aria-checked={state.font===font.id}
       onClick={()=>onChange({font:font.id})} style={{fontFamily:font.family}}>
-      <span>{(state.beatName||'Beat name').slice(0,14)}</span><small>{font.label}</small>
+      <span>{(state.beatName||'Title').slice(0,14)}</span><small>{font.label}</small>
      </button>)}
     </div>
    </div>
    <div className="onece-video-section onece-video-fields">
-    <label className="wide">Beat name<input maxLength={40} value={state.beatName} onChange={e=>onChange({beatName:e.target.value})} placeholder="Beat name"/></label>
+    <label className="wide">Title<input maxLength={40} value={state.beatName} onChange={e=>onChange({beatName:e.target.value})} placeholder="Title"/></label>
     <label>BPM<input inputMode="numeric" maxLength={3} value={state.bpm} onChange={e=>onChange({bpm:e.target.value.replace(/\D/g,'')})} placeholder="140"/></label>
     <label>Key<input maxLength={6} value={state.musicalKey} onChange={e=>onChange({musicalKey:e.target.value})} placeholder="F#"/></label>
     <label className="wide">Credits<input maxLength={60} value={state.credit} onChange={e=>onChange({credit:e.target.value})} placeholder="@producer"/></label>
@@ -515,14 +553,15 @@ async function prepareFrameDrawer(state:VideoEditorState,cover:File|null,backgro
    // Cover the frame with a small margin so blurred edges stay filled.
    const {source,width,height}=back;
    const s=Math.max(W/width,H/height)*1.12;
+   const dx=backgroundShift(background.x)/100*W,dy=backgroundShift(background.y)/100*H;
    const b=small?.getContext('2d');
    if(small&&b){
     b.filter='blur('+blur/8+'px) brightness(0.35)';b.clearRect(0,0,small.width,small.height);
-    b.drawImage(source,(small.width-width*s/8)/2,(small.height-height*s/8)/2,width*s/8,height*s/8);
+    b.drawImage(source,(small.width-width*s/8)/2+dx/8,(small.height-height*s/8)/2+dy/8,width*s/8,height*s/8);
     g.drawImage(small,0,0,W,H);
    }else{
     g.save();g.filter=(blur>0?'blur('+blur+'px) ':'')+'brightness(0.35)';
-    g.drawImage(source,(W-width*s)/2,(H-height*s)/2,width*s,height*s);g.restore();
+    g.drawImage(source,(W-width*s)/2+dx,(H-height*s)/2+dy,width*s,height*s);g.restore();
    }
   }
   if(base){
@@ -538,18 +577,19 @@ async function prepareFrameDrawer(state:VideoEditorState,cover:File|null,backgro
    g.drawImage(art.current(),a.x-artSize/2,a.y-artSize/2,artSize,artSize);
   }
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
+  const shown=(id:VideoElementId)=>isVideoElementShown(state,id);
   const t=at('title');
-  g.font=titleFont(Math.round((state.font==='inter'?119:205)*t.s));g.fillText(title,t.x,t.y);
+  if(shown('title')){g.font=titleFont(Math.round((state.font==='inter'?119:205)*t.s));g.fillText(title,t.x,t.y);}
   const i=at('info');
-  if(info){g.font='300 '+Math.round(52*i.s)+'px Inter, ui-sans-serif, system-ui, sans-serif';g.fillStyle='#cdcdcd';g.fillText(info,i.x,i.y);}
+  if(info&&shown('info')){g.font='300 '+Math.round(52*i.s)+'px Inter, ui-sans-serif, system-ui, sans-serif';g.fillStyle='#cdcdcd';g.fillText(info,i.x,i.y);}
   g.fillStyle='#fff';
   const wave=at('wave'),waveW=880*wave.s,waveH=200*wave.s,gap=waveW*0.012,barW=(waveW-gap*(WAVE_BARS-1))/WAVE_BARS;
-  levels.forEach((level,n)=>{
+  if(shown('wave'))levels.forEach((level,n)=>{
    const h=Math.max(8*wave.s,level*waveH);
    g.beginPath();g.roundRect(wave.x-waveW/2+n*(barW+gap),wave.y-h/2,barW,h,barW/2);g.fill();
   });
   const c=at('credit');
-  if(state.credit){g.font='400 '+Math.round(44*c.s)+'px Inter, ui-sans-serif, system-ui, sans-serif';g.fillText(state.credit,c.x,c.y);}
+  if(state.credit&&shown('credit')){g.font='400 '+Math.round(44*c.s)+'px Inter, ui-sans-serif, system-ui, sans-serif';g.fillText(state.credit,c.x,c.y);}
   g.restore();
  };
  return {draw,art,video:base?.video||null,backgroundVideo:own?.video||null,dispose:()=>{art?.dispose();base?.dispose();own?.dispose();}};
@@ -651,12 +691,15 @@ export async function recordTemplateVideo(state:VideoEditorState,cover:File|null
  }finally{void context.close();frame.dispose();}
 }
 
-type Gesture={id:VideoElementId;kind:'move'|'resize';x:number;y:number;from:VideoPlacement;distance:number};
+type Gesture={id:VideoElementId;kind:'move'|'resize';x:number;y:number;from:VideoPlacement;distance:number}|
+ {id:'background';kind:'move';x:number;y:number;from:{x:number;y:number}};
 
 /** Live 9:16 editor: drag to move, corner/scroll to resize, arrows and +/- from the keyboard. */
-export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onSelect,onLayout,coverIsVideo=false,videoStart=0,backgroundUrl='',backgroundIsVideo=false}:{
+export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onSelect,onLayout,onBackground,coverIsVideo=false,videoStart=0,backgroundUrl='',backgroundIsVideo=false}:{
  state:VideoEditorState;coverUrl:string;peaks:number[];progress:number|null;
  selected:VideoElementId|null;onSelect:(id:VideoElementId|null)=>void;onLayout:(layout:VideoLayout)=>void;
+ /** Moves the background image or video (drag on the preview). */
+ onBackground?:(background:VideoBackground)=>void;
  coverIsVideo?:boolean;videoStart?:number;backgroundUrl?:string;backgroundIsVideo?:boolean;
 }){
  const frame=useRef<HTMLDivElement|null>(null);
@@ -667,6 +710,10 @@ export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onS
  const back=mode==='blur'?{url:coverUrl,video:coverIsVideo,start:videoStart,blur:state.background.blur}:
   mode==='media'?{url:backgroundUrl,video:backgroundIsVideo,start:0,blur:state.background.blur}:
   {url:'',video:false,start:0,blur:0};
+ // Width/height ratio of the background media, so it is drawn whole like the export.
+ const [backRatio,setBackRatio]=useState<{url:string;ratio:number}|null>(null);
+ const ratio=backRatio&&backRatio.url===back.url?backRatio.ratio:0;
+ const measureBack=(width:number,height:number)=>{if(width>0&&height>0)setBackRatio({url:back.url,ratio:width/height});};
  // Clips follow the segment player: still on the first frame, playing with the segment.
  useEffect(()=>{
   const clips:[HTMLVideoElement|null,number][]=[[coverIsVideo?clip.current:null,videoStart],[back.video?blurClip.current:null,back.start]];
@@ -696,6 +743,7 @@ export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onS
  const bars=useMemo(()=>waveBars(peaks),[peaks]);
  const artOptions=videoArtOptionsV2(state.art,state);
  const latest=useRef({state,onLayout});latest.current={state,onLayout};
+ const shown=(id:VideoElementId)=>isVideoElementShown(state,id);
  const update=(id:VideoElementId,patch:Partial<VideoPlacement>)=>{
   const {state:current,onLayout:apply}=latest.current;
   const next={...placementOf(current.layout,id),...patch};
@@ -728,9 +776,25 @@ export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onS
   gesture.current={id,kind,x:event.clientX,y:event.clientY,from,distance:Math.max(8,Math.hypot(event.clientX-cx,event.clientY-cy))};
   onSelect(id);
  };
+ // The background layer moves with the pointer, like an element (T126).
+ const startBackground=(event:ReactPointerEvent<HTMLElement>)=>{
+  if(!onBackground)return;
+  event.preventDefault();
+  try{frame.current?.setPointerCapture(event.pointerId);}catch{/* pointer already released */}
+  gesture.current={id:'background',kind:'move',x:event.clientX,y:event.clientY,
+   from:{x:backgroundShift(state.background.x),y:backgroundShift(state.background.y)}};
+  onSelect(null);
+ };
  const move=(event:ReactPointerEvent<HTMLDivElement>)=>{
   const current=gesture.current,box=frame.current?.getBoundingClientRect();
   if(!current||!box)return;
+  if(current.id==='background'){
+   const background=latest.current.state.background;
+   onBackground?.({...background,
+    x:backgroundShift(current.from.x+(event.clientX-current.x)/box.width*100),
+    y:backgroundShift(current.from.y+(event.clientY-current.y)/box.height*100)});
+   return;
+  }
   if(current.kind==='resize'){
    const cx=box.left+current.from.x/100*box.width,cy=box.top+current.from.y/100*box.height;
    update(current.id,{scale:current.from.scale*Math.hypot(event.clientX-cx,event.clientY-cy)/current.distance});
@@ -762,15 +826,25 @@ export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onS
   {selected===id&&<span className="onece-video-handle" aria-hidden="true" onPointerDown={start(id,'resize')}/>}
  </div>;
  // Blur is stored in px of the 1080 px frame: 10.8 px = 1cqw.
- const backStyle={filter:(back.blur>0?'blur('+(back.blur/10.8)+'cqw) ':'')+'brightness(.35)'};
+ // x/y are in % of the frame: 1cqw is 1% of its width, and the frame is 16/9 as tall.
+ // Same size as the export (cover of the frame, 112%), not clipped to the frame box,
+ // so a moved background shows the same part of the media as the PNG and MP4.
+ const backWidth=ratio?112*Math.max(1,16/9*ratio):0;
+ const shiftX=backgroundShift(state.background.x)+'cqw',shiftY=(backgroundShift(state.background.y)*16/9)+'cqw';
+ const backStyle:CSSProperties={filter:(back.blur>0?'blur('+(back.blur/10.8)+'cqw) ':'')+'brightness(.35)',
+  ...(ratio?{inset:'auto',left:'50%',top:'50%',width:backWidth+'cqw',height:backWidth/ratio+'cqw',maxWidth:'none',
+   translate:'calc(-50% + '+shiftX+') calc(-50% + '+shiftY+')'}:{translate:shiftX+' '+shiftY}),
+  ...(onBackground?{pointerEvents:'auto',cursor:'grab'}:{})};
  return <div ref={frame} className={'onece-video-frame'+(progress!==null?' playing':'')}
   style={{background:state.background.color}} aria-label="Video editor preview"
   onPointerDown={event=>{if(event.target===event.currentTarget)onSelect(null);}}
   onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
   {back.url&&(back.video?
    <video key={back.url} ref={blurClip} className="onece-video-blur" style={backStyle} src={back.url} muted playsInline loop preload="auto"
-    onLoadedMetadata={event=>{event.currentTarget.currentTime=clipTime(event.currentTarget.duration,back.start,0);}}/>:
-   <img key={back.url} className="onece-video-blur" style={backStyle} src={back.url} alt="" draggable={false}/>)}
+    onPointerDown={startBackground}
+    onLoadedMetadata={event=>{const media=event.currentTarget;measureBack(media.videoWidth,media.videoHeight);media.currentTime=clipTime(media.duration,back.start,0);}}/>:
+   <img key={back.url} className="onece-video-blur" style={backStyle} src={back.url} alt="" draggable={false} onPointerDown={startBackground}
+    onLoad={event=>measureBack(event.currentTarget.naturalWidth,event.currentTarget.naturalHeight)}/>)}
   {coverUrl&&element('cover',<>
    {coverIsVideo?<video ref={clip} src={coverUrl} muted playsInline loop preload="auto" onLoadedMetadata={event=>{
     const video=event.currentTarget;if(video.videoHeight)setAspect(video.videoWidth/video.videoHeight);
@@ -784,15 +858,15 @@ export function VideoTemplatePreview({state,coverUrl,peaks,progress,selected,onS
   {artOptions&&element('art',<CoverTemplateV2 {...artOptions} playing={progress!==null}/>,
    {width:VIDEO_ART_WIDTH_V2*placementOf(state.layout,'art').scale+'%'})}
   {snapped&&<span className="onece-video-guide" aria-hidden="true"/>}
-  {element('title',<strong style={{fontFamily:font.family}} data-font={state.font}>{titleText(state,'Beat name')}</strong>)}
-  {info&&element('info',<span>{info}</span>)}
-  {element('wave',<span className="onece-video-wave" aria-hidden="true">
+  {shown('title')&&element('title',<strong style={{fontFamily:font.family}} data-font={state.font}>{titleText(state,'Title')}</strong>)}
+  {info&&shown('info')&&element('info',<span>{info}</span>)}
+  {shown('wave')&&element('wave',<span className="onece-video-wave" aria-hidden="true">
    {bars.map((peak,n)=><i key={n} style={{
     height:Math.max(4,peak*100)+'%',
     animationDelay:(-(n%7)*0.11)+'s',
     opacity:progress===null||n/WAVE_BARS<=progress/state.length?1:0.45
    }}/>)}
   </span>)}
-  {state.credit&&element('credit',<span>{state.credit}</span>)}
+  {state.credit&&shown('credit')&&element('credit',<span>{state.credit}</span>)}
  </div>;
 }

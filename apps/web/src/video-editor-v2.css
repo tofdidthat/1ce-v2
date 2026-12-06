@@ -242,6 +242,10 @@
 }
 .onece-video-elements button[aria-checked="true"] { background: #211a30; border-color: #9a80d2; color: #fff; }
 .onece-video-elements button:disabled { opacity: .35; cursor: default; }
+.onece-video-show { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: #c2b8d1; }
+.onece-video-show > span { color: #938ba6; }
+.onece-video-show label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.onece-video-show input { accent-color: #a78bfa; margin: 0; }
 .onece-video-size { display: grid; grid-template-columns: auto 1fr 44px; align-items: center; gap: 12px; font-size: 12px; color: #c2b8d1; }
 .onece-video-size input { accent-color: #a78bfa; margin: 0; }
 .onece-video-size output { text-align: right; font-variant-numeric: tabular-nums; color: #f5f3ff; }

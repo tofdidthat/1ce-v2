@@ -40,7 +40,8 @@ test('multiplatform mode supports original v1 destination choices and two format
  assert.match(multi,/aria-pressed=\{selected\.includes\(platform\)\}/);
  assert.match(multi,/aria-pressed=\{selectedYouTubeFormats\.includes\(format\.id\)\}/);
  assert.match(multi,/initialAudio/);
- assert.match(multi,/initialCover/);
+ // T126: the editor never inherits the Home cover; it opens without media.
+ assert.doesNotMatch(multi,/initialCover/);
  assert.match(multi,/initialTitle/);
 });
 

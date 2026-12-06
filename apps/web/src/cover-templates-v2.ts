@@ -6,6 +6,17 @@ export type CoverTemplateMetaV2=CoverTemplateCatalogEntryV2;
 /** Root-relative logo used by the artwork (inline it as a data URL for canvas/foreignObject). */
 export const COVER_TEMPLATE_LOGO_SRC_V2='/1ce-logo.png';
 
+/**
+ * Templates whose 1CE logo sits on the centre of the disc. The logo's "C" is
+ * not at the centre of the image (its ring is 4.39% left and 1.76% below it),
+ * so the C and the disc hole looked like two holes, drifting apart while the
+ * disc spins. Shifting the logo by that amount puts the C around the hole (T126).
+ */
+export const COVER_TEMPLATE_HUB_LOGO_IDS_V2=[
+ 'boss-cd-anel-luz','boss-cd-fosco','boss-cd-vinil-giro','boss-cd-vinil-gravado',
+ 'boss-pack-acrilico','boss-pack-acrilico-brilho','boss-pack-mecanico','boss-pack-mecanico-giro',
+ 'edu-cd-cromo','edu-cd-cromo-brilho','edu-cd-glitch','edu-cd-texto-orbita'
+] as const;
 // Component-level rules; injected before the shared and per-template CSS.
 export const COVER_TEMPLATE_BASE_CSS_V2=[
  '.v2-tpl{--spin-duration:8s;--play:paused;position:relative;display:block;width:100%;height:100%;container-type:size;transform-origin:0 0;font-family:Inter,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:normal;color:#f2f2ef;user-select:none;-webkit-user-select:none}',
@@ -22,6 +33,11 @@ export const COVER_TEMPLATE_BASE_CSS_V2=[
  '.v2-tpl.is-loading::before{content:"";position:absolute;left:calc(var(--v2tpl-bx)*1%);top:calc(var(--v2tpl-by)*1%);width:calc(var(--v2tpl-bw)*1%);height:calc(var(--v2tpl-bh)*1%);background:linear-gradient(150deg,hsl(var(--h) var(--s) calc(var(--l) + 12%)),hsl(var(--h) var(--s) var(--l)) 55%,hsl(var(--h) var(--s) calc(var(--l) - 10%)))}',
  '.v2-tpl.is-loading[data-kind="cd"]::before{border-radius:50%}',
  '.v2-tpl.is-loading[data-kind="pack-frame"]::before{border-radius:4cqw}',
+ // `translate` composes with the templates' own transform animations (glitch, spin).
+ '.v2-tpl:is('+COVER_TEMPLATE_HUB_LOGO_IDS_V2.map(id=>'[data-tpl="'+id+'"]').join(',')+') .cd>:is(.logo,.ch){translate:4.39% -1.76%}',
+ // Crystal discs: the clear ring around the hole showed the picture behind it as
+ // a second hole. Tint it like the rest of the disc.
+ '.v2-tpl:is([data-tpl="boss-cd-cristal"],[data-tpl="boss-cd-cristal-giro"]) .hole{box-shadow:0 0 0 3cqw #2a2a30e6,0 0 0 3.4cqw #ffffff40!important}',
  '@media (prefers-reduced-motion:reduce){.v2-tpl,.v2-tpl *{animation:none!important;transition:none!important}}'
 ].join('');
 
