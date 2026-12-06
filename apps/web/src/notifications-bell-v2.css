@@ -7,6 +7,14 @@
 .v2-notifications-panel h2{margin:0;font-size:12.5px;font-weight:650}
 .v2-notifications-panel header button{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#ffffff12;color:#f4f4f5;font-size:16px;line-height:1;cursor:pointer}
 .v2-notifications-list{max-height:340px;overflow:auto;padding:5px}
+/* Dark thin scrollbar of the Upload page and the Edit window, not the white native one. */
+.v2-notifications-list{overscroll-behavior:contain}
+.v2-notifications-list::-webkit-scrollbar{width:6px;height:6px}
+.v2-notifications-list::-webkit-scrollbar-track,.v2-notifications-list::-webkit-scrollbar-corner{background:transparent}
+.v2-notifications-list::-webkit-scrollbar-thumb{background:#ffffff26;border-radius:99px}
+.v2-notifications-list::-webkit-scrollbar-thumb:hover{background:#ffffff40}
+.v2-notifications-list::-webkit-scrollbar-button{display:none;width:0;height:0}
+@supports not selector(::-webkit-scrollbar){.v2-notifications-list{scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}}
 .v2-notification{display:flex;align-items:flex-start;gap:9px;width:100%;padding:9px;border:0;border-radius:10px;background:transparent;color:#e9e5ef;font:inherit;text-align:left;cursor:pointer}
 .v2-notification:hover{background:#ffffff08}
 .v2-notification-icon{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:8px;background:#a78bfa1f;color:#c4b5fd}
