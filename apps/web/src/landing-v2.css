@@ -47,6 +47,15 @@
 .lp-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}
 .lp-grid img,.lp-edit img,.lp-jewel img,.lp-bonus-img img{display:block;width:100%;height:auto}
 .lp-grid img{border-radius:6px}
+/* Animated templates play over their still picture once loaded. */
+.lp-live{display:block}
+.lp-live>img{display:block;width:100%;height:auto}
+.lp-live-tile{position:relative}
+.lp-live-art{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .3s}
+.lp-live-tile .lp-live-art{border-radius:6px;background:#0d0d0d}
+.lp-live-disc .lp-live-art{border-radius:50%;background:radial-gradient(circle,#111114 0 15%,#0000 15.5%)}
+.lp-live-art:has(.v2-tpl:not(.is-loading)){opacity:1}
+.lp-live-disc:has(.v2-tpl:not(.is-loading))>img{opacity:0;transition:opacity .3s .3s}
 .lp-edit{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:center;margin-top:70px}
 .lp-edit img{border-radius:12px}
 .lp-edit h3{font-size:72px;line-height:.9}
