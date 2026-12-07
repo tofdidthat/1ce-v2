@@ -1,4 +1,4 @@
-/* /register (T133): same chrome, condensed type and ink/lime accents as the landing. */
+/* /register (T133): same chrome, condensed type and ink/purple accents (the app accent) as the landing. */
 .rg{display:flex;flex-direction:column}
 .rg-home img{display:block;width:120px;height:auto;filter:drop-shadow(0 8px 14px #0004)}
 .rg .lp-header nav{gap:14px}
@@ -21,17 +21,17 @@
 .rg-field>span small{margin-left:6px}
 .rg-field input,.rg-field textarea{width:100%;font:inherit;font-size:16px;font-weight:500;color:#fff;background:#17171a;border:1px solid #ffffff26;border-radius:12px;padding:13px 14px;outline:none;resize:vertical}
 .rg-field textarea{min-height:92px;line-height:1.45}
-.rg-field input:focus,.rg-field textarea:focus{border-color:var(--lp-lime);box-shadow:0 0 0 3px #c8ff2e33}
+.rg-field input:focus,.rg-field textarea:focus{border-color:var(--lp-accent);box-shadow:0 0 0 3px #a78bfa40}
 .rg-field input::placeholder,.rg-field textarea::placeholder{color:#6b7280}
 .rg-at{display:flex;align-items:center;background:#17171a;border:1px solid #ffffff26;border-radius:12px}
-.rg-at:focus-within{border-color:var(--lp-lime);box-shadow:0 0 0 3px #c8ff2e33}
+.rg-at:focus-within{border-color:var(--lp-accent);box-shadow:0 0 0 3px #a78bfa40}
 .rg-at i{font-style:normal;color:#9ca3af;padding-left:14px}
 .rg-at input{border:0;background:transparent;padding-left:4px;box-shadow:none!important}
 .rg-count{justify-self:end;font-size:12px;font-weight:500;color:#9ca3af}
-.rg-count-low{color:var(--lp-lime)}
+.rg-count-low{color:var(--lp-accent)}
 .rg-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
 .rg-error{color:#fca5a5;font-size:14px;font-weight:600}
-.rg-submit{justify-content:center;background:var(--lp-lime);color:var(--lp-ink);border:0;font:inherit;font-size:18px;font-weight:800;padding:16px 26px;cursor:pointer}
+.rg-submit{justify-content:center;background:var(--lp-accent);color:var(--lp-ink);border:0;font:inherit;font-size:18px;font-weight:800;padding:16px 26px;cursor:pointer}
 .rg-submit:disabled{opacity:.6;cursor:wait}
 .rg-submit:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .rg-privacy{font-size:12.5px;line-height:1.5;color:#9ca3af}
@@ -39,7 +39,7 @@
 .rg-done p{color:#c9ccd2;font-size:17px;line-height:1.55;margin-top:12px!important}
 .rg-done p b{color:#fff}
 .rg-done-ctas{justify-content:flex-start;margin-top:28px}
-.rg-btn-light{background:var(--lp-lime);color:var(--lp-ink)}
+.rg-btn-light{background:var(--lp-accent);color:var(--lp-ink)}
 .rg-btn-outline{border:2px solid #ffffff55;color:#fff}
 
 @media(max-width:1100px){
