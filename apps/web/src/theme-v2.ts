@@ -302,7 +302,9 @@ export function normalizeThemeV2(value:unknown):ThemeIdV2{return isThemeIdV2(val
 export function themeByIdV2(value:unknown):ThemeV2{return byId.get(normalizeThemeV2(value))!;}
 export function cssVariableV2(token:string):string{return '--1ce-'+token.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase());}
 /** Header logos: Original keeps the current PNG, so its look does not change. */
-export function themeLogoV2(value:unknown):string{const theme=themeByIdV2(value);return theme.id==='original'?'/1ce-logo.png':theme.logo;}
+// Header logo: the header-specific files use the same square canvas and logo
+// position as /1ce-logo.png, so every theme shows the logo at the Original size.
+export function themeLogoV2(value:unknown):string{const theme=themeByIdV2(value);return theme.id==='original'?'/1ce-logo.png':`/themes/logos/header/${theme.id}.webp`;}
 export function themePreviewV2(value:unknown):string{return themeByIdV2(value).preview;}
 /** Apply tokens as CSS variables on <html>; returns the applied theme id. */
 export function applyThemeV2(value:unknown,root?:HTMLElement):ThemeIdV2{

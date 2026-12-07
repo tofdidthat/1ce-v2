@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {THEMES_V2,THEME_IDS_V2,applyThemeV2,clearThemeV2,normalizeThemeV2,readStoredThemeV2,storeThemeV2,themeLogoV2,themePreviewV2} from '../src/theme-v2.ts';
 
 function fakeRoot(){
@@ -30,8 +31,19 @@ test('an invalid or missing theme always falls back to Original',()=>{
  assert.equal(normalizeThemeV2(undefined),'original');
  assert.equal(themeLogoV2('nope'),'/1ce-logo.png');
  assert.equal(themeLogoV2('original'),'/1ce-logo.png');
- assert.equal(themeLogoV2('dourado'),'/themes/logos/dourado.webp');
+ assert.equal(themeLogoV2('dourado'),'/themes/logos/header/dourado.webp');
  assert.equal(themePreviewV2('rosa'),'/themes/previews/rosa.webp');
+});
+
+test('header logos keep the square canvas of /1ce-logo.png, so the logo shows at the Original size',()=>{
+ // The header box (120x44, object-fit: contain) sizes the image by its canvas;
+ // a tightly cropped theme logo would render about twice as large.
+ for(const id of THEME_IDS_V2.filter(id=>id!=='original')){
+  const file=readFileSync(new URL(`../public${themeLogoV2(id)}`,import.meta.url));
+  assert.equal(file.toString('ascii',12,16),'VP8X',id);
+  const width=file.readUIntLE(24,3)+1,height=file.readUIntLE(27,3)+1;
+  assert.deepEqual([width,height],[256,256],id);
+ }
 });
 
 test('applying a theme sets every CSS variable and the data-theme marker',()=>{
