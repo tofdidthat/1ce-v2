@@ -1,5 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import CoverTemplateV2 from './cover-template-v2';
+import { COVER_TEMPLATE_CATALOG_V2 } from './cover-templates-catalog-v2';
+import { COVER_PALETTE_V2, type CoverTemplateFitV2 } from './cover-templates-v2';
 import './landing-v2.css';
 
 // Public landing (direction "Pressed", T130/T131). Every picture is a real capture of
@@ -26,6 +29,31 @@ const covers=Array.from({length:40},(_,index)=>String(index).padStart(2,'0'));
 const sideA=[['Packs & folders','Home'],['Versions — v1, v2, v3','Beat page'],['Comments on the waveform','Beat page'],['Shared link with password','Link'],['Download per track or all','Link']];
 const sideB=[['Upload portal per folder','Portal'],['40 cover templates','Edit'],['9:16 video editor','Upload'],['Publish to YouTube, Instagram, TikTok','Upload'],['1CE Desktop — alpha, Windows','Bonus']];
 
+// Covers and discs whose template moves in the app (spin, glint, slide...) play
+// here too: the real template runs over its still picture, which stays visible
+// until the template has loaded. cover-NN and disc-NN follow the catalog order,
+// rendered with the same demo item (plum, "markdown 140 b" / "Night Pack").
+const isAnimated=(index:number)=>COVER_TEMPLATE_CATALOG_V2[index]?.animated===true;
+function LiveCover({index,fit}:{index:number;fit:CoverTemplateFitV2}){
+ const entry=COVER_TEMPLATE_CATALOG_V2[index];
+ return <CoverTemplateV2 kind={entry.kind} templateId={entry.id} color={COVER_PALETTE_V2[0]} title={entry.kind==='cd'?'markdown 140 b':'Night Pack'}
+  author="tofdidthat" fields={{bpm:140,key:'B',count:3}} fit={fit} playing/>;
+}
+// Template chunks load only when the wall comes near the screen.
+function useNear<T extends Element>(){
+ const ref=useRef<T|null>(null);
+ const [near,setNear]=useState(false);
+ useEffect(()=>{
+  const element=ref.current;
+  if(!element||near)return;
+  if(typeof IntersectionObserver==='undefined'){setNear(true);return;}
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setNear(true);observer.disconnect();}},{rootMargin:'600px 0px'});
+  observer.observe(element);
+  return()=>observer.disconnect();
+ },[near]);
+ return [ref,near] as const;
+}
+
 function Ctas(){return <div className="lp-ctas"><Link to="/register" className="lp-btn lp-join">Join the beta</Link><Link to="/login" className="lp-btn lp-login">Log in</Link></div>}
 
 export default function LandingPageV2(){
@@ -34,6 +62,7 @@ export default function LandingPageV2(){
   document.title='1CE — Press every beat';
   return()=>{document.title=previous;};
  },[]);
+ const [wall,wallNear]=useNear<HTMLDivElement>();
  return <div className="lp">
   <header className="lp-header">
    <span className="lp-pill"><i/>Invite-only beta</span>
@@ -41,7 +70,12 @@ export default function LandingPageV2(){
   </header>
 
   <section className="lp-hero">
-   {discs.map((id,index)=><img key={id} className={`lp-disc lp-disc-${index+1}`} src={`/landing/disc-${String(id).padStart(2,'0')}.webp`} width={202} height={202} alt="" aria-hidden="true" decoding="async"/>)}
+   {discs.map((id,index)=>{
+    const src=`/landing/disc-${String(id).padStart(2,'0')}.webp`;
+    return isAnimated(id)
+     ?<span key={id} className={`lp-disc lp-disc-${index+1} lp-live lp-live-disc`} aria-hidden="true"><img src={src} width={202} height={202} alt="" decoding="async"/><span className="lp-live-art"><LiveCover index={id} fit="disc"/></span></span>
+     :<img key={id} className={`lp-disc lp-disc-${index+1}`} src={src} width={202} height={202} alt="" aria-hidden="true" decoding="async"/>;
+   })}
    <div className="lp-hero-flow">
     <img className="lp-logo" src="/landing/logo-900.webp" srcSet="/landing/logo-450.webp 450w, /landing/logo-900.webp 900w" sizes="(max-width: 600px) 330px, (max-width: 1100px) 560px, 820px" width={1005} height={520} alt="1CE" fetchPriority="high"/>
     <h1 className="lp-cond">Press every beat.<span>Cover it. Link it. Post it.</span></h1>
@@ -54,8 +88,10 @@ export default function LandingPageV2(){
 
   <section className="lp-wall">
    <div className="lp-wall-top"><h2 className="lp-cond lp-chrome">The wall.<br/>40 covers.</h2><p>Twenty discs, twenty packs. Chrome, crystal, vinyl, barcode, obi, jewel case. Every beat on 1CE wears one — on Home, in the player and on the shared link.</p></div>
-   <div className="lp-grid" role="img" aria-label="The 40 cover templates of 1CE">
-    {covers.map(id=><img key={id} src={`/landing/cover-${id}.webp`} width={222} height={222} alt="" loading="lazy" decoding="async"/>)}
+   <div className="lp-grid" role="img" aria-label="The 40 cover templates of 1CE" ref={wall}>
+    {covers.map((id,index)=>isAnimated(index)
+     ?<span key={id} className="lp-live lp-live-tile"><img src={`/landing/cover-${id}.webp`} width={222} height={222} alt="" loading="lazy" decoding="async"/>{wallNear&&<span className="lp-live-art"><LiveCover index={index} fit="full"/></span>}</span>
+     :<img key={id} src={`/landing/cover-${id}.webp`} width={222} height={222} alt="" loading="lazy" decoding="async"/>)}
    </div>
    <div className="lp-edit"><Shot screen={screens.edit} alt="The Edit window with the cover templates" sizes="(max-width: 1100px) 92vw, 720px"/><div><h3 className="lp-cond lp-chrome">One click<br/>in the Edit window.</h3><p>Pick a template, keep the title or hide it, or drop your own JPG, PNG or WebP. The preview turns while you choose.</p></div></div>
   </section>
