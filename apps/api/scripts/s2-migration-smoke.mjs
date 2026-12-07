@@ -81,7 +81,7 @@ try{
  if(!themeRejected)throw Error('Theme CHECK accepted an unapproved id');
  await pool.query(themeSql);
  await pool.query(themeSql);
- if((await pool.query("SELECT theme FROM account_users WHERE id=$1",[themeAccount])).rows[0]?.theme!=='verde-limao')
+ if((await pool.query("SELECT theme FROM account_users WHERE id=$1",[themeAccount])).rows[0]?.theme!=='lime')
   throw Error('Re-applying theme migration changed a valid saved theme');
  // T143: a theme saved with an old Portuguese id is renamed, not reset.
  await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');
