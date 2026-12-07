@@ -21,6 +21,14 @@ test('T128 the hole is one dark circle without rings',()=>{
  assert.doesNotMatch(acrylic[1],/#ffffff30 17\.5%/);
 });
 
+test('Ice pack keeps a fixed frosty tint; only the disc follows the item colour',()=>{
+ const ice=readFileSync(new URL('../src/cover-templates-v2/edu-pack-gelo.ts',import.meta.url),'utf8');
+ assert.match(ice,/hsl\(var\(--h\) 30% 94% \/ \.32\)/,'the frame tint reads --h');
+ assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl[data-tpl="edu-pack-gelo"] .ice{--h:205}'));
+ // The item's disc rests behind the sleeve; an opaque base keeps it from showing through the frost.
+ assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl.fit-sleeve[data-tpl="edu-pack-gelo"] .ice{background-color:#5b666e}'));
+});
+
 test('T128 the centre logo is printed below the hole, not around it',()=>{
  for(const id of ['boss-cd-anel-luz','boss-pack-mecanico-giro','boss-pack-mecanico','boss-pack-acrilico-brilho','edu-cd-glitch'])assert.ok(COVER_TEMPLATE_HUB_LOGO_IDS_V2.includes(id),id);
  assert.match(COVER_TEMPLATE_BASE_CSS_V2,/\.cd :is\(\.logo,\.ch,\.sl\)\{translate:0 37%;scale:\.75\}/);
