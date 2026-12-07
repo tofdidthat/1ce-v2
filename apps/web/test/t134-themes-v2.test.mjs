@@ -18,6 +18,8 @@ function fakeStorage(){const values=new Map();return {getItem:key=>values.has(ke
 test('all nine themes expose the same thirty tokens',()=>{
  assert.deepEqual([...THEME_IDS_V2],['original','prata','preto','azul-gelo','verde-limao','verde','dourado','vermelho','rosa']);
  assert.equal(THEMES_V2.length,9);
+ // Saved ids stay as they are; the names users see are in English.
+ assert.deepEqual(THEMES_V2.map(theme=>theme.name),['Original','Silver','Black','Ice Blue','Lime','Green','Gold','Red','Pink']);
  for(const theme of THEMES_V2){
   assert.equal(Object.keys(theme.tokens).length,30,theme.id);
   for(const value of Object.values(theme.tokens))assert.match(value,/^#[0-9a-f]{6}([0-9a-f]{2})?$/i,theme.id);

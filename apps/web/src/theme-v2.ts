@@ -35,7 +35,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'prata',name:'Prata',logo:'/themes/logos/prata.webp',preview:'/themes/previews/prata.webp',tokens:{
+  {id:'prata',name:'Silver',logo:'/themes/logos/prata.webp',preview:'/themes/previews/prata.webp',tokens:{
     'background':'#06080c',
     'surface':'#14171c',
     'surfaceTop':'#2a2e34',
@@ -67,7 +67,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'preto',name:'Preto',logo:'/themes/logos/preto.webp',preview:'/themes/previews/preto.webp',tokens:{
+  {id:'preto',name:'Black',logo:'/themes/logos/preto.webp',preview:'/themes/previews/preto.webp',tokens:{
     'background':'#000000',
     'surface':'#101011',
     'surfaceTop':'#1f1f21',
@@ -99,7 +99,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'azul-gelo',name:'Azul-gelo',logo:'/themes/logos/azul-gelo.webp',preview:'/themes/previews/azul-gelo.webp',tokens:{
+  {id:'azul-gelo',name:'Ice Blue',logo:'/themes/logos/azul-gelo.webp',preview:'/themes/previews/azul-gelo.webp',tokens:{
     'background':'#05090c',
     'surface':'#13181c',
     'surfaceTop':'#282f34',
@@ -131,7 +131,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'verde-limao',name:'Verde-limão',logo:'/themes/logos/verde-limao.webp',preview:'/themes/previews/verde-limao.webp',tokens:{
+  {id:'verde-limao',name:'Lime',logo:'/themes/logos/verde-limao.webp',preview:'/themes/previews/verde-limao.webp',tokens:{
     'background':'#070905',
     'surface':'#161813',
     'surfaceTop':'#2c2f28',
@@ -163,7 +163,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'verde',name:'Verde',logo:'/themes/logos/verde.webp',preview:'/themes/previews/verde.webp',tokens:{
+  {id:'verde',name:'Green',logo:'/themes/logos/verde.webp',preview:'/themes/previews/verde.webp',tokens:{
     'background':'#060906',
     'surface':'#141915',
     'surfaceTop':'#29302a',
@@ -195,7 +195,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'dourado',name:'Dourado',logo:'/themes/logos/dourado.webp',preview:'/themes/previews/dourado.webp',tokens:{
+  {id:'dourado',name:'Gold',logo:'/themes/logos/dourado.webp',preview:'/themes/previews/dourado.webp',tokens:{
     'background':'#0b0804',
     'surface':'#1a1712',
     'surfaceTop':'#312d27',
@@ -227,7 +227,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'vermelho',name:'Vermelho',logo:'/themes/logos/vermelho.webp',preview:'/themes/previews/vermelho.webp',tokens:{
+  {id:'vermelho',name:'Red',logo:'/themes/logos/vermelho.webp',preview:'/themes/previews/vermelho.webp',tokens:{
     'background':'#0c0706',
     'surface':'#1c1515',
     'surfaceTop':'#342b2a',
@@ -259,7 +259,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'rosa',name:'Rosa',logo:'/themes/logos/rosa.webp',preview:'/themes/previews/rosa.webp',tokens:{
+  {id:'rosa',name:'Pink',logo:'/themes/logos/rosa.webp',preview:'/themes/previews/rosa.webp',tokens:{
     'background':'#0b0709',
     'surface':'#1b1518',
     'surfaceTop':'#332b2f',
