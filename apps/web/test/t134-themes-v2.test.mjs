@@ -16,7 +16,7 @@ function fakeRoot(){
 function fakeStorage(){const values=new Map();return {getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,value),values};}
 
 test('all nine themes expose the same thirty tokens',()=>{
- assert.deepEqual([...THEME_IDS_V2],['original','prata','preto','azul-gelo','verde-limao','verde','dourado','vermelho','rosa']);
+ assert.deepEqual([...THEME_IDS_V2],['original','silver','black','ice-blue','lime','green','gold','red','pink']);
  assert.equal(THEMES_V2.length,9);
  // Saved ids stay as they are; the names users see are in English.
  assert.deepEqual(THEMES_V2.map(theme=>theme.name),['Original','Silver','Black','Ice Blue','Lime','Green','Gold','Red','Pink']);
@@ -27,14 +27,16 @@ test('all nine themes expose the same thirty tokens',()=>{
 });
 
 test('an invalid or missing theme always falls back to Original',()=>{
- assert.equal(normalizeThemeV2('dourado'),'dourado');
+ assert.equal(normalizeThemeV2('gold'),'gold');
+ assert.equal(normalizeThemeV2('dourado'),'gold');
+ assert.equal(normalizeThemeV2('constructor'),'original');
  assert.equal(normalizeThemeV2('neon'),'original');
  assert.equal(normalizeThemeV2(null),'original');
  assert.equal(normalizeThemeV2(undefined),'original');
  assert.equal(themeLogoV2('nope'),'/1ce-logo.png');
  assert.equal(themeLogoV2('original'),'/1ce-logo.png');
- assert.equal(themeLogoV2('dourado'),'/themes/logos/header/dourado.webp');
- assert.equal(themePreviewV2('rosa'),'/themes/previews/rosa.webp');
+ assert.equal(themeLogoV2('gold'),'/themes/logos/header/gold.webp');
+ assert.equal(themePreviewV2('pink'),'/themes/previews/pink.webp');
 });
 
 test('header logos keep the square canvas of /1ce-logo.png, so the logo shows at the Original size',()=>{
@@ -57,8 +59,8 @@ test('hovering a theme in Customize also swaps the header logo, and leaving rest
 
 test('applying a theme sets every CSS variable and the data-theme marker',()=>{
  const root=fakeRoot();
- assert.equal(applyThemeV2('azul-gelo',root),'azul-gelo');
- assert.equal(root.attributes['data-theme'],'azul-gelo');
+ assert.equal(applyThemeV2('ice-blue',root),'ice-blue');
+ assert.equal(root.attributes['data-theme'],'ice-blue');
  assert.equal(root.props['--1ce-background'],'#05090c');
  assert.equal(root.props['--1ce-accent'],'#6cc4f4');
  assert.equal(Object.keys(root.props).length,30);
@@ -70,9 +72,12 @@ test('applying a theme sets every CSS variable and the data-theme marker',()=>{
 test('the browser copy is per account and ignores corrupted values',()=>{
  const storage=fakeStorage();
  assert.equal(readStoredThemeV2(7,storage),'original');
- storeThemeV2(7,'dourado',storage);
- assert.equal(storage.values.get('1ce.theme.v1.7'),'dourado');
- assert.equal(readStoredThemeV2(7,storage),'dourado');
+ storeThemeV2(7,'gold',storage);
+ assert.equal(storage.values.get('1ce.theme.v1.7'),'gold');
+ assert.equal(readStoredThemeV2(7,storage),'gold');
+ // A theme cached by an older build under its Portuguese id still loads.
+ storage.values.set('1ce.theme.v1.7','dourado');
+ assert.equal(readStoredThemeV2(7,storage),'gold');
  assert.equal(readStoredThemeV2(8,storage),'original');
  storeThemeV2(7,'neon',storage);
  assert.equal(readStoredThemeV2(7,storage),'original');

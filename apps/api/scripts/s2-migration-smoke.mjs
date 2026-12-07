@@ -32,6 +32,7 @@ const plansSql=await migration('011_storage_plans_completion_leases.sql');
 const t121Sql=await migration('027_t121_sharing_folders_versions.sql');
 const t123Sql=await migration('028_t123_upload_portals.sql');
 const themeSql=await migration('030_theme_preferences.sql');
+const themeEnglishSql=await migration('032_theme_ids_english.sql');
 const pool=new pg.Pool({connectionString,max:8,connectionTimeoutMillis:5000});
 try{
  // Base schema is created ONLY in this disposable local PostgreSQL database.
@@ -73,7 +74,7 @@ try{
  const themeAccount=(await pool.query("INSERT INTO account_users(email) VALUES('s2-theme@example.test') RETURNING id")).rows[0].id;
  if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[themeAccount])).rows[0]?.theme!=='original')
   throw Error('Theme column default is not original');
- await pool.query("UPDATE account_users SET theme='verde-limao' WHERE id=$1",[themeAccount]);
+ await pool.query("UPDATE account_users SET theme='lime' WHERE id=$1",[themeAccount]);
  let themeRejected=false;
  try{await pool.query("UPDATE account_users SET theme='neon' WHERE id=$1",[themeAccount]);}
  catch(error){themeRejected=error.code==='23514';}
@@ -82,6 +83,21 @@ try{
  await pool.query(themeSql);
  if((await pool.query("SELECT theme FROM account_users WHERE id=$1",[themeAccount])).rows[0]?.theme!=='verde-limao')
   throw Error('Re-applying theme migration changed a valid saved theme');
+ // T143: a theme saved with an old Portuguese id is renamed, not reset.
+ await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');
+ const ptAccount=(await pool.query("INSERT INTO account_users(email,theme) VALUES('s2-theme-pt@example.test','dourado') RETURNING id")).rows[0].id;
+ for(const statement of themeSchemaStatements)await pool.query(statement);
+ if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[ptAccount])).rows[0]?.theme!=='gold')
+  throw Error('Runtime theme bootstrap did not rename a Portuguese theme id');
+ await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');
+ await pool.query("UPDATE account_users SET theme='rosa' WHERE id=$1",[ptAccount]);
+ await pool.query(themeEnglishSql);
+ await pool.query(themeEnglishSql);
+ await pool.query(themeSql);
+ if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[ptAccount])).rows[0]?.theme!=='pink')
+  throw Error('Theme migration 032 did not rename a Portuguese theme id');
+ if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[themeAccount])).rows[0]?.theme!=='lime')
+  throw Error('Re-applying theme migrations changed a valid saved theme');
  // A failed runtime bootstrap (lock_timeout while another session holds the
  // table) must leave its pooled connection usable, not in an aborted transaction.
  await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');

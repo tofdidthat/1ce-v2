@@ -1,6 +1,6 @@
 // T134 site themes, generated from the approved T132 tokens (30 per theme).
 // The Original theme is the current look; it must keep every existing visual.
-export type ThemeIdV2='original'|'prata'|'preto'|'azul-gelo'|'verde-limao'|'verde'|'dourado'|'vermelho'|'rosa';
+export type ThemeIdV2='original'|'silver'|'black'|'ice-blue'|'lime'|'green'|'gold'|'red'|'pink';
 export type ThemeV2={id:ThemeIdV2;name:string;logo:string;preview:string;tokens:Record<string,string>};
 export const THEMES_V2:readonly ThemeV2[]=[
   {id:'original',name:'Original',logo:'/themes/logos/original.webp',preview:'/themes/previews/original.webp',tokens:{
@@ -35,7 +35,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'prata',name:'Silver',logo:'/themes/logos/prata.webp',preview:'/themes/previews/prata.webp',tokens:{
+  {id:'silver',name:'Silver',logo:'/themes/logos/silver.webp',preview:'/themes/previews/silver.webp',tokens:{
     'background':'#06080c',
     'surface':'#14171c',
     'surfaceTop':'#2a2e34',
@@ -67,7 +67,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'preto',name:'Black',logo:'/themes/logos/preto.webp',preview:'/themes/previews/preto.webp',tokens:{
+  {id:'black',name:'Black',logo:'/themes/logos/black.webp',preview:'/themes/previews/black.webp',tokens:{
     'background':'#000000',
     'surface':'#101011',
     'surfaceTop':'#1f1f21',
@@ -99,7 +99,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'azul-gelo',name:'Ice Blue',logo:'/themes/logos/azul-gelo.webp',preview:'/themes/previews/azul-gelo.webp',tokens:{
+  {id:'ice-blue',name:'Ice Blue',logo:'/themes/logos/ice-blue.webp',preview:'/themes/previews/ice-blue.webp',tokens:{
     'background':'#05090c',
     'surface':'#13181c',
     'surfaceTop':'#282f34',
@@ -131,7 +131,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'verde-limao',name:'Lime',logo:'/themes/logos/verde-limao.webp',preview:'/themes/previews/verde-limao.webp',tokens:{
+  {id:'lime',name:'Lime',logo:'/themes/logos/lime.webp',preview:'/themes/previews/lime.webp',tokens:{
     'background':'#070905',
     'surface':'#161813',
     'surfaceTop':'#2c2f28',
@@ -163,7 +163,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'verde',name:'Green',logo:'/themes/logos/verde.webp',preview:'/themes/previews/verde.webp',tokens:{
+  {id:'green',name:'Green',logo:'/themes/logos/green.webp',preview:'/themes/previews/green.webp',tokens:{
     'background':'#060906',
     'surface':'#141915',
     'surfaceTop':'#29302a',
@@ -195,7 +195,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'dourado',name:'Gold',logo:'/themes/logos/dourado.webp',preview:'/themes/previews/dourado.webp',tokens:{
+  {id:'gold',name:'Gold',logo:'/themes/logos/gold.webp',preview:'/themes/previews/gold.webp',tokens:{
     'background':'#0b0804',
     'surface':'#1a1712',
     'surfaceTop':'#312d27',
@@ -227,7 +227,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'vermelho',name:'Red',logo:'/themes/logos/vermelho.webp',preview:'/themes/previews/vermelho.webp',tokens:{
+  {id:'red',name:'Red',logo:'/themes/logos/red.webp',preview:'/themes/previews/red.webp',tokens:{
     'background':'#0c0706',
     'surface':'#1c1515',
     'surfaceTop':'#342b2a',
@@ -259,7 +259,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'rosa',name:'Pink',logo:'/themes/logos/rosa.webp',preview:'/themes/previews/rosa.webp',tokens:{
+  {id:'pink',name:'Pink',logo:'/themes/logos/pink.webp',preview:'/themes/previews/pink.webp',tokens:{
     'background':'#0b0709',
     'surface':'#1b1518',
     'surfaceTop':'#332b2f',
@@ -294,11 +294,16 @@ export const THEMES_V2:readonly ThemeV2[]=[
 ];
 export const THEME_IDS_V2=THEMES_V2.map(theme=>theme.id);
 const byId=new Map(THEMES_V2.map(theme=>[theme.id,theme]));
+/** Ids saved before the themes had English ids (browser copies, an older API). */
+export const LEGACY_THEME_IDS_V2:Readonly<Record<string,ThemeIdV2>>={prata:'silver',preto:'black','azul-gelo':'ice-blue','verde-limao':'lime',verde:'green',dourado:'gold',vermelho:'red',rosa:'pink'};
 /** Untrusted values (URL, local storage, server) fall back to Original. */
 export function isThemeIdV2(value:unknown):value is ThemeIdV2{
  return typeof value==='string'&&byId.has(value as ThemeIdV2);
 }
-export function normalizeThemeV2(value:unknown):ThemeIdV2{return isThemeIdV2(value)?value:'original';}
+export function normalizeThemeV2(value:unknown):ThemeIdV2{
+ if(isThemeIdV2(value))return value;
+ return typeof value==='string'&&Object.hasOwn(LEGACY_THEME_IDS_V2,value)?LEGACY_THEME_IDS_V2[value]:'original';
+}
 export function themeByIdV2(value:unknown):ThemeV2{return byId.get(normalizeThemeV2(value))!;}
 export function cssVariableV2(token:string):string{return '--1ce-'+token.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase());}
 /** Header logos: Original keeps the current PNG, so its look does not change. */
