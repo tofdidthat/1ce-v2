@@ -1,12 +1,14 @@
-// T134: the runtime bootstrap (ensureThemeSchema) must install exactly the same
-// schema as history/database/030_theme_preferences.sql, because a deploy can run
-// the code before (or without) the migration.
+// T134/T143: the runtime bootstrap (ensureThemeSchema) must install exactly the
+// same schema as history/database/030_theme_preferences.sql and
+// 032_theme_ids_english.sql, because a deploy can run the code before (or
+// without) the migrations, and either file may be run again later.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {THEME_IDS_V2,themeSchemaStatements} from '../dist/theme-preferences.js';
+import {LEGACY_THEME_IDS_V2,THEME_IDS_V2,themeSchemaStatements} from '../dist/theme-preferences.js';
 
-const migrationPath=new URL('../../../history/database/030_theme_preferences.sql',import.meta.url);
+const migrationPaths=['030_theme_preferences.sql','032_theme_ids_english.sql'].map(name=>new URL('../../../history/database/'+name,import.meta.url));
+const readMigrations=()=>Promise.all(migrationPaths.map(path=>readFile(path,'utf8')));
 const runtimeSQL=themeSchemaStatements.join('\n');
 const CHECK=/CHECK\s*\(\s*theme IS NULL OR theme IN \(([^)]*)\)\s*\)/i;
 const themeIdsIn=sql=>{
@@ -14,8 +16,8 @@ const themeIdsIn=sql=>{
  return match?[...match[1].matchAll(/'([^']+)'/g)].map(item=>item[1]):null;
 };
 
-test('runtime bootstrap installs the same column, CHECK and values as migration 030',async()=>{
- const migration=await readFile(migrationPath,'utf8');
+test('runtime bootstrap installs the same column, CHECK and values as migrations 030 and 032',async()=>{
+ for(const migration of await readMigrations()){
  const migrationIds=themeIdsIn(migration);
  assert.ok(migrationIds,'migration must declare the theme CHECK');
  assert.deepEqual(migrationIds,[...THEME_IDS_V2]);
@@ -35,6 +37,13 @@ test('runtime bootstrap installs the same column, CHECK and values as migration 
   const update=sql.match(/UPDATE account_users SET theme='original'[\s\S]*?NOT IN \(([^)]*)\)/i);
   assert.ok(update,'normalization UPDATE not found');
   assert.deepEqual([...update[1].matchAll(/'([^']+)'/g)].map(item=>item[1]),[...THEME_IDS_V2]);
+  // Old Portuguese ids are renamed before the normalization can reset them.
+  const rename=sql.match(/UPDATE account_users SET theme=CASE theme ([\s\S]*?) END\s+WHERE theme IN \(([^)]*)\)/i);
+  assert.ok(rename,'legacy rename UPDATE not found');
+  assert.deepEqual(Object.fromEntries([...rename[1].matchAll(/WHEN '([^']+)' THEN '([^']+)'/g)].map(item=>[item[1],item[2]])),{...LEGACY_THEME_IDS_V2});
+  assert.deepEqual([...rename[2].matchAll(/'([^']+)'/g)].map(item=>item[1]),Object.keys(LEGACY_THEME_IDS_V2));
+  assert.ok(sql.indexOf('DROP CONSTRAINT IF EXISTS')<sql.indexOf('SET theme=CASE')&&sql.indexOf('SET theme=CASE')<sql.indexOf("SET theme='original'"),'drop CHECK, rename, then normalize');
+ }
  }
 });
 
@@ -48,8 +57,7 @@ test('runtime bootstrap is one DO block without explicit transaction control',()
 });
 
 test('runtime bootstrap keeps the migration lock_timeout',async()=>{
- const migration=await readFile(migrationPath,'utf8');
- assert.ok(migration.includes("SET LOCAL lock_timeout = '5s'"));
+ for(const migration of await readMigrations())assert.ok(migration.includes("SET LOCAL lock_timeout = '5s'"));
  assert.ok(runtimeSQL.includes("PERFORM set_config('lock_timeout','5s',true)"));
 });
 

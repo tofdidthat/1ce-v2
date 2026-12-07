@@ -6,14 +6,19 @@ import type {QueryableV2} from '../../../packages/shared/contracts.js';
 type AccountV2={id:number};
 type SessionLookupV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 
-export const THEME_IDS_V2=['original','prata','preto','azul-gelo','verde-limao','verde','dourado','vermelho','rosa'] as const;
+export const THEME_IDS_V2=['original','silver','black','ice-blue','lime','green','gold','red','pink'] as const;
 export type ThemeIdV2=typeof THEME_IDS_V2[number];
+// T143: the themes first shipped with Portuguese ids. Saved rows are renamed by
+// the schema below; requests from a web build that still sends an old id map too.
+export const LEGACY_THEME_IDS_V2:Readonly<Record<string,ThemeIdV2>>={prata:'silver',preto:'black','azul-gelo':'ice-blue','verde-limao':'lime',verde:'green',dourado:'gold',vermelho:'red',rosa:'pink'};
 export function normalizeThemeV2(value:unknown):ThemeIdV2|null{
- return typeof value==='string'&&(THEME_IDS_V2 as readonly string[]).includes(value)?value as ThemeIdV2:null;
+ if(typeof value!=='string')return null;
+ if((THEME_IDS_V2 as readonly string[]).includes(value))return value as ThemeIdV2;
+ return Object.hasOwn(LEGACY_THEME_IDS_V2,value)?LEGACY_THEME_IDS_V2[value]:null;
 }
 
-// Same schema as history/database/030_theme_preferences.sql (column, default
-// 'original', normalization and CHECK), applied once per process: a deploy that
+// Same schema as history/database/032_theme_ids_english.sql (column, default
+// 'original', legacy ids renamed to English, normalization and CHECK), applied once per process: a deploy that
 // skips the migration still gets the CHECK, including when the column already
 // exists without it. The DDL only runs when the catalog is missing the default
 // or a CHECK that lists every current id, so a normal start takes no table lock.
@@ -24,6 +29,8 @@ export function normalizeThemeV2(value:unknown):ThemeIdV2|null{
 // from THEME_IDS_V2 so runtime and request validation cannot drift.
 const THEME_IDS_SQL_V2=THEME_IDS_V2.map(id=>`'${id}'`).join(',');
 const THEME_CHECK_HAS_ALL_IDS_V2=THEME_IDS_V2.map(id=>`'%''${id}''%'`).join(',');
+const THEME_LEGACY_SQL_V2=Object.keys(LEGACY_THEME_IDS_V2).map(id=>`'${id}'`).join(',');
+const THEME_LEGACY_CASE_V2=Object.entries(LEGACY_THEME_IDS_V2).map(([from,to])=>`WHEN '${from}' THEN '${to}'`).join(' ');
 export const themeSchemaStatements:readonly string[]=[`DO $theme$
 BEGIN
  PERFORM set_config('lock_timeout','5s',true);
@@ -36,9 +43,11 @@ BEGIN
  THEN
   ALTER TABLE account_users ADD COLUMN IF NOT EXISTS theme TEXT;
   ALTER TABLE account_users ALTER COLUMN theme SET DEFAULT 'original';
+  ALTER TABLE account_users DROP CONSTRAINT IF EXISTS account_users_theme_check;
+  UPDATE account_users SET theme=CASE theme ${THEME_LEGACY_CASE_V2} END
+   WHERE theme IN (${THEME_LEGACY_SQL_V2});
   UPDATE account_users SET theme='original'
    WHERE theme IS NOT NULL AND theme NOT IN (${THEME_IDS_SQL_V2});
-  ALTER TABLE account_users DROP CONSTRAINT IF EXISTS account_users_theme_check;
   ALTER TABLE account_users ADD CONSTRAINT account_users_theme_check
    CHECK (theme IS NULL OR theme IN (${THEME_IDS_SQL_V2}));
  END IF;

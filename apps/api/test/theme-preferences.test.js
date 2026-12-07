@@ -35,8 +35,12 @@ let last;
 function response0(){last=response();return last;}
 
 test('the nine approved ids are the only accepted themes',()=>{
- assert.deepEqual([...THEME_IDS_V2],['original','prata','preto','azul-gelo','verde-limao','verde','dourado','vermelho','rosa']);
- assert.equal(normalizeThemeV2('dourado'),'dourado');
+ assert.deepEqual([...THEME_IDS_V2],['original','silver','black','ice-blue','lime','green','gold','red','pink']);
+ assert.equal(normalizeThemeV2('gold'),'gold');
+ // T143: a web build that still sends an old Portuguese id gets the English one.
+ assert.equal(normalizeThemeV2('dourado'),'gold');
+ assert.equal(normalizeThemeV2('azul-gelo'),'ice-blue');
+ assert.equal(normalizeThemeV2('constructor'),null);
  assert.equal(normalizeThemeV2('neon'),null);
  assert.equal(normalizeThemeV2(''),null);
  assert.equal(normalizeThemeV2(7),null);
@@ -47,16 +51,16 @@ test('GET returns Original for a new account and for a stored invalid value',asy
  const h=fakeBackend();
  await call(h,'GET','/api/theme');assert.equal(last.status,200);assert.equal(last.json().theme,'original');
  h.state.theme='legacy-purple';await call(h,'GET','/api/theme');assert.equal(last.json().theme,'original');
- h.state.theme='verde-limao';await call(h,'GET','/api/theme');assert.equal(last.json().theme,'verde-limao');
+ h.state.theme='lime';await call(h,'GET','/api/theme');assert.equal(last.json().theme,'lime');
 });
 
 test('PATCH saves an approved theme and rejects anything else',async()=>{
  resetThemeSchemaForTests();
  const h=fakeBackend();
  await call(h,'PATCH','/api/theme',{theme:'rosa'});
- assert.equal(last.status,200);assert.equal(last.json().theme,'rosa');assert.equal(h.state.theme,'rosa');
+ assert.equal(last.status,200);assert.equal(last.json().theme,'pink');assert.equal(h.state.theme,'pink');
  await call(h,'PATCH','/api/theme',{theme:'neon'});
- assert.equal(last.status,400);assert.equal(h.state.theme,'rosa');
+ assert.equal(last.status,400);assert.equal(h.state.theme,'pink');
  await call(h,'PATCH','/api/theme',{});
  assert.equal(last.status,400);
  await call(h,'PATCH','/api/theme',{theme:'PRETO'});
