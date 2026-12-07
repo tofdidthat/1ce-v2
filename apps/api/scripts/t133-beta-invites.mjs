@@ -38,6 +38,7 @@ for(const file of readdirSync(migrations).filter(name=>/^\d{3}_.*\.sql$/.test(na
  await db.query(readFileSync(resolve(migrations,file),'utf8'));
 // 029 is idempotent: a second run changes nothing and does not fail.
 await db.query(readFileSync(resolve(migrations,'029_t133_beta_invites.sql'),'utf8'));
+await db.query(readFileSync(resolve(migrations,'031_invite_codes.sql'),'utf8'));
 
 async function account(email,{googleId=null}={}){
  const id=Number((await db.query('INSERT INTO account_users(email,email_verified,name,google_id) VALUES($1,true,$2,$3) RETURNING id',[email,email.split('@')[0],googleId])).rows[0].id);
@@ -50,7 +51,7 @@ await db.query("INSERT INTO library_folders(id,user_id,title) VALUES(gen_random_
 
 const WEB='https://web.t133.invalid';
 Object.assign(process.env,{
- DATABASE_URL:databaseUrl,WEB_ORIGIN:WEB,ADMIN_USER_IDS:String(owner.id),ADMIN_EMAILS:'',WEB_BETA_GOOGLE_EMAILS:'listed@t133.invalid',
+ DATABASE_URL:databaseUrl,WEB_ORIGIN:WEB,ADMIN_ORIGIN:'https://admin.t133.invalid',ADMIN_USER_IDS:String(owner.id),ADMIN_EMAILS:'',WEB_BETA_GOOGLE_EMAILS:'listed@t133.invalid',
  GOOGLE_CLIENT_ID:'t133-client',GOOGLE_CLIENT_SECRET:'t133-client-secret-not-real',GOOGLE_REDIRECT_URI:'https://api.t133.invalid/auth/google/callback'
 });
 const {apiServer,apiPool}=await import('../dist/server.js');
@@ -181,5 +182,58 @@ eq((await googleLogin({sub:'google-later',email:'later@example.test'})).denied,'
 await call(owner,'POST','/api/admin/beta-requests/'+later.id+'/approve',{});
 ok((await googleLogin({sub:'google-later',email:'later@example.test'})).token);
 
+// ---------- Admin site origin: /api/admin/* only ----------
+const ADMIN='https://admin.t133.invalid';
+const fromAdmin=await call(owner,'GET','/api/admin/beta-accounts',undefined,{origin:ADMIN});
+eq(fromAdmin.status,200);
+eq((await fetch(base+'/api/admin/me',{headers:{Origin:ADMIN,Cookie:'onece_v2_session='+owner.token}})).headers.get('access-control-allow-origin'),ADMIN);
+for(const path of ['/api/invites/me','/api/notifications','/auth/me'])eq((await call(owner,'GET',path,undefined,{origin:ADMIN})).status,403,'admin origin must not reach '+path);
+eq((await call(owner,'GET','/api/admin/me',undefined,{origin:'https://evil.t133.invalid'})).status,403);
+
+// ---------- Personal invite codes ----------
+eq((await call(null,'GET','/api/invites/me')).status,401);
+const host=await account('host@t133.invalid');
+const mine=await call(host,'GET','/api/invites/me');
+eq(mine.status,200);ok(/^[A-HJ-NP-Z2-9]{8}$/.test(mine.json.code));eq(mine.json.maxUses,3);eq(mine.json.remaining,3);eq(mine.json.invited.length,0);
+eq((await call(host,'GET','/api/invites/me')).json.code,mine.json.code,'the code is stable');
+const code=mine.json.code,typed=code.slice(0,4).toLowerCase()+'-'+code.slice(4);
+// A code approves at once and the person can sign in with Google.
+const joined=await call(null,'POST','/api/public/beta-requests',request('friend1@example.test',{name:'Friend One',invite:typed}),{ip:'198.51.100.20'});
+eq(joined.status,200);eq(joined.json.approved,true);
+eq((await db.query("SELECT status,invited_by FROM v2_beta_invites WHERE email='friend1@example.test'")).rows[0].invited_by,host.id);
+ok((await googleLogin({sub:'google-friend1',email:'friend1@example.test'})).token);
+// A pending request is upgraded by a code.
+await call(null,'POST','/api/public/beta-requests',request('friend2@example.test',{name:'Friend Two'}),{ip:'198.51.100.21'});
+eq((await call(null,'POST','/api/public/beta-requests',request('friend2@example.test',{name:'Friend Two',invite:code}),{ip:'198.51.100.22'})).json.approved,true);
+eq((await db.query("SELECT status FROM v2_beta_invites WHERE email='friend2@example.test'")).rows[0].status,'approved');
+// An e-mail that already has an account gets the same answer and spends no use.
+const sameAnswer=await call(null,'POST','/api/public/beta-requests',request('member@t133.invalid',{invite:code}),{ip:'198.51.100.23'});
+eq(sameAnswer.status,joined.status);eq(sameAnswer.text,joined.text);
+eq((await call(host,'GET','/api/invites/me')).json.remaining,1);
+// Concurrent requests never spend more uses than the code has.
+const race=await Promise.all(['racer1','racer2','racer3'].map((who,index)=>call(null,'POST','/api/public/beta-requests',request(who+'@example.test',{name:who,invite:code}),{ip:'198.51.100.3'+index})));
+eq(race.filter(out=>out.status===200).length,1);eq(race.filter(out=>out.status===400).length,2);
+const after=(await call(host,'GET','/api/invites/me')).json;
+eq(after.used,3);eq(after.remaining,0);eq(after.invited.length,3);
+ok(after.invited.some(row=>row.name==='Friend One'&&row.joined)&&after.invited.every(row=>!('email' in row)));
+// Used up, invalid and malformed codes are refused and store nothing.
+for(const [index,bad] of [code,'ZZZZZZZZ','not a code'].entries()){
+ const out=await call(null,'POST','/api/public/beta-requests',request('nope'+index+'@example.test',{invite:bad}),{ip:'198.51.100.4'+index});
+ eq(out.status,400);
+}
+eq((await db.query("SELECT count(*)::int AS n FROM v2_beta_invites WHERE email LIKE 'nope%'")).rows[0].n,0);
+// The admin can change one account's limit; nobody else can.
+eq((await call(member,'PATCH','/api/admin/invite-codes/'+host.id,{maxUses:10})).status,404);
+eq((await call(owner,'PATCH','/api/admin/invite-codes/'+host.id,{maxUses:-1})).status,400);
+const raised=await call(owner,'PATCH','/api/admin/invite-codes/'+host.id,{maxUses:4},{origin:ADMIN});
+eq(raised.status,200);eq(raised.json.invites.maxUses,4);
+ok((await call(owner,'GET','/api/admin/beta-accounts')).json.accounts.some(row=>row.userId===host.id&&row.invites.maxUses===4&&row.invites.used===3));
+eq((await call(null,'POST','/api/public/beta-requests',request('fourth@example.test',{name:'Fourth',invite:code}),{ip:'198.51.100.50'})).status,200);
+ok((await call(owner,'GET','/api/admin/beta-requests?status=approved')).json.requests.some(row=>row.email==='fourth@example.test'&&row.invitedBy?.userId===host.id));
+// A revoked account's code stops working.
+await db.query('UPDATE v2_invite_codes SET max_uses=10 WHERE user_id=$1',[host.id]);
+await call(owner,'POST','/api/admin/beta-accounts/revoke',{email:'host@t133.invalid'});
+eq((await call(null,'POST','/api/public/beta-requests',request('fifth@example.test',{invite:code}),{ip:'198.51.100.51'})).status,400);
+
 apiServer.close();await apiPool.end();await db.end();
-console.log('T133 beta invites ok: '+checks+' checks (form, limits, honeypot, same answer, admin-only, approve/decline, Google sign-in, revoke/restore)');
+console.log('T133 beta invites ok: '+checks+' checks (form, limits, honeypot, same answer, admin-only, admin origin, approve/decline, Google sign-in, revoke/restore, invite codes)');

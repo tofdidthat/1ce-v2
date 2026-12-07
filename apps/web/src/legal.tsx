@@ -171,7 +171,8 @@ export function PrivacyPage() {
           When you request a beta invite at /register, 1ce keeps the name, e-mail, optional Instagram
           handle and the sentence you write, together with the date of the request. They are used only to
           review the request, give access if it is approved and contact you about the beta; they are not
-          shown to other users or sold. To stop abuse, the service briefly keeps a one-way hash of your
+          sold. If you use another user's invite code, access is given at once, 1ce records which account
+          invited you, and that account sees your name (not your e-mail) in its invites. To stop abuse, the service briefly keeps a one-way hash of your
           network address and e-mail to limit repeated requests. You may ask for your request to be deleted
           at any time through the contact information below.
         </p>

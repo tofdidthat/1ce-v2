@@ -19,7 +19,7 @@
 .ad-filters button.is-on span{background:#0a0a0b22}
 .ad-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .ad-row{display:grid;grid-template-columns:minmax(200px,1.1fr) 2fr auto auto;gap:18px;align-items:center;background:#131219;border:1px solid #ffffff14;border-radius:14px;padding:16px 18px}
-.ad-account{grid-template-columns:minmax(220px,1.4fr) 1fr auto}
+.ad-account{grid-template-columns:minmax(220px,1.4fr) 1fr auto auto}
 .ad-who{display:grid;gap:3px;min-width:0}
 .ad-who b{font-size:15px}
 .ad-who span,.ad-who a{font-size:13px;color:#a8a6b3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -48,3 +48,15 @@
  .ad-row,.ad-account{grid-template-columns:1fr;gap:10px}
  .ad-actions{justify-content:flex-start}
 }
+/* Admin site: header label, sign-in gate and the per-account invite allowance. */
+html,body{margin:0;background:#0b0a0f}
+a{color:inherit;text-decoration:none}
+.ad-site{margin-right:auto;margin-left:14px;padding:3px 10px;border:1px solid #ffffff22;border-radius:999px;color:#c8ff2e;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.ad-gate{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.ad-gate p{margin:0;color:#a8a6b3}
+.ad-gate a{display:inline-flex;padding:10px 16px;border-radius:999px;font-weight:600}
+.ad-invites{display:flex;align-items:center;gap:6px;color:#a8a6b3;font-size:12.5px;white-space:nowrap}
+.ad-invites input{width:48px;padding:5px 7px;border:1px solid #ffffff22;border-radius:8px;background:#0b0a0f;color:#f4f4f6;font:inherit;text-align:center}
+.ad-invites input[aria-invalid="true"]{border-color:#ff7a8a}
+.ad-invites .ad-ghost{padding:5px 10px;border:1px solid #c8ff2e66;border-radius:999px;background:transparent;color:#d9ff7a;font:inherit;font-weight:600;cursor:pointer}
+.ad-error-inline{color:#ff9aa6}

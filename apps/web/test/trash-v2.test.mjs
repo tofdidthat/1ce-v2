@@ -12,7 +12,7 @@ test('Settings places Trash directly before Terms while preserving Privacy and L
  const c=settings.indexOf('href="/privacy"');
  const d=settings.indexOf('onece-account-logout');
  assert.ok(a>=0&&b>a&&c>b&&d>c);
- assert.match(settings,/trashOpen\?<TrashSettingsV2/);
+ assert.match(settings,/panel==='trash'\?<TrashSettingsV2/);
 });
 test('Trash UI requires explicit confirmation and warns that R2 deletion is permanent',()=>{
  assert.match(panel,/confirmation:confirm/);

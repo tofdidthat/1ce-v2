@@ -4,10 +4,10 @@ import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import './account-settings-v2.css';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import TrashSettingsV2 from './trash-settings-v2';
-import {ArrowUpRight,Check,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound,Inbox} from 'lucide-react';
-import {Link} from 'react-router-dom';
-import {useBetaAdminV2} from './admin-v2';
-import {THEMES_V2,type ThemeIdV2} from './theme-v2';
+import {ArrowUpRight,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound,Palette,Ticket} from 'lucide-react';
+import {themeByIdV2,type ThemeIdV2} from './theme-v2';
+import CustomizeSettingsV2 from './customize-settings-v2';
+import InvitesSettingsV2 from './invites-settings-v2';
 
 const api=import.meta.env.VITE_API_URL;
 async function request(path:string,options:RequestInit):Promise<AccountUserV2>{
@@ -20,32 +20,17 @@ async function request(path:string,options:RequestInit):Promise<AccountUserV2>{
 function isValidUsername(value:string){
  return /^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$/.test(value)&&!value.includes('..')&&!/^[0-9]+$/.test(value);
 }
-// T134: one card per approved theme. Hover/focus applies the theme at once (a
-// real preview); leaving restores the saved one; clicking saves it.
-function ThemePickerV2({theme,saving,error,onChange,onPreview,onPreviewEnd}:{theme:ThemeIdV2;saving:boolean;error:string;onChange:(theme:ThemeIdV2)=>Promise<void>;onPreview:(theme:ThemeIdV2)=>void;onPreviewEnd:()=>void}){
- return <section className="onece-account-card onece-theme-card" aria-label="Customize">
-  <div className="onece-theme-head">
-   <div>
-    <h2 className="onece-account-group-heading">Personalizar</h2>
-    <p className="onece-theme-copy">Pick a look for the whole app. Public pages keep the default.</p>
-   </div>
-   <button type="button" className="onece-theme-reset" disabled={saving||theme==='original'} onClick={()=>void onChange('original')}>Back to Original</button>
-  </div>
-  <div className="onece-theme-grid" role="group" aria-label="Site theme">
-   {THEMES_V2.map(option=><button key={option.id} type="button" className="onece-theme-option" aria-pressed={theme===option.id} disabled={saving} title={option.name} onPointerEnter={()=>onPreview(option.id)} onPointerLeave={onPreviewEnd} onFocus={()=>onPreview(option.id)} onBlur={onPreviewEnd} onClick={()=>void onChange(option.id)}>
-    <img className="onece-theme-preview" src={option.preview} alt="" loading="lazy" decoding="async"/>
-    <span className="onece-theme-meta"><img className="onece-theme-logo" src={option.logo} alt=""/><span className="onece-theme-name">{option.name}</span>{theme===option.id&&<Check size={14} aria-hidden="true"/>}</span>
-   </button>)}
-  </div>
-  {error&&<p className="onece-account-error" role="alert">{error}</p>}
- </section>;
-}
+type SettingsPanelV2='list'|'trash'|'invites'|'customize';
 export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLogout,theme,themeSaving,themeError,onThemeChange,onThemePreview,onThemePreviewEnd}:{user:AccountUserV2;onUserChange:(user:AccountUserV2)=>void;onViewProfile:()=>void;onLogout:()=>Promise<void>;theme:ThemeIdV2;themeSaving:boolean;themeError:string;onThemeChange:(theme:ThemeIdV2)=>Promise<void>;onThemePreview:(theme:ThemeIdV2)=>void;onThemePreviewEnd:()=>void}){
  const [editing,setEditing]=useState(false);
- const [trashOpen,setTrashOpen]=useState(false);
- // Only the owner (checked by the server) sees the Admin entry.
- const adminAccess=useBetaAdminV2();
- useEffect(()=>{if(new URLSearchParams(window.location.search).get('edit')==='profile')setEditing(true);},[]);
+ // Trash, Invites and Customize open as pages inside Settings (Customize uses the full width).
+ const [panel,setPanel]=useState<SettingsPanelV2>('list');
+ useEffect(()=>{
+  const params=new URLSearchParams(window.location.search);
+  if(params.get('edit')==='profile')setEditing(true);
+  const section=params.get('section');
+  if(section==='customize'||section==='invites')setPanel(section);
+ },[]);
  const [draft,setDraft]=useState(user.username||'');
  const [file,setFile]=useState<File|null>(null);
  const [removePhoto,setRemovePhoto]=useState(false);
@@ -102,6 +87,9 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
   setLoggingOut(true);
   try{await onLogout();}catch(caught){setError(caught instanceof Error?caught.message:'Unable to log out.');setLoggingOut(false);}
  }
+ if(panel==='customize')return <section className="onece-account-settings" aria-label="Account settings">
+  <CustomizeSettingsV2 theme={theme} saving={themeSaving} error={themeError} onBack={()=>setPanel('list')} onChange={onThemeChange} onPreview={onThemePreview} onPreviewEnd={onThemePreviewEnd}/>
+ </section>;
  return <section className="onece-account-settings" aria-label="Account settings">
   <div className="onece-account-layout">
    <aside className="onece-account-left">
@@ -130,16 +118,18 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
      <div><h2>Profile</h2><p>Your projects, saved tracks and public links in one place.</p></div>
      <button type="button" className="onece-account-view" onClick={onViewProfile}>View <ArrowUpRight size={14} aria-hidden="true"/></button>
     </section>
-    {trashOpen?<TrashSettingsV2 userId={user.id} onBack={()=>setTrashOpen(false)}/>:
+    {panel==='trash'?<TrashSettingsV2 userId={user.id} onBack={()=>setPanel('list')}/>:
+     panel==='invites'?<InvitesSettingsV2 onBack={()=>setPanel('list')}/>:
     <>
+     <section className="onece-account-card onece-account-links-card" aria-label="App">
+      <h2 className="onece-account-group-heading">App</h2>
+      <button type="button" className="onece-account-customize-link" onClick={()=>setPanel('customize')}><span className="onece-account-option-label"><Palette size={17} aria-hidden="true"/> Customize</span><span className="onece-account-option-value">{themeByIdV2(theme).name}<ChevronRight size={16} aria-hidden="true"/></span></button>
+      <button type="button" className="onece-account-invites-link" onClick={()=>setPanel('invites')}><span className="onece-account-option-label"><Ticket size={17} aria-hidden="true"/> Invites</span><ChevronRight size={16} aria-hidden="true"/></button>
+     </section>
      <section className="onece-account-card onece-account-links-card" aria-label="Storage">
       <h2 className="onece-account-group-heading">Storage</h2>
-      <button type="button" className="onece-account-trash-link" onClick={()=>setTrashOpen(true)}><span className="onece-account-option-label"><Trash2 size={17} aria-hidden="true"/> Trash</span><ChevronRight size={16} aria-hidden="true"/></button>
+      <button type="button" className="onece-account-trash-link" onClick={()=>setPanel('trash')}><span className="onece-account-option-label"><Trash2 size={17} aria-hidden="true"/> Trash</span><ChevronRight size={16} aria-hidden="true"/></button>
      </section>
-     {adminAccess==='admin'&&<section className="onece-account-card onece-account-links-card" aria-label="Admin">
-      <h2 className="onece-account-group-heading">Admin</h2>
-      <Link to="/app/admin"><span className="onece-account-option-label"><Inbox size={17} aria-hidden="true"/> Invite requests and beta accounts</span><ChevronRight size={16} aria-hidden="true"/></Link>
-     </section>}
      <section className="onece-account-card onece-account-links-card" aria-label="Information">
       <h2 className="onece-account-group-heading">Information</h2>
       <a href="/terms"><span className="onece-account-option-label"><ShieldCheck size={17} aria-hidden="true"/> Terms of Service</span><ArrowUpRight size={15} aria-hidden="true"/></a>
@@ -151,6 +141,5 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
     </>}
    </div>
    </div>
-   <ThemePickerV2 theme={theme} saving={themeSaving} error={themeError} onChange={onThemeChange} onPreview={onThemePreview} onPreviewEnd={onThemePreviewEnd}/>
   </section>;
 }

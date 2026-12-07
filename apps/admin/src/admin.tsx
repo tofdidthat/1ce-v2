@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
 import { Check, Copy, X } from 'lucide-react';
-import './admin-v2.css';
+import './admin.css';
 
-// Owner-only admin (T133). The server decides who is admin (ADMIN_USER_IDS /
-// ADMIN_EMAILS on Railway) and answers 404 to everyone else; this page only
-// mirrors that answer and never shows anything before the server confirms.
+// 1CE admin panel: its own site (admin.1ce.lol), apart from the app. The server
+// decides who is admin (ADMIN_USER_IDS / ADMIN_EMAILS on Railway), accepts this
+// site's origin on /api/admin/* only (ADMIN_ORIGIN) and answers 404 to everyone
+// else; this page mirrors that answer and shows nothing before the server confirms.
 const api=import.meta.env.VITE_API_URL;
+const web=(import.meta.env.VITE_WEB_URL||'https://1ce.lol').replace(/\/+$/,'');
 type Status='pending'|'approved'|'declined'|'revoked';
-type InviteRequest={id:string;email:string;name:string;instagram:string|null;about:string;status:Status;createdAt:string;decidedAt:string|null;hasAccount:boolean};
-type BetaAccount={userId:number;email:string;name:string|null;username:string|null;createdAt:string;status:'active'|'revoked';admin:boolean};
+type InviteRequest={id:string;email:string;name:string;instagram:string|null;about:string;status:Status;createdAt:string;decidedAt:string|null;hasAccount:boolean;invitedBy:{userId:number;name:string}|null};
+type BetaAccount={userId:number;email:string;name:string|null;username:string|null;createdAt:string;status:'active'|'revoked';admin:boolean;invites:{maxUses:number;used:number}};
 type InvitedOnly={inviteId:string;email:string;name:string;approvedAt:string|null};
 const filters:Array<Status|'all'>=['pending','approved','declined','revoked','all'];
 const label=(value:string)=>value[0].toUpperCase()+value.slice(1);
@@ -22,7 +23,7 @@ async function call<T>(path:string,init?:RequestInit):Promise<T>{
  return data as T;
 }
 
-/** Signed-in owner only; anyone else lands where an unknown address goes. */
+/** Signed-in owner only; the server answers 404 to anyone else. */
 export function useBetaAdminV2(enabled=true){
  const [state,setState]=useState<'checking'|'admin'|'no'>('checking');
  useEffect(()=>{
@@ -35,18 +36,25 @@ export function useBetaAdminV2(enabled=true){
  return state;
 }
 
-export default function AdminRouteV2(){
+function HeaderV2(){
+ return <header className="ad-header"><a href={web+'/app/library'} className="ad-logo" aria-label="Open 1CE"><img src="/logo-450.webp" width={450} height={233} alt="1CE"/></a><span className="ad-site">Admin</span><a href={web+'/app/library'} className="ad-back">Open 1CE</a></header>;
+}
+
+export default function AdminAppV2(){
  const access=useBetaAdminV2();
- if(access==='checking')return null;
- if(access!=='admin')return <Navigate to="/" replace/>;
+ if(access==='checking')return <div className="ad"><HeaderV2/></div>;
+ // Not signed in, or not the owner: nothing about the data, only the way in.
+ if(access!=='admin')return <div className="ad"><HeaderV2/><main className="ad-main ad-gate">
+  <h1>Admin</h1><p>Log in to 1CE with the owner account, then come back to this page.</p>
+  <a className="ad-approve" href={web+'/login'}>Log in to 1CE</a>
+ </main></div>;
  return <AdminPageV2/>;
 }
 
 function AdminPageV2(){
  const [tab,setTab]=useState<'requests'|'accounts'>('requests');
- useEffect(()=>{const previous=document.title;document.title='Admin — 1CE';return()=>{document.title=previous;};},[]);
  return <div className="ad">
-  <header className="ad-header"><Link to="/app/library" className="ad-logo" aria-label="Back to the app"><img src="/landing/logo-450.webp" width={450} height={233} alt="1CE"/></Link><Link to="/app/settings" className="ad-back">Back to the app</Link></header>
+  <HeaderV2/>
   <main className="ad-main">
    <h1>Admin</h1>
    <div className="ad-tabs" role="tablist">
@@ -98,13 +106,33 @@ function RequestsV2(){
   <ul className="ad-list">{rows.map(row=><li key={row.id} className="ad-row">
    <div className="ad-who"><b>{row.name}</b><span>{row.email}</span>{row.instagram&&<a href={'https://www.instagram.com/'+encodeURIComponent(row.instagram)+'/'} target="_blank" rel="noreferrer noopener">@{row.instagram}</a>}</div>
    <p className="ad-about">{row.about}</p>
-   <div className="ad-meta"><span className={'ad-badge ad-'+row.status}>{label(row.status)}</span><time>{day(row.createdAt)}</time>{row.hasAccount&&<span className="ad-note">has an account</span>}</div>
+   <div className="ad-meta"><span className={'ad-badge ad-'+row.status}>{label(row.status)}</span><time>{day(row.createdAt)}</time>{row.hasAccount&&<span className="ad-note">has an account</span>}{row.invitedBy&&<span className="ad-note">invited by {row.invitedBy.name}</span>}</div>
    <div className="ad-actions">
     {row.status!=='approved'&&<button type="button" className="ad-approve" disabled={busy===row.id} onClick={()=>void decide(row,'approve')}><Check size={15}/>Approve</button>}
     {row.status!=='declined'&&row.status!=='revoked'&&<button type="button" className="ad-decline" disabled={busy===row.id} onClick={()=>void decide(row,'decline')}><X size={15}/>Decline</button>}
    </div>
   </li>)}</ul>}
  </section>;
+}
+
+// Invites used / allowed for one account; the owner can change the allowance.
+function InviteLimitV2({account,onSaved}:{account:BetaAccount;onSaved:()=>void}){
+ const [value,setValue]=useState(String(account.invites.maxUses));
+ const [state,setState]=useState<'idle'|'saving'|'error'>('idle');
+ useEffect(()=>setValue(String(account.invites.maxUses)),[account.invites.maxUses]);
+ const number=Number(value),valid=/^\d{1,4}$/.test(value)&&number<=1000,changed=valid&&number!==account.invites.maxUses;
+ async function save(){
+  if(!changed)return;
+  setState('saving');
+  try{await call('/api/admin/invite-codes/'+account.userId,{method:'PATCH',body:JSON.stringify({maxUses:number})});setState('idle');onSaved();}
+  catch{setState('error');}
+ }
+ return <form className="ad-invites" onSubmit={event=>{event.preventDefault();void save();}}>
+  <span>Invites {account.invites.used} /</span>
+  <input aria-label={'Invites allowed for '+account.email} inputMode="numeric" value={value} onChange={event=>{setValue(event.target.value.trim());setState('idle');}} aria-invalid={!valid}/>
+  {changed&&<button type="submit" className="ad-ghost" disabled={state==='saving'}>Save</button>}
+  {state==='error'&&<span className="ad-error-inline">Not saved</span>}
+ </form>;
 }
 
 function AccountsV2(){
@@ -131,6 +159,7 @@ function AccountsV2(){
   <ul className="ad-list">{accounts.map(row=><li key={row.userId} className="ad-row ad-account">
    <div className="ad-who"><b>{row.username?'@'+row.username:row.name||'—'}</b><span>{row.email}</span></div>
    <div className="ad-meta"><span className={'ad-badge ad-'+(row.admin?'admin':row.status)}>{row.admin?'Admin':row.status==='active'?'Active':'Revoked'}</span><time>since {day(row.createdAt)}</time></div>
+   <InviteLimitV2 account={row} onSaved={load}/>
    <div className="ad-actions">{!row.admin&&(row.status==='active'?
     <button type="button" className="ad-decline" disabled={busy===row.email} onClick={()=>void change(row.email,'revoke')}>Revoke</button>:
     <button type="button" className="ad-approve" disabled={busy===row.email} onClick={()=>void change(row.email,'restore')}>Restore</button>)}</div>

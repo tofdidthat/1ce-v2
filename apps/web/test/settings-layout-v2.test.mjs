@@ -17,7 +17,7 @@ test('Settings keeps original account operations within the wider reference-base
  assert.match(settings,/onece-account-group-heading/);
  assert.match(settings,/onClick=\{onViewProfile\}/);
  assert.match(settings,/onClick=\{begin\}/);
- assert.match(settings,/trashOpen\?<TrashSettingsV2/);
+ assert.match(settings,/panel==='trash'\?<TrashSettingsV2/);
  assert.match(settings,/href="\/terms"/);
  assert.match(settings,/href="\/privacy"/);
  assert.match(settings,/onClick=\{\(\)=>void logout\(\)\}/);
