@@ -5,6 +5,9 @@
 //           POST /api/admin/beta-requests/:id/approve | /decline
 //           GET  /api/admin/beta-accounts
 //           POST /api/admin/beta-accounts/revoke | /restore  {email}
+//           PATCH /api/admin/invite-codes/:userId  {maxUses}
+// The admin panel is its own site (apps/admin, ADMIN_ORIGIN); server.ts lets that
+// origin reach /api/admin/* only.
 // The admin is whoever ADMIN_USER_IDS or ADMIN_EMAILS (Railway variables) name.
 // Every /api/admin route checks it on the server and answers 404 to anyone else.
 // Writes pass the T129 Origin check in server.ts before reaching this module.
@@ -13,6 +16,8 @@ import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {portalClientIpV2} from './upload-portal.js';
 import {ensureT133Schema} from './t133-schema.js';
+import {ensureInviteCodesSchema} from './invite-codes-schema.js';
+import {normalizeInviteCodeV2,redeemInviteCodeV2,ensureInviteCodeV2,INVITE_CODE_DEFAULT_USES_V2} from './invite-codes.js';
 
 type AdminCandidateV2={id:number|string;email?:string|null};
 type CurrentUserV2=(req:IncomingMessage)=>Promise<AdminCandidateV2|null>;
@@ -26,6 +31,13 @@ export function betaAdminV2(user:AdminCandidateV2|null|undefined):boolean{
  if(list(process.env.ADMIN_USER_IDS).includes(String(user.id)))return true;
  const email=String(user.email||'').trim().toLowerCase();
  return !!email&&list(process.env.ADMIN_EMAILS).includes(email);
+}
+
+/** The admin site (ADMIN_ORIGIN, an exact https origin) may reach /api/admin/* and nothing else. */
+export function adminOriginAllowedV2(requestOrigin:string|undefined,pathname:string):boolean{
+ const adminOrigin=(process.env.ADMIN_ORIGIN||'').trim();
+ if(!adminOrigin||!requestOrigin||requestOrigin!==adminOrigin)return false;
+ return pathname==='/api/admin'||pathname.startsWith('/api/admin/');
 }
 
 const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
@@ -64,7 +76,8 @@ export function approvalMessageV2(name:string,email:string,webOrigin:string){
 
 const requestRow=(row:Record<string,unknown>)=>({
  id:String(row.id),email:String(row.email),name:String(row.name),instagram:row.instagram==null?null:String(row.instagram),
- about:String(row.about),status:String(row.status),createdAt:row.created_at,decidedAt:row.decided_at??null,hasAccount:row.has_account===true
+ about:String(row.about),status:String(row.status),createdAt:row.created_at,decidedAt:row.decided_at??null,hasAccount:row.has_account===true,
+ invitedBy:row.invited_by_id==null?null:{userId:Number(row.invited_by_id),name:String(row.invited_by_name)}
 });
 const statuses=['pending','approved','declined','revoked'];
 
@@ -80,6 +93,14 @@ async function publicRequest(req:IncomingMessage,res:ServerResponse,pool:Queryab
  const parsed=parseBetaRequestV2(body);
  if(!parsed.ok){send(res,400,{error:parsed.error});return;}
  const {name,email,instagram,about}=parsed.value;
+ // With a personal invite code the request is approved at once (up to the code's uses).
+ const rawInvite=typeof body?.invite==='string'?body.invite.trim():'';
+ if(rawInvite){
+  const code=normalizeInviteCodeV2(rawInvite);
+  if(await rateLimitExceeded(pool,'beta-request-email',email,betaRequestLimitsV2.perEmailPerDay,1440)){send(res,429,{error:'Too many requests. Please try again later.'});return;}
+  if(!code||await redeemInviteCodeV2(pool,code,parsed.value)==='invalid'){send(res,400,{error:'This invite code is not valid or has no invites left.'});return;}
+  send(res,200,{ok:true,approved:true});return;
+ }
  // Same answer whether the e-mail is new, already asked or already has an account,
  // so the form never tells anyone which accounts exist.
  if(!await rateLimitExceeded(pool,'beta-request-email',email,betaRequestLimitsV2.perEmailPerDay,1440)){
@@ -104,7 +125,7 @@ export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,p
  // Not signed in, or not the owner: the admin area does not exist.
  if(!betaAdminV2(user)){send(res,404,{error:'Not found'});return true;}
  const adminId=Number(user!.id);
- await ensureT133Schema(pool);
+ await ensureInviteCodesSchema(pool);
 
  if(parts.length===3&&parts[2]==='me'&&req.method==='GET'){send(res,200,{admin:true});return true;}
 
@@ -113,8 +134,9 @@ export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,p
    const wanted=new URL(req.url||'/','http://localhost').searchParams.get('status')||'pending';
    if(wanted!=='all'&&!statuses.includes(wanted)){send(res,400,{error:'Invalid status'});return true;}
    const rows=await pool.query(`SELECT i.id,i.email,i.name,i.instagram,i.about,i.status,i.created_at,i.decided_at,
-     EXISTS(SELECT 1 FROM account_users u WHERE lower(u.email)=i.email) AS has_account
-    FROM v2_beta_invites i WHERE ($1='all' OR i.status=$1) ORDER BY i.created_at DESC,i.id DESC LIMIT 500`,[wanted]);
+     EXISTS(SELECT 1 FROM account_users u WHERE lower(u.email)=i.email) AS has_account,
+     inv.id AS invited_by_id,coalesce(nullif(inv.name,''),inv.email) AS invited_by_name
+    FROM v2_beta_invites i LEFT JOIN account_users inv ON inv.id=i.invited_by WHERE ($1='all' OR i.status=$1) ORDER BY i.created_at DESC,i.id DESC LIMIT 500`,[wanted]);
    const counts=await pool.query('SELECT status,count(*)::int AS n FROM v2_beta_invites GROUP BY status');
    const totals=Object.fromEntries(statuses.map(status=>[status,0]));
    for(const row of counts.rows)totals[String(row.status)]=Number(row.n);
@@ -139,13 +161,14 @@ export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,p
 
  if(parts[2]==='beta-accounts'){
   if(parts.length===3&&req.method==='GET'){
-   const accounts=await pool.query(`SELECT u.id,u.email,u.name,u.username,u.created_at,r.revoked_at
-    FROM account_users u LEFT JOIN v2_beta_revocations r ON r.user_id=u.id ORDER BY u.created_at DESC,u.id DESC LIMIT 1000`);
+   const accounts=await pool.query(`SELECT u.id,u.email,u.name,u.username,u.created_at,r.revoked_at,c.max_uses,c.used
+    FROM account_users u LEFT JOIN v2_beta_revocations r ON r.user_id=u.id LEFT JOIN v2_invite_codes c ON c.user_id=u.id ORDER BY u.created_at DESC,u.id DESC LIMIT 1000`);
    const invited=await pool.query(`SELECT i.id,i.email,i.name,i.decided_at FROM v2_beta_invites i
     WHERE i.status='approved' AND NOT EXISTS(SELECT 1 FROM account_users u WHERE lower(u.email)=i.email) ORDER BY i.decided_at DESC NULLS LAST LIMIT 500`);
    send(res,200,{
     accounts:accounts.rows.map(row=>({userId:Number(row.id),email:String(row.email),name:row.name==null?null:String(row.name),username:row.username==null?null:String(row.username),
-     createdAt:row.created_at,status:row.revoked_at?'revoked':'active',revokedAt:row.revoked_at??null,admin:betaAdminV2({id:Number(row.id),email:String(row.email)})})),
+     createdAt:row.created_at,status:row.revoked_at?'revoked':'active',revokedAt:row.revoked_at??null,admin:betaAdminV2({id:Number(row.id),email:String(row.email)}),
+     invites:{maxUses:row.max_uses==null?INVITE_CODE_DEFAULT_USES_V2:Number(row.max_uses),used:row.used==null?0:Number(row.used)}})),
     invited:invited.rows.map(row=>({inviteId:String(row.id),email:String(row.email),name:String(row.name),approvedAt:row.decided_at??null}))
    });return true;
   }
@@ -170,6 +193,16 @@ export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,p
    await pool.query("UPDATE v2_beta_invites SET status='approved',decided_at=now(),decided_by=$2 WHERE email=$1 AND status='revoked'",[email,adminId]);
    send(res,200,{ok:true,status:'active'});return true;
   }
+ }
+ if(parts[2]==='invite-codes'&&parts.length===4&&/^\d{1,9}$/.test(parts[3])&&req.method==='PATCH'){
+  const body=await readBody(req);
+  const maxUses=body?.maxUses;
+  if(typeof maxUses!=='number'||!Number.isInteger(maxUses)||maxUses<0||maxUses>1000){send(res,400,{error:'Invites must be a whole number from 0 to 1000.'});return true;}
+  const userId=Number(parts[3]);
+  if(!(await pool.query('SELECT 1 FROM account_users WHERE id=$1',[userId])).rowCount){send(res,404,{error:'Account not found'});return true;}
+  await ensureInviteCodeV2(pool,userId);
+  const row=(await pool.query('UPDATE v2_invite_codes SET max_uses=$2 WHERE user_id=$1 RETURNING max_uses,used',[userId,maxUses])).rows[0];
+  send(res,200,{userId,invites:{maxUses:Number(row.max_uses),used:Number(row.used)}});return true;
  }
  send(res,404,{error:'Not found'});return true;
 }

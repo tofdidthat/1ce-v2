@@ -22,7 +22,9 @@ import {ensureT121Schema} from './t121-schema.js';
 import {ensureT123Schema} from './t123-schema.js';
 import {handleUploadPortal} from './upload-portal.js';
 import {ensureT133Schema} from './t133-schema.js';
-import {handleBetaInvites,betaEmailAllowedV2,betaRevokedV2} from './beta-invites.js';
+import {handleBetaInvites,betaEmailAllowedV2,betaRevokedV2,adminOriginAllowedV2} from './beta-invites.js';
+import {ensureInviteCodesSchema} from './invite-codes-schema.js';
+import {handleInviteCodes} from './invite-codes.js';
 import {handleThemePreferences} from './theme-preferences.js';
 import { handleProfileFollows } from './profile-follows.js';
 import { handleProfileIdentity } from './profile-identity.js';
@@ -102,8 +104,10 @@ async function linkGoogleUser(client:PoolClient,profile:VerifiedGoogleV2):Promis
 
 const server=createServer(async(req,res)=>{
  const pathname=new URL(req.url!,'http://localhost').pathname;
- const allowed=req.headers.origin===origin;
- if(allowed){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');}
+ // The admin panel (its own site, ADMIN_ORIGIN) may call /api/admin/* only; every
+ // other route keeps answering the web app alone.
+ const allowed=req.headers.origin===origin||adminOriginAllowedV2(req.headers.origin,pathname);
+ if(allowed){res.setHeader('Access-Control-Allow-Origin',req.headers.origin!);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');}
  if(req.method==='OPTIONS'){res.writeHead(allowed?204:403,{'Access-Control-Allow-Methods':'GET,POST,PATCH,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type'});return res.end();}
  if(pathname==='/health'&&req.method==='GET')return json(res,200,{ok:true,service:'1ce-v2-api'});
  if(pathname==='/health/db'&&req.method==='GET'){
@@ -126,8 +130,9 @@ const server=createServer(async(req,res)=>{
 
   // T121 tables back media authorization (collaborators, link on/off), so
   // they must exist before any /api route runs; memoized after the first call.
-  if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);await ensureT133Schema(pool);}
+  if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);await ensureT133Schema(pool);await ensureInviteCodesSchema(pool);}
   if(await handleBetaInvites(req,res,pathname,pool,currentUser,{webOrigin:origin}))return;
+  if(await handleInviteCodes(req,res,pathname,pool,currentUser))return;
   if(await handleThemePreferences(req,res,pathname,pool,currentUser))return;
   if(await handlePublishing(req,res,pathname,pool,currentUser))return;
   if(await handleProfileIdentity(req,res,pathname,pool,currentUser))return;

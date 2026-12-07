@@ -15,7 +15,10 @@ export default function RegisterPageV2(){
  const [instagram,setInstagram]=useState('');
  const [about,setAbout]=useState('');
  const [website,setWebsite]=useState('');
- const [status,setStatus]=useState<'idle'|'sending'|'sent'>('idle');
+ // A friend's invite link (/register?invite=CODE) fills the code; with a valid
+ // code the request is approved at once and the person can log in right away.
+ const [invite,setInvite]=useState(()=>new URLSearchParams(window.location.search).get('invite')?.slice(0,20)||'');
+ const [status,setStatus]=useState<'idle'|'sending'|'sent'|'approved'>('idle');
  const [error,setError]=useState('');
  useEffect(()=>{
   const previous=document.title;
@@ -29,10 +32,10 @@ export default function RegisterPageV2(){
   setStatus('sending');setError('');
   try{
    const response=await fetch(api+'/api/public/beta-requests',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-    body:JSON.stringify({name,email,instagram,about,website})});
+    body:JSON.stringify({name,email,instagram,about,website,...(invite.trim()?{invite:invite.trim()}:{})})});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Unable to send your request. Please try again.');
-   setStatus('sent');
+   setStatus(data.approved===true?'approved':'sent');
   }catch(caught){
    setError(caught instanceof Error&&caught.message!=='Failed to fetch'?caught.message:'Unable to send your request. Please try again.');
    setStatus('idle');
@@ -57,7 +60,12 @@ export default function RegisterPageV2(){
     </ul>
    </section>
    <section className="rg-card" aria-live="polite">
-    {status==='sent'?<div className="rg-done" role="status">
+    {status==='approved'?<div className="rg-done" role="status">
+     <h2 className="lp-cond">You're in.</h2>
+     <p>Your invite code worked{name.trim()?', '+name.trim().split(' ')[0]:''}.</p>
+     <p>Log in with Google using <b>{email.trim().toLowerCase()}</b>.</p>
+     <div className="lp-ctas rg-done-ctas"><Link to="/login" className="lp-btn rg-btn-light">Log in</Link><Link to="/" className="lp-btn rg-btn-outline">Back to home</Link></div>
+    </div>:status==='sent'?<div className="rg-done" role="status">
      <h2 className="lp-cond">Request received.</h2>
      <p>Thanks{name.trim()?', '+name.trim().split(' ')[0]:''}. We review every request by hand.</p>
      <p>When yours is approved, log in with Google using <b>{email.trim().toLowerCase()}</b>. Until then, the login page will say this account has no beta access yet.</p>
@@ -72,10 +80,11 @@ export default function RegisterPageV2(){
       <textarea value={about} onChange={event=>setAbout(event.target.value)} required maxLength={ABOUT_MAX} rows={3} placeholder="I produce trap and drill beats and send packs to artists." disabled={status==='sending'}/>
       <small className={left<20?'rg-count rg-count-low':'rg-count'} aria-live="polite">{left} characters left</small>
      </label>
+     <label className="rg-field"><span>Invite code <small>optional · from a friend on 1CE, gets you in right away</small></span><input value={invite} onChange={event=>setInvite(event.target.value)} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="ABCD-EFGH" disabled={status==='sending'}/></label>
      <div className="rg-hp" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event=>setWebsite(event.target.value)}/></label></div>
      {error&&<p className="rg-error" role="alert">{error}</p>}
      <button type="submit" className="lp-btn rg-submit" disabled={status==='sending'}>{status==='sending'?'Sending…':'Join the beta'}</button>
-     <p className="rg-privacy">We keep your name, e-mail, Instagram handle and this sentence only to review your request and contact you about the beta. They are not shown to anyone else or sold. See the <Link to="/privacy#beta-requests">Privacy Policy</Link>.</p>
+     <p className="rg-privacy">We keep your name, e-mail, Instagram handle and this sentence only to review your request and contact you about the beta. With an invite code we also note who invited you, and they see your name in their invites. Nothing is sold. See the <Link to="/privacy#beta-requests">Privacy Policy</Link>.</p>
     </form>}
    </section>
   </main>

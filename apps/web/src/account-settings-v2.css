@@ -106,27 +106,10 @@
  .onece-account-settings{padding:24px 16px 120px}
 }
 
-/* T134: Personalizar (site themes). Cards use the approved T132 previews. */
-.onece-theme-card{max-width:596px;width:100%;margin:16px auto 0;padding:16px}
-.onece-theme-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
-.onece-theme-head .onece-account-group-heading{padding:0;font-size:13px}
-.onece-theme-copy{margin:5px 0 0;color:var(--1ce-text-3);font-size:11px;line-height:1.5}
+/* Settings > App: Customize shows the theme in use; the page itself is in customize-settings-v2.css. */
+.onece-account-option-value{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--1ce-text-muted,#a1a1a6);font-size:12px}
 .onece-theme-reset{flex:0 0 auto;min-height:30px;padding:0 11px;border:1px solid var(--1ce-border-strong);border-radius:999px;background:transparent;color:var(--1ce-text);font:inherit;font-size:11px;cursor:pointer}
 .onece-theme-reset:disabled{opacity:.4;cursor:default}
 .onece-theme-reset:not(:disabled):hover{border-color:var(--1ce-accent)}
-.onece-theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.onece-theme-option{display:flex;flex-direction:column;gap:7px;min-width:0;padding:7px;border:1px solid var(--1ce-border);border-radius:13px;background:transparent;color:var(--1ce-text);font:inherit;text-align:left;cursor:pointer}
-.onece-theme-option:hover:not(:disabled),.onece-theme-option:focus-visible{border-color:var(--1ce-border-strong);background:color-mix(in srgb,var(--1ce-text) 4%,transparent)}
-.onece-theme-option[aria-pressed="true"]{border-color:var(--1ce-accent);box-shadow:0 0 0 1px var(--1ce-accent)}
-.onece-theme-option:disabled{opacity:.6;cursor:default}
-.onece-theme-preview{display:block;width:100%;aspect-ratio:2.9;object-fit:cover;border-radius:7px;background:var(--1ce-surface)}
-.onece-theme-meta{display:flex;align-items:center;gap:6px;min-width:0;color:var(--1ce-text)}
-.onece-theme-meta>svg{flex:0 0 auto;margin-left:auto;color:var(--1ce-accent)}
 .onece-theme-logo{flex:0 0 auto;width:34px;height:18px;object-fit:contain}
 .onece-theme-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
-.onece-theme-card .onece-account-error{margin:11px 0 0}
-@media(max-width:700px){
- .onece-theme-card{margin-top:0;padding:14px}
- .onece-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .onece-theme-head{flex-direction:column}
-}

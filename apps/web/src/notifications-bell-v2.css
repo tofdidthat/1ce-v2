@@ -17,6 +17,7 @@
 @supports not selector(::-webkit-scrollbar){.v2-notifications-list{scrollbar-width:thin;scrollbar-color:#ffffff26 transparent}}
 .v2-notification{display:flex;align-items:flex-start;gap:9px;width:100%;padding:9px;border:0;border-radius:10px;background:transparent;color:var(--1ce-n-e9e5ef);font:inherit;text-align:left;cursor:pointer}
 .v2-notification:hover{background:#ffffff08}
+a.v2-notification{box-sizing:border-box;text-decoration:none}
 .v2-notification-icon{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:8px;background:color-mix(in srgb,var(--1ce-accent) 12%,transparent);color:var(--1ce-accent-hover)}
 .v2-notification-body{flex:1;min-width:0;font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}
 .v2-notification-body b{font-weight:600;color:#fff}
