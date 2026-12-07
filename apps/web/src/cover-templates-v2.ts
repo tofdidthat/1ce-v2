@@ -49,6 +49,10 @@ export const COVER_TEMPLATE_BASE_CSS_V2=[
    '.v2-tpl:is([data-tpl="boss-pack-acrilico"],[data-tpl="boss-pack-acrilico-brilho"]) .crystal{background:'+sheen+',radial-gradient(circle at 35% 30%,hsl(var(--h) var(--s) calc(var(--l) + 12%)),hsl(var(--h) var(--s) calc(var(--l) - 4%)))!important}'
   ];
  })(),
+ // Ice keeps its own frosty tint for every item colour; only the disc inside takes the colour.
+ '.v2-tpl[data-tpl="edu-pack-gelo"] .ice{--h:205}',
+ // On a sleeve the item's disc rests behind the frame: a fixed ice base stops it tinting the frost.
+ '.v2-tpl.fit-sleeve[data-tpl="edu-pack-gelo"] .ice{background-color:#5b666e}',
  // Logo below the hole. `translate`/`scale` compose with the templates' own
  // transform animations (glitch, spin); the logo turns with the disc.
  '.v2-tpl:is('+COVER_TEMPLATE_HUB_LOGO_IDS_V2.map(id=>'[data-tpl="'+id+'"]').join(',')+') .cd :is(.logo,.ch,.sl){translate:0 37%;scale:.75}',
