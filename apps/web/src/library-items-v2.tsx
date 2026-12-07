@@ -21,7 +21,7 @@ import {savedProjectKeyV2} from './project-identity-v2';
 import {createProjectShareLinkV2} from './project-requests-v2';
 import {fetchPlayableProjectV2,publicProjectLinkV2,downloadAuthorizedMp3V2} from './public-project-actions-v2';
 import {downloadOwnedProjectV2,downloadOwnedSelectionV2} from './owner-download-v2';
-import {useHomeMultiSelectionV2,type HomeSelectionProjectV2,type MultiActionV2} from './home-multi-selection-v2';
+import {useHomeMultiSelectionV2,homeProjectKeyV2,type HomeSelectionProjectV2,type MultiActionV2} from './home-multi-selection-v2';
 import {appendDistinctQueueV2,upcomingQueueV2,queueTrackKeyV2,nextQueueTrackV2,nextPreviewQueueTrackV2,tracksFromPlayableProjectV2,type PlaybackQueueTrackV2} from './playback-queue-v2';
 import ProjectActionDialogV2,{type ContextProject,type ProjectAction,type ChangedProject} from './project-action-dialog-v2';
 import ProjectEditDialogV2,{type EditProjectV2,type EditResultV2} from './project-edit-dialog-v2';
@@ -723,6 +723,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   homeVisible={homeVisibility(beat)}
   onRemoveFromPack={position.packId===openedPack?.id&&canEditOpenedPack&&!packBusy&&openedTracks.some(item=>item.id===beat.id)?()=>void removeBeatFromOpenedPack(beat):undefined}
   onRemoveFromFolder={beat.owner_id===userId&&activeFolder&&!folderBusy?()=>void removeFromFolder('beat',beat.id):undefined}
+  onSelect={!position.packId&&multi.touchActive()?()=>{setContextBeat(null);multi.select(homeProjectKeyV2({kind:'beat',id:beat.id}))}:undefined}
   onAction={action=>{
    if(beat.owner_id!==userId)return;
    showProjectAction(action,{...beat,kind:'beat'});
@@ -857,7 +858,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
     {detailPending?<p role="status">Loading project…</p>:<p role="alert">{detailError}</p>}
    </div>
   </div>,document.body)}
- {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id,pack.cover_file_id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id,queue_pack_cover_file_id:pack.cover_file_id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onRemoveFromFolder={activeFolder&&!folderBusy?()=>void removeFromFolder('pack',contextPack.pack.id):undefined} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
+ {contextPack&&<ProjectContextMenuV2 project={{...contextPack.pack,kind:'pack'}} x={contextPack.x} y={contextPack.y} owner onSelect={multi.touchActive()?()=>{const key=homeProjectKeyV2({kind:'pack',id:contextPack.pack.id});setContextPack(null);multi.select(key)}:undefined}published={published.has(publicationKey('pack',contextPack.pack.id))} saved={savedPackIds.has(contextPack.pack.id)} onPublish={flagsStatus==='ready'?()=>void togglePublish('pack',contextPack.pack.id):undefined} onSave={flagsStatus==='ready'?()=>{const id=contextPack.pack.id;setContextPack(null);void toggleSavedProject('pack',id)}:undefined} onShare={()=>void copyProjectLink('pack',contextPack.pack.id)} onQueue={()=>{const pack=contextPack.pack;setContextPack(null);void (async()=>{try{const tracks=await fetchLibraryPackTracksV2(pack,undefined,'Unable to load pack tracks');if(!tracks.length)return;if(!current)choose(tracks[0],tracks,pack.id,pack.cover_file_id);else setQueue(previous=>appendDistinctQueueV2(previous,tracks.map(beat=>({...beat,queue_pack_id:pack.id,queue_pack_cover_file_id:pack.cover_file_id}))))}catch(error){setPlayerError(error instanceof Error?error.message:'Unable to add pack to queue')}})()}} onDownload={downloadBusy?undefined:()=>void downloadOwnerProject({kind:'pack',id:contextPack.pack.id,title:contextPack.pack.title})} onRemoveFromFolder={activeFolder&&!folderBusy?()=>void removeFromFolder('pack',contextPack.pack.id):undefined} onAction={action=>showProjectAction(action,{...contextPack.pack,kind:'pack'})}/>}
  {contextBeat&&renderBeatActions(contextBeat.beat,contextBeat)}
  {actionDialog&&<ProjectActionDialogV2
   key={actionDialog.action+':'+actionDialog.project.kind+':'+actionDialog.project.id}

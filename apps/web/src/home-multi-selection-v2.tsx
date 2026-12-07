@@ -126,11 +126,23 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
   if(touchMode.current&&chosen.length){consume(event);toggle(key);return;}
   clear();
  };
- const touchMode=useRef(false);
+ const touchMode=useRef(false),ownContextMenu=useRef(false),longPressNow=useRef<(()=>void)|null>(null);
+ // Touch long press with nothing selected opens the card's own menu (the same
+ // one as a right click); the menu offers "Select" to start a selection.
+ const openCardMenu=(target:Element,x:number,y:number)=>{
+  ownContextMenu.current=true;
+  try{target.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y}));}
+  finally{ownContextMenu.current=false;}
+ };
  const onContextMenuCapture=(event:React.MouseEvent)=>{
   if(!enabled)return;
   const key=cardKey(event.target);
-  if(touchMode.current&&key){consume(event);return;} // The long-press gesture owns the Home touch context menu.
+  if(touchMode.current&&key){
+   if(ownContextMenu.current)return; // Our own long press: let the card open its menu.
+   consume(event); // The long-press gesture owns the Home touch context menu.
+   longPressNow.current?.(); // Android sends its native long-press menu event: act on it right away.
+   return;
+  }
   if(key&&chosen.includes(key)&&chosen.length>1){consume(event);openMenu(snapshot(chosen),event.clientX,event.clientY);}
   else if(!touchMode.current){clear();}
  };
@@ -141,15 +153,19 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
   if(event.pointerType==='touch'&&key){
    touchCleanup.current?.();
    const start={x:event.clientX,y:event.clientY},pid=event.pointerId;
+   const target=event.target as Element;
    let timer:ReturnType<typeof setTimeout>,held=false;
-   const clean=()=>{clearTimeout(timer);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);touchCleanup.current=null};
-   const move=(e:PointerEvent)=>{if(e.pointerId===pid&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)clean()};
+   const clean=()=>{clearTimeout(timer);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);if(longPressNow.current===fire)longPressNow.current=null;touchCleanup.current=null};
+   const move=(e:PointerEvent)=>{if(!held&&e.pointerId===pid&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)clean()};
    const end=(e:PointerEvent)=>{if(e.pointerId===pid){if(held)ignoreClick.current=Date.now()+500;clean()}};
-   timer=setTimeout(()=>{
-    held=true;ignoreClick.current=Date.now()+900;
+   const fire=()=>{
+    if(held)return;
+    held=true;clearTimeout(timer);ignoreClick.current=Date.now()+900;
     if(chosen.includes(key)&&chosen.length>1)openMenu(snapshot(chosen),start.x,start.y);
-    else if(!chosen.includes(key))toggle(key);
-   },480);
+    else if(chosen.length&&!chosen.includes(key))toggle(key);
+    else openCardMenu(target,start.x,start.y);
+   };
+   timer=setTimeout(fire,480);longPressNow.current=fire;
    window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);touchCleanup.current=clean;
    return;
   }
@@ -272,5 +288,8 @@ export function useHomeMultiSelectionV2({enabled,viewerId,projects,packs,loadTra
   </GlassDialogSurfaceV2></GlassDialogOverlayV2>}
   {notice&&<div className="v2-merge-feedback" role="status"><span>{notice}</span><button type="button" aria-label="Dismiss" onClick={()=>setNotice('')}>×</button></div>}
  </>,document.body);
- return {grid,handlers,selected:new Set(chosen),dropTarget,count:chosen.length,ui};
+ // "Select" in a card's touch menu starts a selection with that project.
+ const select=(key:string)=>{if(enabled&&keySet.has(key)&&!chosen.includes(key))toggle(key)};
+ const touchActive=()=>enabled&&touchMode.current;
+ return {grid,handlers,selected:new Set(chosen),dropTarget,count:chosen.length,ui,select,touchActive};
 }
