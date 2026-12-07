@@ -293,8 +293,11 @@ export default function WorkspaceV2({user,profileId,initialTheme}:{user:AccountU
    setThemeError(error instanceof Error?error.message:'Unable to save your theme.');
   }finally{setThemeSaving(false);}
  };
- const previewTheme=(next:ThemeIdV2)=>applyThemeV2(next);
- const endThemePreview=()=>applyThemeV2(theme);
+ // Hover in Customize previews the theme app-wide, the header logo included.
+ const [themePreview,setThemePreview]=useState<ThemeIdV2|null>(null);
+ const previewTheme=(next:ThemeIdV2)=>{setThemePreview(next);applyThemeV2(next);};
+ const endThemePreview=()=>{setThemePreview(null);applyThemeV2(theme);};
+ useEffect(()=>{if(!location.pathname.endsWith('/settings')&&themePreview){setThemePreview(null);if(account?.id)applyThemeV2(theme);}},[location.pathname]);
  // Revalidate identity when another tab updates the avatar/username, or
  // after returning from a different browser window. Never overwrite a
  // different signed-in account during an in-flight request.
@@ -374,7 +377,7 @@ export default function WorkspaceV2({user,profileId,initialTheme}:{user:AccountU
  const packDetailVisible=(view==='library'&&homePackVisible)||(view==='profile'&&profilePackVisible);
  return <ProjectCoverCacheProviderV2 viewerId={Number(account?.id)||null}><ProjectFlagsProviderV2 viewerId={Number(account?.id)||null}><ProjectMergeDragProviderV2 viewerId={account?.id}><div className={'onece-workspace-shell'+(view==='library'&&!homePackVisible?' onece-library-view':'')+(packDetailVisible?' onece-pack-scroll-contained':'')+(packDetailVisible&&playerVisible?' onece-pack-player-visible':'')}>
  <style>{`.onece-library-inactive{position:static!important;padding:0!important;margin:0!important;min-height:0!important;height:0!important;overflow:visible!important}.onece-library-inactive>.beat-profile-content{display:none!important}`}</style>
- {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack} logoSrc={themeLogoV2(theme)}/>}
+ {!(view==='library'&&homePackVisible)&&<HeaderV2 view={view} user={account} onNavigate={onNavigate} showBack={showContextBack} onBack={onWorkspaceBack} logoSrc={themeLogoV2(themePreview??theme)}/>}
  {packDetailVisible&&<div className="v2-pack-header-surface" aria-hidden="true"/>}
  <main className="onece-v2-workspace-main">
  <LibraryItemsV2 active={view==='library'} packImport={ownedImport} playRequest={playRequest} queueRequest={queueRequest} openRequest={openRequest} profileRouteKey={view==='profile'?(profileId||'own'):null} onProfilePackVisibility={setProfilePackVisible} onHomePackVisibility={setHomePackVisible} userId={account?.id} viewerName={account?.username?'@'+account.username:account?.name||undefined} onUpload={()=>onNavigate('upload')} onPlayerVisibility={setPlayerVisible} onPlaybackChange={setPlayback}/>

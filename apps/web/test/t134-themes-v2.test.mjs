@@ -48,6 +48,13 @@ test('header logos keep the square canvas of /1ce-logo.png, so the logo shows at
  }
 });
 
+test('hovering a theme in Customize also swaps the header logo, and leaving restores it',()=>{
+ const workspace=readFileSync(new URL('../src/workspace-v1.tsx',import.meta.url),'utf8');
+ assert.match(workspace,/const previewTheme=\(next:ThemeIdV2\)=>\{setThemePreview\(next\);applyThemeV2\(next\);\};/);
+ assert.match(workspace,/const endThemePreview=\(\)=>\{setThemePreview\(null\);applyThemeV2\(theme\);\};/);
+ assert.match(workspace,/logoSrc=\{themeLogoV2\(themePreview\?\?theme\)\}/);
+});
+
 test('applying a theme sets every CSS variable and the data-theme marker',()=>{
  const root=fakeRoot();
  assert.equal(applyThemeV2('azul-gelo',root),'azul-gelo');
