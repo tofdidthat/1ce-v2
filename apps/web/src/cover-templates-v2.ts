@@ -115,8 +115,12 @@ export function autoCoverColorV2(seed:string|number):CoverColorV2{
  }
  return COVER_PALETTE_V2[hash%COVER_PALETTE_V2.length];
 }
-export function resolveCoverColorV2(choice:unknown,seed:string|number):CoverColorV2{
- return isCoverPaletteIdV2(choice)?paletteById.get(choice)!:autoCoverColorV2(seed);
+// T154: a CD on 'auto' wears the CD template's own colour (Plum, the template
+// default) instead of a per-item hash; packs keep the per-item colour.
+export const CD_TEMPLATE_COLOR_V2:CoverPaletteIdV2='plum';
+export function resolveCoverColorV2(choice:unknown,seed:string|number,kind?:CoverTemplateKindV2):CoverColorV2{
+ if(isCoverPaletteIdV2(choice))return paletteById.get(choice)!;
+ return kind==='cd'?paletteById.get(CD_TEMPLATE_COLOR_V2)!:autoCoverColorV2(seed);
 }
 export function coverColorCssV2(color:CoverColorV2,shift=0):string{
  return 'hsl('+color.h+' '+color.s+'% '+Math.max(0,Math.min(100,color.l+shift))+'%)';
