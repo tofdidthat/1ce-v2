@@ -77,7 +77,7 @@ export default function LandingPageV2(){
      :<img key={id} className={`lp-disc lp-disc-${index+1}`} src={src} width={202} height={202} alt="" aria-hidden="true" decoding="async"/>;
    })}
    <div className="lp-hero-flow">
-    <img className="lp-logo" src="/landing/logo-900.webp" srcSet="/landing/logo-450.webp 450w, /landing/logo-900.webp 900w" sizes="(max-width: 600px) 330px, (max-width: 1100px) 560px, 820px" width={1005} height={520} alt="1CE" fetchPriority="high"/>
+    <img className="lp-logo" src="/landing/logo-900.webp" srcSet="/landing/logo-450.webp 450w, /landing/logo-900.webp 900w, /landing/logo-1800.webp 1800w" sizes="(max-width: 600px) 330px, (max-width: 1100px) 560px, 820px" width={1005} height={520} alt="1CE" fetchPriority="high"/>
     <h1 className="lp-cond">Press every beat.<span>Cover it. Link it. Post it.</span></h1>
     <p className="lp-sub">1CE turns your beats and packs into objects: 40 covers, password links with per-track downloads, a drop-box portal and a 9:16 video for every release.</p>
     <Ctas/>
