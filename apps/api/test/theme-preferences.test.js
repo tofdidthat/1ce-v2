@@ -34,8 +34,15 @@ const call=(h,method,path,body=null)=>handleThemePreferences(request(method,body
 let last;
 function response0(){last=response();return last;}
 
-test('the nine approved ids are the only accepted themes',()=>{
- assert.deepEqual([...THEME_IDS_V2],['original','silver','black','ice-blue','lime','green','gold','red','pink']);
+test('the nine themes and their light versions are the only accepted ids',()=>{
+ const dark=['original','silver','black','ice-blue','lime','green','gold','red','pink'];
+ assert.deepEqual([...THEME_IDS_V2],[...dark,...dark.map(id=>id+'-light')]);
+ // T150: light versions are `<base>-light`; nothing else with that suffix.
+ assert.equal(normalizeThemeV2('original-light'),'original-light');
+ assert.equal(normalizeThemeV2('ice-blue-light'),'ice-blue-light');
+ assert.equal(normalizeThemeV2('neon-light'),null);
+ assert.equal(normalizeThemeV2('dourado-light'),null);
+ assert.equal(normalizeThemeV2('-light'),null);
  assert.equal(normalizeThemeV2('gold'),'gold');
  // T143: a web build that still sends an old Portuguese id gets the English one.
  assert.equal(normalizeThemeV2('dourado'),'gold');
@@ -57,6 +64,9 @@ test('GET returns Original for a new account and for a stored invalid value',asy
 test('PATCH saves an approved theme and rejects anything else',async()=>{
  resetThemeSchemaForTests();
  const h=fakeBackend();
+ await call(h,'PATCH','/api/theme',{theme:'gold-light'});
+ assert.equal(last.status,200);assert.equal(last.json().theme,'gold-light');assert.equal(h.state.theme,'gold-light');
+ await call(h,'GET','/api/theme');assert.equal(last.json().theme,'gold-light');
  await call(h,'PATCH','/api/theme',{theme:'rosa'});
  assert.equal(last.status,200);assert.equal(last.json().theme,'pink');assert.equal(h.state.theme,'pink');
  await call(h,'PATCH','/api/theme',{theme:'neon'});

@@ -601,3 +601,27 @@ html[data-theme]:not([data-theme="original"]){
  --1ce-n-fafafa:var(--1ce-text);
 }
 html[data-theme] body{background:var(--1ce-background);}
+
+/* T150 light themes (`<base>-light`). Tokens come from theme-v2.ts; the block
+   above already maps every pinned shade to them. Here: the page background (the
+   landing chrome, tinted per theme), native controls, and the few dark-only
+   colors that would vanish or lose contrast on a light surface. */
+html[data-theme$="-light"]{color-scheme:light;--1ce-chrome:linear-gradient(112deg,#cfd3d9 0%,#f8f9fb 16%,#dcdfe4 31%,#eef0f3 47%,#d5d9de 62%,#e9ebee 79%,#cfd3d9 100%);
+ --1ce-text-8:var(--1ce-text-muted);
+}
+html[data-theme="silver-light"]{--1ce-chrome:linear-gradient(112deg,#cbd4df 0%,#f5f9ff 16%,#d8e0ea 31%,#e9f1fb 47%,#d1d9e4 62%,#e4ecf6 79%,#cbd4df 100%)}
+html[data-theme="black-light"]{--1ce-chrome:linear-gradient(112deg,#cfd3d9 0%,#f8f9fb 16%,#dcdfe4 31%,#eef0f3 47%,#d5d9de 62%,#e9ebee 79%,#cfd3d9 100%)}
+html[data-theme="ice-blue-light"]{--1ce-chrome:linear-gradient(112deg,#c9d5dd 0%,#f3faff 16%,#d5e1e9 31%,#e7f2fa 47%,#cfdbe3 62%,#e2edf5 79%,#c9d5dd 100%)}
+html[data-theme="lime-light"]{--1ce-chrome:linear-gradient(112deg,#d0d5c9 0%,#f7fbf0 16%,#dce1d5 31%,#edf2e7 47%,#d6dbcf 62%,#e8ede2 79%,#d0d5c9 100%)}
+html[data-theme="green-light"]{--1ce-chrome:linear-gradient(112deg,#cbd6cd 0%,#f2fcf4 16%,#d7e2d9 31%,#e9f3ea 47%,#d1dcd3 62%,#e4eee5 79%,#cbd6cd 100%)}
+html[data-theme="gold-light"]{--1ce-chrome:linear-gradient(112deg,#d9d2c6 0%,#fff8ee 16%,#e5ded3 31%,#f6efe4 47%,#dfd8cc 62%,#f1eadf 79%,#d9d2c6 100%)}
+html[data-theme="red-light"]{--1ce-chrome:linear-gradient(112deg,#decfcd 0%,#fff7f6 16%,#eadbd9 31%,#fbeceb 47%,#e4d5d3 62%,#f6e7e6 79%,#decfcd 100%)}
+html[data-theme="pink-light"]{--1ce-chrome:linear-gradient(112deg,#dcced5 0%,#fff6fb 16%,#e8dbe1 31%,#f8ecf2 47%,#e2d4db 62%,#f3e7ed 79%,#dcced5 100%)}
+html[data-theme$="-light"] body{background:var(--1ce-chrome) fixed,var(--1ce-background);}
+/* The app shells paint the theme background; in light mode they let the
+   landing chrome on <body> show through instead. */
+html[data-theme$="-light"] .onece-workspace-shell,
+html[data-theme$="-light"] .onece-v2-workspace-main .beat-profile.library-page{background:transparent;}
+/* Avatar initials are faded on purpose in dark mode; on the pale light-mode
+   gradient they need full strength and a deeper accent (large text, >= 3:1). */
+html[data-theme$="-light"] .onece-account-avatar-initials{opacity:1;color:var(--1ce-accent-hover);}
