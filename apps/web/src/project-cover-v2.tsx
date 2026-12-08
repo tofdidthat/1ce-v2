@@ -136,7 +136,9 @@ export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallb
  // Stable per item: the same colour in Home, the open pack, the player and the
  // shared link, on every device.
  const color=resolveCoverColorV2(style.color,(projectId??title)+':'+(ownerId??0));
- const hasTemplate=!src&&style.template!==null;
+ // T152: a CD without a cover image uses the default CD template (and its
+ // colour) instead of a plain palette circle; a chosen template still wins.
+ const hasTemplate=!src&&(style.template!==null||(resolvedKind==='beat'&&!fileId));
  // Never carry the previous cover's palette across account, pack, or asset changes.
  useLayoutEffect(()=>{
   const sleeve=root.current?.closest<HTMLElement>('.v2-pack-sleeve');
