@@ -1,6 +1,7 @@
 // 1CE v2 private library. Never requests v1 data.
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {useNavigate} from 'react-router-dom';
 import {Play,Pause,SkipBack,SkipForward,Shuffle,Repeat,Repeat1,ListMusic,Volume2,VolumeX,X,Music2,ChevronLeft,Bookmark,Eye,EyeOff,ListPlus,FolderPlus,Pencil,Image as ImageIcon,Download,Layers,Trash2,ChevronRight,Link2,Inbox} from 'lucide-react';
 import './library-items-v2.css';
 import {usePackDetailMetadataV2,useProjectAuthorV2} from './pack-detail-metadata-v2';
@@ -42,6 +43,7 @@ type PackItem = LibraryPackV2;
 type LibraryData = LibraryProjectsV2;
 /** Case- and accent-insensitive key for the Home search. */
 export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackChange,userId,viewerName,active=true,packImport,playRequest,queueRequest,openRequest,profileRouteKey=null,onProfilePackVisibility,onHomePackVisibility}:{onUpload:()=>void;onPlayerVisibility?:(visible:boolean)=>void;onPlaybackChange?:(state:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null)=>void;userId?:number;viewerName?:string;active?:boolean;packImport?:PackImportV2|null;playRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;queueRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;openRequest?:{ownerId:number;kind:'beat'|'pack';id:string;nonce:number}|null;profileRouteKey?:string|null;onProfilePackVisibility?:(visible:boolean)=>void;onHomePackVisibility?:(visible:boolean)=>void}){
+ const navigate=useNavigate();
  const [data,setData]=useState<LibraryData>({beats:[],packs:[]});
  const [loadedViewerId,setLoadedViewerId]=useState<number|null>(null);
  const [libraryRevision,setLibraryRevision]=useState(0);
@@ -741,7 +743,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}
   tools={openedIsCurrent&&current&&currentTrackKey?<BeatWaveToolsV2 key={currentTrackKey} beat={{id:current.id,title:current.title,owner_id:current.owner_id??userId??0,audio_file_id:current.audio_file_id}}
    trackKey={currentTrackKey} owner={Boolean(userId)&&(current.owner_id??userId)===userId} viewerId={userId} bars={waveBars} elapsed={elapsed} duration={duration}
-   audioRef={audioRef} loop={audioLoop} onLoop={setAudioLoop} onReplaced={audioFileId=>replaceTrackAudio(current.owner_id??userId??0,current.id,audioFileId)}/>:null}/>;
+   audioRef={audioRef} loop={audioLoop} onLoop={setAudioLoop} onReplaced={audioFileId=>replaceTrackAudio(current.owner_id??userId??0,current.id,audioFileId)}
+   onMakeVideo={range=>{audioRef.current?.pause();navigate('/app/upload',{state:{oneceFromPath:window.location.pathname,oneceVideo:{ownerId:current.owner_id??userId??0,audioFileId:current.audio_file_id,title:current.title,start:range.start,end:range.end}}});}}/>:null}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}

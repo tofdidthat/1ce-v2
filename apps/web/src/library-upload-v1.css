@@ -332,3 +332,6 @@
  .upload-file-list li { flex-wrap:wrap; }
  .upload-file-actions { width:100%; justify-content:flex-end; }
 }
+
+/* T149: status while a beat loop is loaded for the video editor. */
+.library-upload-handoff{margin:16px auto;max-width:640px;color:var(--1ce-n-b6b0bf);font-size:13px;text-align:center}

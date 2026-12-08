@@ -12,6 +12,19 @@ export function normalizeRegionV2(a:number,b:number,duration:number):LoopRegionV
  return end-start>=0.5?{start,end}:null;
 }
 
+/** T149: drag the whole loop ("move") or one edge; keeps at least 0.5 s and stays inside the track. */
+export type RegionEditV2='move'|'start'|'end';
+export function editRegionV2(region:LoopRegionV2,mode:RegionEditV2,delta:number,duration:number):LoopRegionV2{
+ const max=Math.max(0,duration-0.05);
+ if(mode==='move'){
+  const length=Math.min(region.end-region.start,max);
+  const start=Math.max(0,Math.min(max-length,region.start+delta));
+  return {start,end:start+length};
+ }
+ if(mode==='start')return {start:Math.max(0,Math.min(region.end-0.5,region.start+delta)),end:region.end};
+ return {start:region.start,end:Math.min(max,Math.max(region.start+0.5,region.end+delta))};
+}
+
 export function encodeWavV2(channels:Float32Array[],sampleRate:number,startSeconds:number,endSeconds:number):ArrayBuffer{
  if(!channels.length||!Number.isSafeInteger(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Unsupported audio');
  const length=channels[0].length;

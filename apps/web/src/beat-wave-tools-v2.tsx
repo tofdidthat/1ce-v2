@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Repeat,Scissors,ScissorsLineDashed,Trash2,LoaderCircle,X} from 'lucide-react';
-import {encodeWavV2,normalizeRegionV2,cutTitleV2,MAX_CUT_SECONDS_V2} from './audio-cut-v2';
+import {Repeat,Scissors,ScissorsLineDashed,Trash2,LoaderCircle,X,Clapperboard} from 'lucide-react';
+import {encodeWavV2,normalizeRegionV2,editRegionV2,cutTitleV2,MAX_CUT_SECONDS_V2,type RegionEditV2} from './audio-cut-v2';
 import {trimAudioV2} from './audio-trim-v2';
 import {uploadPublishingFile} from './upload-file-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
@@ -31,14 +31,18 @@ type Props={
  beat:Beat;trackKey:string;owner:boolean;viewerId?:number;bars:number[];elapsed:number;duration:number;
  audioRef:React.RefObject<HTMLAudioElement|null>;loop:AudioLoopV2|null;onLoop:(loop:AudioLoopV2|null)=>void;
  onReplaced?:(audioFileId:number)=>void;
+ /** T149: opens 1CE Upload's video editor with this loop as the segment. */
+ onMakeVideo?:(range:{start:number;end:number})=>void;
 };
 
 // Waveform of the playing beat: drag selects a part that loops in the player,
 // the owner can save that part as a new beat, trim the beat to it (T146:
 // replaces the original audio, no copy) and read/delete link comments.
-export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elapsed,duration,audioRef,loop,onLoop,onReplaced}:Props){
+// T149: the loop can be dragged left/right and its edges resized; the bars
+// use the dock player's look.
+export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elapsed,duration,audioRef,loop,onLoop,onReplaced,onMakeVideo}:Props){
  const surface=useRef<HTMLDivElement|null>(null);
- const drag=useRef<{pointer:number;from:number;x:number}|null>(null);
+ const drag=useRef<{pointer:number;from:number;x:number;mode:'create'|RegionEditV2;moved:boolean}|null>(null);
  const [draft,setDraft]=useState<{start:number;end:number}|null>(null);
  const [busy,setBusy]=useState(false);
  const [confirmTrim,setConfirmTrim]=useState(false);
@@ -132,31 +136,54 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
    setComments(previous=>previous.filter(item=>item.id!==comment.id));
   }catch(caught){setError(caught instanceof Error?caught.message:'Unable to delete the comment');}
  };
+ // Arrow keys move an edge by 0.1 s (Shift: 1 s).
+ const nudge=(event:React.KeyboardEvent,mode:RegionEditV2)=>{
+  if(!region||(event.key!=='ArrowLeft'&&event.key!=='ArrowRight'))return;
+  event.preventDefault();
+  const step=(event.shiftKey?1:0.1)*(event.key==='ArrowLeft'?-1:1);
+  onLoop({...region,...editRegionV2(region,mode,step,duration)});
+ };
  const length=region?region.end-region.start:0;
  return <section className="v2-beat-wave" aria-label="Waveform">
-  <div ref={surface} className={'v2-beat-wave-surface'+(duration?'':' is-waiting')} aria-label="Drag to select a part to loop" title="Drag to select a part to loop"
+  <div ref={surface} className={'v2-beat-wave-surface'+(duration?'':' is-waiting')+(drag.current&&drag.current.mode!=='create'&&draft?' is-dragging':'')} aria-label="Drag to select a part to loop" title="Drag to select a part to loop"
    onPointerDown={event=>{
     if(!duration||event.button!==0)return;
+    const edge=(event.target as HTMLElement).dataset?.edit as RegionEditV2|undefined;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current={pointer:event.pointerId,from:timeAt(event.clientX),x:event.clientX};
+    drag.current={pointer:event.pointerId,from:timeAt(event.clientX),x:event.clientX,mode:region&&edge?edge:'create',moved:false};
    }}
    onPointerMove={event=>{
     const active=drag.current;
-    if(!active||active.pointer!==event.pointerId||Math.abs(event.clientX-active.x)<4)return;
+    if(!active||active.pointer!==event.pointerId)return;
+    if(!active.moved&&Math.abs(event.clientX-active.x)<4)return;
+    active.moved=true;
     const to=timeAt(event.clientX);
-    setDraft({start:Math.min(active.from,to),end:Math.max(active.from,to)});
+    setDraft(active.mode==='create'||!region?{start:Math.min(active.from,to),end:Math.max(active.from,to)}:editRegionV2(region,active.mode,to-active.from,duration));
    }}
    onPointerUp={event=>{
     const active=drag.current;drag.current=null;setDraft(null);
     if(!active||active.pointer!==event.pointerId)return;
-    if(Math.abs(event.clientX-active.x)<4){seek(active.from);return;}
-    const next=normalizeRegionV2(active.from,timeAt(event.clientX),duration);
+    if(!active.moved){seek(active.from);return;}
+    const to=timeAt(event.clientX);
+    if(active.mode!=='create'&&region){
+     const next=editRegionV2(region,active.mode,to-active.from,duration);
+     onLoop({...region,...next});
+     if(active.mode!=='end')seek(next.start);
+     return;
+    }
+    const next=normalizeRegionV2(active.from,to,duration);
     if(!next)return;
     onLoop({key:trackKey,...next,on:true});seek(next.start);
    }}
    onPointerCancel={()=>{drag.current=null;setDraft(null);}}>
-   <div className="v2-beat-wave-bars" aria-hidden="true">{bars.map((height,index)=><span key={index} className={index/bars.length*100<=percent(elapsed)?'is-played':''} style={{height:Math.max(3,height*100)+'%'}}/>)}</div>
-   {shown&&<span className={'v2-beat-wave-region'+(region?.on||draft?' is-on':'')} style={{left:percent(shown.start)+'%',width:(percent(shown.end)-percent(shown.start))+'%'}} aria-hidden="true"/>}
+   <div className="v2-beat-wave-bars" aria-hidden="true">{bars.map((height,index)=><span key={index} className={index/bars.length*100<=percent(elapsed)?'is-played':''} style={{height:Math.max(4,height*100)+'%'}}/>)}</div>
+   {shown&&<span className={'v2-beat-wave-region'+(region?.on||draft?' is-on':'')+(region?' is-editable':'')} style={{left:percent(shown.start)+'%',width:(percent(shown.end)-percent(shown.start))+'%'}}
+    data-edit={region?'move':undefined} title={region?'Drag to move the loop':undefined}>
+    {region&&<><span className="v2-beat-wave-handle is-start" data-edit="start" role="slider" tabIndex={0} aria-label="Loop start" aria-valuemin={0} aria-valuemax={Math.round(region.end)} aria-valuenow={Math.round(region.start)} aria-valuetext={formatCommentTimeV2(region.start)}
+      onKeyDown={event=>nudge(event,'start')}/>
+     <span className="v2-beat-wave-handle is-end" data-edit="end" role="slider" tabIndex={0} aria-label="Loop end" aria-valuemin={Math.round(region.start)} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(region.end)} aria-valuetext={formatCommentTimeV2(region.end)}
+      onKeyDown={event=>nudge(event,'end')}/></>}
+   </span>}
    <span className="v2-beat-wave-head" style={{left:percent(elapsed)+'%'}} aria-hidden="true"/>
    {comments.map(comment=><button key={comment.id} type="button" className="v2-beat-wave-marker" style={{left:percent(comment.at)+'%'}}
     title={comment.name+': '+comment.body} aria-label={'Comment by '+comment.name+' at '+formatCommentTimeV2(comment.at)}
@@ -168,6 +195,7 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
    {region&&<button type="button" className="v2-beat-wave-button" aria-label="Clear selection" title="Clear selection" onClick={()=>onLoop(null)}><X size={14} aria-hidden="true"/></button>}
    {region&&owner&&<button type="button" className="v2-beat-wave-button" disabled={busy||length>MAX_CUT_SECONDS_V2} title={length>MAX_CUT_SECONDS_V2?'Select up to 10 minutes':'Creates a new beat with this part'} onClick={()=>void save()}>{busy?<LoaderCircle size={14} className="v2-beat-wave-spin" aria-hidden="true"/>:<Scissors size={14} aria-hidden="true"/>}Save cut copy</button>}
    {region&&owner&&onReplaced&&<button type="button" className="v2-beat-wave-button" disabled={busy} aria-expanded={confirmTrim} title="Keep only this part and replace the original audio" onClick={()=>setConfirmTrim(value=>!value)}><ScissorsLineDashed size={14} aria-hidden="true"/>Trim</button>}
+   {region&&owner&&onMakeVideo&&<button type="button" className="v2-beat-wave-button is-video" disabled={busy} title={length>60?'Opens 1CE Upload with the first 60 s of this loop':'Opens 1CE Upload with this loop'} onClick={()=>onMakeVideo({start:region.start,end:region.end})}><Clapperboard size={14} aria-hidden="true"/>Make video</button>}
   </div>
   {confirmTrim&&region&&<div className="v2-beat-wave-confirm" role="alertdialog" aria-label="Trim audio">
    <p>Replace the original audio with only the selected part? This removes everything outside {formatCommentTimeV2(region.start)} – {formatCommentTimeV2(region.end)} and can't be undone.</p>
