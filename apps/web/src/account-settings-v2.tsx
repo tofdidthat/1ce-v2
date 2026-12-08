@@ -123,7 +123,7 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
     <>
      <section className="onece-account-card onece-account-links-card" aria-label="App">
       <h2 className="onece-account-group-heading">App</h2>
-      <button type="button" className="onece-account-customize-link" onClick={()=>setPanel('customize')}><span className="onece-account-option-label"><Palette size={17} aria-hidden="true"/> Customize</span><span className="onece-account-option-value">{themeByIdV2(theme).name}<ChevronRight size={16} aria-hidden="true"/></span></button>
+      <button type="button" className="onece-account-customize-link" onClick={()=>setPanel('customize')}><span className="onece-account-option-label"><Palette size={17} aria-hidden="true"/> Themes</span><span className="onece-account-option-value">{themeByIdV2(theme).name}<ChevronRight size={16} aria-hidden="true"/></span></button>
       <button type="button" className="onece-account-invites-link" onClick={()=>setPanel('invites')}><span className="onece-account-option-label"><Ticket size={17} aria-hidden="true"/> Invites</span><ChevronRight size={16} aria-hidden="true"/></button>
      </section>
      <section className="onece-account-card onece-account-links-card" aria-label="Storage">

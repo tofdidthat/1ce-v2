@@ -1,9 +1,9 @@
 import React,{useEffect,useState} from 'react';
-import {ArrowLeft,Check,Play,Pause,SkipBack,SkipForward,Heart,Bell,Search,Lock,Home,Globe,Upload,Share2} from 'lucide-react';
-import {THEMES_V2,themeByIdV2,themeLogoV2,type ThemeIdV2} from './theme-v2';
+import {ArrowLeft,Check,RotateCcw,Play,Pause,SkipBack,SkipForward,Heart,Bell,Search,Lock,Home,Globe,Upload,Share2} from 'lucide-react';
+import {THEMES_V2,themeByIdV2,themeLogoV2,type ThemeIdV2,type ThemeV2} from './theme-v2';
 import './customize-settings-v2.css';
 
-// Settings > Customize: a page of its own with a large live preview of the app.
+// Settings > Themes: a page of its own with a large live preview of the app.
 // Hover/focus on a theme applies it to the whole app at once (the preview uses
 // the same CSS variables, so it follows); leaving restores the saved theme;
 // clicking saves it. Cover art keeps its own colors, as in the app.
@@ -48,37 +48,59 @@ export function ThemePreviewV2({theme}:{theme:ThemeIdV2}){
  </div>;
 }
 
+const MINI_WAVE=[40,64,48,82,58,92,70,46,76,54,88,62,38,72,50,66];
+const PALETTE:{token:string;label:string}[]=[
+ {token:'background',label:'Background'},{token:'surface',label:'Surface'},{token:'accent',label:'Accent'},{token:'text',label:'Text'},
+];
+
+// T148: each theme is a small window painted in its own colors, so the
+// gallery reads at a glance without hovering.
+function ThemeCardV2({option,current,saving,onPreview,onPreviewEnd,onPick}:{option:ThemeV2;current:boolean;saving:boolean;onPreview:()=>void;onPreviewEnd:()=>void;onPick:()=>void}){
+ const t=option.tokens;
+ const colors={'--t-bg':t.background,'--t-surface':t.surface,'--t-top':t.surfaceTop,'--t-alt':t.surfaceAlt,'--t-accent':t.accent,'--t-text':t.text,'--t-muted':t.textMuted,'--t-border':t.border,'--t-idle':t.waveIdle} as React.CSSProperties;
+ return <button type="button" className="onece-theme-card" aria-pressed={current} disabled={saving} aria-label={option.name+(current?' (in use)':'')}
+  onPointerEnter={event=>{if(event.pointerType==='mouse')onPreview();}} onPointerLeave={event=>{if(event.pointerType==='mouse')onPreviewEnd();}}
+  onFocus={onPreview} onBlur={onPreviewEnd} onClick={onPick}>
+  <span className="otc-mini" style={colors} aria-hidden="true">
+   <span className="otc-top"><img src={option.logo} alt=""/><span className="otc-nav"><i className="is-on"/><i/><i/></span><span className="otc-dot"/></span>
+   <span className="otc-tiles"><i><b/></i><i/><i/></span>
+   <span className="otc-player"><span className="otc-play"/><span className="otc-wave">{MINI_WAVE.map((height,index)=><i key={index} className={index<6?'is-played':''} style={{height:height+'%'}}/>)}</span></span>
+  </span>
+  <span className="otc-meta">
+   <span className="otc-name">{option.name}</span>
+   {current?<span className="otc-badge"><Check size={12} aria-hidden="true"/>In use</span>:<span className="otc-apply">Apply</span>}
+  </span>
+ </button>;
+}
+
 export default function CustomizeSettingsV2({theme,saving,error,onBack,onChange,onPreview,onPreviewEnd}:{theme:ThemeIdV2;saving:boolean;error:string;onBack:()=>void;onChange:(theme:ThemeIdV2)=>Promise<void>;onPreview:(theme:ThemeIdV2)=>void;onPreviewEnd:()=>void}){
  const [hovered,setHovered]=useState<ThemeIdV2|null>(null);
  const shown=hovered??theme;
+ const shownTheme=themeByIdV2(shown);
  const preview=(id:ThemeIdV2)=>{setHovered(id);onPreview(id);};
  const end=()=>{setHovered(null);onPreviewEnd();};
  // Warm the header logos so the hover swap is instant.
  useEffect(()=>{for(const option of THEMES_V2){const image=new Image();image.src=themeLogoV2(option.id);}},[]);
- return <section className="onece-customize" aria-label="Customize">
+ return <section className="onece-customize" aria-label="Themes">
   <header className="onece-customize-head">
    <button type="button" onClick={onBack} className="onece-trash-back" aria-label="Back to Settings"><ArrowLeft size={17}/></button>
-   <div><h2>Customize</h2><p>Pick a look for the whole app. Public pages, shared links and cover art keep their own colors.</p></div>
-   <button type="button" className="onece-theme-reset" disabled={saving||theme==='original'} onClick={()=>void onChange('original')}>Back to Original</button>
+   <div><h2>Themes</h2><p>Hover a theme to try it on the whole app, click to apply. Public pages, shared links and cover art keep their own colors.</p></div>
+   <button type="button" className="onece-theme-reset" disabled={saving||theme==='original'} onClick={()=>void onChange('original')}><RotateCcw size={14} aria-hidden="true"/>Reset to Original</button>
   </header>
   <div className="onece-customize-body">
    <div className="onece-customize-stage">
-    <div className="onece-customize-now"><strong>{themeByIdV2(shown).name}</strong><span className={shown===theme?'is-current':''}>{shown===theme?'In use':'Preview'}</span></div>
+    <div className="onece-customize-now">
+     <strong>{shownTheme.name}</strong>
+     <span className={shown===theme?'is-current':''} role="status">{saving?'Saving…':shown===theme?'In use':'Previewing'}</span>
+     <span className="onece-customize-palette" aria-label={shownTheme.name+' colors'}>{PALETTE.map(item=><span key={item.token} title={item.label+' '+shownTheme.tokens[item.token]}><i style={{background:shownTheme.tokens[item.token]}}/>{item.label}</span>)}</span>
+    </div>
     <ThemePreviewV2 theme={shown}/>
    </div>
    <div className="onece-customize-themes">
-    <h3>Themes <small>{THEMES_V2.length}</small></h3>
-    <div className="onece-customize-list" role="group" aria-label="Site theme">
-     {THEMES_V2.map(option=><button key={option.id} type="button" className="onece-customize-option" aria-pressed={theme===option.id} disabled={saving}
-      onPointerEnter={event=>{if(event.pointerType==='mouse')preview(option.id);}} onPointerLeave={event=>{if(event.pointerType==='mouse')end();}}
-      onFocus={()=>preview(option.id)} onBlur={end} onClick={()=>void onChange(option.id)}>
-      <span className="onece-customize-swatch" style={{background:option.tokens.background,borderColor:option.tokens.borderStrong}}>
-       <i style={{background:option.tokens.surface}}/><i style={{background:option.tokens.surfaceTop}}/><b style={{background:option.tokens.accent}}/>
-      </span>
-      <img className="onece-theme-logo" src={option.logo} alt=""/>
-      <span className="onece-theme-name">{option.name}</span>
-      {theme===option.id&&<Check size={15} aria-hidden="true"/>}
-     </button>)}
+    <h3>All themes <small>{THEMES_V2.length}</small></h3>
+    <div className="onece-customize-grid" role="group" aria-label="Site theme">
+     {THEMES_V2.map(option=><ThemeCardV2 key={option.id} option={option} current={theme===option.id} saving={saving}
+      onPreview={()=>preview(option.id)} onPreviewEnd={end} onPick={()=>void onChange(option.id)}/>)}
     </div>
    </div>
   </div>

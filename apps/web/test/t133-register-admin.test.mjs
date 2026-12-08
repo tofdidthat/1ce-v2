@@ -30,11 +30,11 @@ test('invite codes: /register reads ?invite= and shows the approved screen only 
  assert.match(legal,/invite code, access is given at once/);
 });
 
-test('Settings has Customize and Invites pages and no admin entry; the app has no admin route',()=>{
+test('Settings has Themes and Invites pages and no admin entry; the app has no admin route',()=>{
  assert.doesNotMatch(settings,/admin/i);
  assert.doesNotMatch(main,/admin/i);
  assert.equal(existsSync(new URL('../src/admin-v2.tsx',import.meta.url)),false);
- assert.match(settings,/onClick=\{\(\)=>setPanel\('customize'\)\}><span className="onece-account-option-label"><Palette size=\{17\} aria-hidden="true"\/> Customize<\/span>/);
+ assert.match(settings,/onClick=\{\(\)=>setPanel\('customize'\)\}><span className="onece-account-option-label"><Palette size=\{17\} aria-hidden="true"\/> Themes<\/span>/);
  assert.match(settings,/onClick=\{\(\)=>setPanel\('invites'\)\}><span className="onece-account-option-label"><Ticket size=\{17\} aria-hidden="true"\/> Invites<\/span>/);
  assert.match(settings,/if\(panel==='customize'\)return <section className="onece-account-settings"/);
  assert.doesNotMatch(settings+read('customize-settings-v2.tsx'),/Personalizar/);
