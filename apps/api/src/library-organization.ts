@@ -1,8 +1,10 @@
 // T121 library organization and World social routes. Owner writes take the
 // same per-account advisory lock as Trash and project actions, and re-check
-// live project state inside it. Nothing here copies or deletes R2 media.
+// live project state inside it. Nothing here copies R2 media; only a trim
+// retires the original audio it replaces.
 //  /api/library/folders[...]                 folders above packs and beats
 //  /api/library/beats/:id/versions[...]      beat versions (active = library_beats.audio_file_id)
+//  /api/library/beats/:id/trim               replace the audio with a trimmed upload; retires the original (T146)
 //  /api/library/shared-with-me               projects other people shared with me
 //  /api/collab/:owner/:kind/:id              rename / artwork for "can edit" collaborators
 //  /api/world/(feed|search|likes|comments)   public beats/packs and profiles
@@ -11,12 +13,15 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {parseCoverStyleV2} from './cover-style.js';
+import {libraryStorageV2} from './library-files.js';
+import {processPendingTrashJobs} from './trash.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
 type AccountV2={id:number};
 type CurrentUserV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 type ResultV2={status:number;data:unknown};
+type TrimStorageV2={s3:Parameters<typeof processPendingTrashJobs>[1]['s3']|null;bucket:string};
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
@@ -195,6 +200,50 @@ async function versionRoutes(req:IncomingMessage,res:ServerResponse,parts:string
  send(res,404,{error:'Not found'});
 }
 
+// ---------- Trim (T146) ----------
+// The browser cuts the original losslessly (same format) and uploads it; this
+// swaps the beat to that file in place (links, packs and the active version
+// keep pointing at the beat), moves link comments with the cut, and retires
+// the original so the trim never leaves a second copy in storage.
+const trimSeconds=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=86400;
+async function trimRoute(req:IncomingMessage,res:ServerResponse,beatId:string,pool:TxPoolV2,owner:number,storageFactory:()=>TrimStorageV2|null):Promise<void>{
+ if(req.method!=='POST'){send(res,405,{error:'Method not allowed'});return;}
+ const body=await readBody(req);
+ const audioFileId=body?.audioFileId,start=body?.start,end=body?.end;
+ if(!positiveInt(audioFileId)){send(res,400,{error:'Specify the trimmed audio'});return;}
+ if(!trimSeconds(start)||!trimSeconds(end)||(end as number)-(start as number)<0.5){send(res,400,{error:'Select at least half a second'});return;}
+ let retired=false;
+ const out=await ownerTx(pool,owner,async db=>{
+  const beat=(await db.query('SELECT id,audio_file_id FROM library_beats WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL FOR UPDATE',[beatId,owner])).rows[0];
+  if(!beat)return result(404,{error:'Beat not found'});
+  const file=await db.query("SELECT id FROM library_files WHERE id=$1 AND user_id=$2 AND kind='audio' AND status='ready'",[audioFileId,owner]);
+  if(!file.rowCount)return result(400,{error:'Audio must be owned by you and ready'});
+  const original=String(beat.audio_file_id);
+  if(original===String(audioFileId))return result(409,{error:'This is already the beat audio'});
+  const used=await db.query('SELECT 1 FROM library_beats WHERE audio_file_id=$1 UNION ALL SELECT 1 FROM library_beat_versions WHERE audio_file_id=$1',[audioFileId]);
+  if(used.rowCount)return result(409,{error:'This audio is already used in your library'});
+  await db.query('UPDATE library_beats SET audio_file_id=$1 WHERE id=$2 AND user_id=$3',[audioFileId,beatId,owner]);
+  await db.query('UPDATE library_beat_versions SET audio_file_id=$1 WHERE beat_id=$2 AND user_id=$3 AND audio_file_id=$4',[audioFileId,beatId,owner,original]);
+  await db.query('DELETE FROM v2_track_comments WHERE owner_id=$1 AND beat_id=$2 AND (at_seconds<$3 OR at_seconds>$4)',[owner,beatId,start,end]);
+  await db.query('UPDATE v2_track_comments SET at_seconds=GREATEST(0,at_seconds-$3) WHERE owner_id=$1 AND beat_id=$2',[owner,beatId,start]);
+  // Same guarded retirement as Trash. Anything else still holding the
+  // original (another beat, a version, a queued publication) keeps it.
+  await db.query('SAVEPOINT trim_retire');
+  try{
+   const q=await db.query("WITH retired AS (DELETE FROM library_files f WHERE f.user_id=$1 AND f.id=$2 AND f.status='ready' AND f.object_key ~ ('^users/' || $1::text || '/assets/audio/verified/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[.](mp3|wav)$') AND NOT EXISTS (SELECT 1 FROM library_beats b WHERE b.audio_file_id=f.id) AND NOT EXISTS (SELECT 1 FROM library_beat_versions v WHERE v.audio_file_id=f.id) RETURNING f.user_id,f.object_key) INSERT INTO v2_r2_delete_jobs(user_id,object_key) SELECT user_id,object_key FROM retired ON CONFLICT (object_key) DO NOTHING RETURNING id",[owner,original]);
+   retired=(q.rowCount??0)>0;
+   await db.query('RELEASE SAVEPOINT trim_retire');
+  }catch{await db.query('ROLLBACK TO SAVEPOINT trim_retire');}
+  return result(200,{beatId,audioFileId,originalRemoved:retired});
+ });
+ send(res,out.status,out.data);
+ if(out.status!==200||!retired)return;
+ // Best effort: a failed R2 delete stays queued and Trash retries it.
+ const storage=storageFactory();
+ if(!storage?.s3)return;
+ try{await processPendingTrashJobs(pool,{owner,s3:storage.s3,bucket:storage.bucket,max:2});}catch{}
+}
+
 // ---------- Shared with me / collaborator edit ----------
 const sharedWithMeSql=`SELECT s.owner_id,s.kind,s.project_id AS id,s.permission,
   COALESCE(b.title,p.title) AS title,COALESCE(b.cover_file_id,p.cover_file_id) AS cover_file_id,
@@ -325,21 +374,23 @@ async function worldRoutes(req:IncomingMessage,res:ServerResponse,parts:string[]
  send(res,404,{error:'Not found'});
 }
 
-export async function handleLibraryOrganization(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2):Promise<boolean>{
+export async function handleLibraryOrganization(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2,{storageFactory=libraryStorageV2}:{storageFactory?:()=>TrimStorageV2|null}={}):Promise<boolean>{
  const parts=pathname.split('/').filter(Boolean);
  if(parts[0]!=='api')return false;
  const folders=parts[1]==='library'&&parts[2]==='folders';
  const versions=parts[1]==='library'&&parts[2]==='beats'&&uuid.test(parts[3]||'')&&parts[4]==='versions';
+ const trim=parts[1]==='library'&&parts[2]==='beats'&&uuid.test(parts[3]||'')&&parts[4]==='trim'&&parts.length===5;
  const shared=parts[1]==='library'&&parts[2]==='shared-with-me'&&parts.length===3;
  const collab=parts[1]==='collab'&&parts.length===5;
  const world=parts[1]==='world';
- if(!folders&&!versions&&!shared&&!collab&&!world)return false;
+ if(!folders&&!versions&&!trim&&!shared&&!collab&&!world)return false;
  if(world){await worldRoutes(req,res,parts,pool,currentUser);return true;}
  const user=await currentUser(req);
  if(!user){send(res,401,{error:'Not authenticated'});return true;}
  const owner=Number(user.id);
  if(folders){await folderRoutes(req,res,parts,pool,owner);return true;}
  if(versions){await versionRoutes(req,res,parts,pool,owner);return true;}
+ if(trim){await trimRoute(req,res,parts[3].toLowerCase(),pool,owner,storageFactory);return true;}
  if(collab){await collaboratorEdit(req,res,parts,pool,owner);return true;}
  if(req.method!=='GET'){send(res,405,{error:'Method not allowed'});return true;}
  const q=await pool.query(sharedWithMeSql,[owner]);
