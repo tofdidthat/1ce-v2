@@ -20,8 +20,8 @@ test('T148: themes page shows a gallery of cards painted in each theme',()=>{
 test('T148: the preview stays in view while the gallery is browsed',()=>{
  const css=read('customize-settings-v2.css');
  assert.match(css,/\.onece-customize-stage\{position:sticky;top:16px/);
- assert.match(css,/\.onece-customize-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(css,/\.otc-mini\{[^}]*background:var\(--t-bg\)/);
+ assert.match(css,/\.onece-customize-grid\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.otc-mini\{[^}]*background:[^}]*var\(--t-bg\)\}/);
 });
 
 test('T151: a Dark/Light switch lists one mode and applies the same theme in the other mode',()=>{
