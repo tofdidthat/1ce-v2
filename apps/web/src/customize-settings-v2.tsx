@@ -48,6 +48,16 @@ export function ThemePreviewV2({theme}:{theme:ThemeIdV2}){
  </div>;
 }
 
+// T153: arrow keys move between theme cards (focus previews the theme).
+function moveFocusV2(event:React.KeyboardEvent<HTMLDivElement>){
+ const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3}[event.key as 'ArrowRight'];
+ if(!step)return;
+ const cards=[...event.currentTarget.querySelectorAll<HTMLButtonElement>('.onece-theme-card')];
+ const index=cards.indexOf(document.activeElement as HTMLButtonElement);
+ const next=cards[Math.min(cards.length-1,Math.max(0,(index<0?0:index+step)))];
+ if(next){event.preventDefault();next.focus();}
+}
+
 const MINI_WAVE=[40,64,48,82,58,92,70,46,76,54,88,62,38,72,50,66];
 const PALETTE:{token:string;label:string}[]=[
  {token:'background',label:'Background'},{token:'surface',label:'Surface'},{token:'accent',label:'Accent'},{token:'text',label:'Text'},
@@ -67,8 +77,9 @@ function ThemeCardV2({option,current,saving,onPreview,onPreviewEnd,onPick}:{opti
    <span className="otc-player"><span className="otc-play"/><span className="otc-wave">{MINI_WAVE.map((height,index)=><i key={index} className={index<6?'is-played':''} style={{height:height+'%'}}/>)}</span></span>
   </span>
   <span className="otc-meta">
+   <i className="otc-swatch" style={{background:t.accent}}/>
    <span className="otc-name">{option.name.replace(/ Light$/,'')}</span>
-   {current?<span className="otc-badge"><Check size={12} aria-hidden="true"/>In use</span>:<span className="otc-apply">Apply</span>}
+   {current&&<span className="otc-badge" title="In use"><Check size={11} strokeWidth={3} aria-hidden="true"/></span>}
   </span>
  </button>;
 }
@@ -110,7 +121,7 @@ export default function CustomizeSettingsV2({theme,saving,error,onBack,onChange,
       <button type="button" aria-pressed={mode==='light'} disabled={saving} onClick={()=>switchMode('light')}><Sun size={13} aria-hidden="true"/>Light</button>
      </div>
     </div>
-    <div className="onece-customize-grid" role="group" aria-label="Site theme">
+    <div className="onece-customize-grid" role="group" aria-label="Site theme" onKeyDown={moveFocusV2}>
      {listed.map(option=><ThemeCardV2 key={option.id} option={option} current={theme===option.id} saving={saving}
       onPreview={()=>preview(option.id)} onPreviewEnd={end} onPick={()=>void onChange(option.id)}/>)}
     </div>
