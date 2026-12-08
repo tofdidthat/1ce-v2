@@ -153,10 +153,12 @@ type Props={
  active:boolean;
  initialAudio:File|null;
  initialTitle:string;
+ /** T149: loop sent from an open beat; opens the editor on this segment. */
+ initialSegment?:{start:number;length:number}|null;
  onBack:()=>void;
 };
 
-export default function MultiPlatformUploadV2({userId,active,initialAudio,initialTitle,onBack}:Props){
+export default function MultiPlatformUploadV2({userId,active,initialAudio,initialTitle,initialSegment=null,onBack}:Props){
  const [visual,setVisual]=useState<File|null>(null);
  const [video,setVideo]=useState<File|null>(null);
  const [audio,setAudio]=useState<File|null>(null);
@@ -174,11 +176,11 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  // T126: only media chosen here; the Home upload cover and saved drafts never fill it.
  const image=video?null:visual;
  const audioFile=audio||initialAudio;
- const [editor,setEditor]=useState<VideoEditorState>({font:'script',beatName:'',bpm:'',musicalKey:'',credit:'',start:0,length:defaultSegmentLength,layout:defaultLayout,background:defaultBackground});
+ const [editor,setEditor]=useState<VideoEditorState>({font:'script',beatName:'',bpm:'',musicalKey:'',credit:'',start:initialSegment?.start??0,length:initialSegment?.length??defaultSegmentLength,layout:defaultLayout,background:defaultBackground});
  const [selectedElement,setSelectedElement]=useState<VideoElementId|null>(null);
  const restoredAudio=useRef<File|null>(null);
  const [draftReady,setDraftReady]=useState<number|null>(null);
- const [editorOpen,setEditorOpen]=useState(false);
+ const [editorOpen,setEditorOpen]=useState(Boolean(initialSegment));
  const editorVisible=editorOpen;
  // With a video, the clip is the editor's base layer; its own sound is used unless replaced.
  const editorBase=video||image;
@@ -208,7 +210,9 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
   // A restored draft keeps its own name, BPM, key, credits and segment.
   if(!editorAudio||editorAudio===restoredAudio.current)return;
   // A clip's file name is rarely a beat name; only audio files fill the fields.
-  setEditor(current=>({...current,...(editorAudio===video?{}:parseBeatFileName(editorAudio.name)),start:0}));
+  // T149: a loop sent from a beat keeps its own start instead of the suggestion.
+  const segment=initialSegment&&editorAudio===initialAudio?initialSegment:null;
+  setEditor(current=>({...current,...(editorAudio===video?{}:parseBeatFileName(editorAudio.name)),start:segment?.start??0,...(segment?{length:segment.length}:{})}));
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[editorAudio]);
  const blackTemplate=!video;
@@ -591,7 +595,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
      <VideoEditorPanel audioFile={editorAudio} audioUrl={editorAudioUrl} state={editor} onChange={patchEditor}
       onPlayback={setSegmentPosition} onWaveform={setWaveform} onClose={()=>setEditorOpen(false)}
       hasCover={!!editorBase} selected={selectedElement} onSelect={setSelectedElement}
-      cover={editorBase} keepSegment={!!editorAudio&&editorAudio===restoredAudio.current} videoStart={videoStart}
+      cover={editorBase} keepSegment={!!editorAudio&&(editorAudio===restoredAudio.current||(!!initialSegment&&editorAudio===initialAudio))} videoStart={videoStart}
       backgroundFile={backgroundFile} onBackgroundFile={setBackgroundFile} onFrontFile={selectVisual}/>
     </aside>
    </div>

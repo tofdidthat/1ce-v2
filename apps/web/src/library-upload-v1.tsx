@@ -3,7 +3,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Globe2} from 'lucide-react';
 import MultiPlatformUploadV2 from './multi-platform-upload-v2';
-import {useNavigate} from 'react-router-dom';
+import {useLocation,useNavigate} from 'react-router-dom';
 import './library-upload-v1.css';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {fetchLibraryPackTracksV2} from './library-home-api-v2';
@@ -21,6 +21,15 @@ type LibraryUploadRequest={
  apiWrite:(path:string,body:object,method?:string)=>Promise<Record<string,unknown>>;
  upload:(file:File,kind:'audio'|'cover'|'stems')=>Promise<number>;
 };
+export type VideoHandoffV2={ownerId:number;audioFileId:number;title:string;start:number;end:number};
+export function readVideoHandoffV2(state:unknown):VideoHandoffV2|null{
+ const value=(state as {oneceVideo?:Partial<VideoHandoffV2>}|null)?.oneceVideo;
+ if(!value)return null;
+ const {ownerId,audioFileId,title,start,end}=value;
+ if(!Number.isInteger(ownerId)||!Number.isInteger(audioFileId)||typeof start!=='number'||typeof end!=='number'||!(end>start)||start<0)return null;
+ return {ownerId:ownerId!,audioFileId:audioFileId!,title:typeof title==='string'&&title.trim()?title.trim():'Beat',start,end};
+}
+
 export default function LibraryUploadV2({userId,active=true,onPackImport}:{userId?:number;active?:boolean;onPackImport:(value:PackImportV2,open?:boolean)=>void}){
  const navigate=useNavigate();
  const [audioFiles,setAudioFiles]=useState<File[]>([]);
@@ -39,6 +48,31 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
  const importId=useRef<{title:string;id:string}|null>(null);
  useEffect(()=>()=>uploadRequest.current?.abort(),[]);
  const [multiPlatform,setMultiPlatform]=useState(()=>new URLSearchParams(window.location.search).has('publishing'));
+ // T149: "Make video" on an open beat sends its loop here; the audio is fetched
+ // and the video editor opens on that segment, without adding it to this upload.
+ const location=useLocation();
+ const videoRequest=readVideoHandoffV2(location.state);
+ const [handoff,setHandoff]=useState<{id:string;file:File;title:string;segment:{start:number;length:number}}|null>(null);
+ const [handoffStatus,setHandoffStatus]=useState('');
+ useEffect(()=>{
+  if(!videoRequest)return;
+  const api=import.meta.env.VITE_API_URL;
+  const request=videoRequest;
+  navigate(location.pathname+location.search,{replace:true,state:{oneceFromPath:(location.state as {oneceFromPath?:unknown}|null)?.oneceFromPath}});
+  if(!api){setError('Upload API is not configured');return;}
+  setHandoffStatus('Loading the loop…');
+  void fetch(api+'/api/public/audio/'+request.ownerId+'/'+request.audioFileId,{credentials:'include',cache:'no-store'})
+   .then(async response=>{
+    if(!response.ok)throw new Error('Unable to load this beat');
+    const blob=await response.blob();
+    const type=blob.type||'audio/mpeg';
+    const file=new File([blob],request.title.replace(/[\\/:*?"<>|]+/g,' ').trim()+(type.includes('wav')?'.wav':'.mp3'),{type});
+    setHandoff({id:location.key,file,title:request.title,segment:{start:request.start,length:Math.min(60,Math.max(1,request.end-request.start))}});
+    setMultiPlatform(true);setHandoffStatus('');
+   })
+   .catch(()=>setHandoffStatus('Unable to load this beat for the video. Try again from the beat page.'));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[location.key]);
  const isPack=audioFiles.length>1;
  const coverUrl=useMemo(()=>cover?URL.createObjectURL(cover):'',[cover]);
  useEffect(()=>()=>{if(coverUrl)URL.revokeObjectURL(coverUrl)},[coverUrl]);
@@ -168,6 +202,7 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
  };
    return (
     <>
+    {active&&handoffStatus&&<p className="library-upload-handoff" role="status">{handoffStatus}</p>}
     {active&&<section className="library-upload" aria-label="Upload audio" hidden={multiPlatform}>
       <div className="library-upload-card">
         <header className="library-upload-heading">
@@ -327,7 +362,7 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
         </button>
       </div>
     </section>}
-    {active&&<MultiPlatformUploadV2 active={multiPlatform} userId={userId} key={userId||'anonymous'} initialAudio={audioFiles[0]||null} initialTitle={itemName} onBack={()=>setMultiPlatform(false)}/>}
+    {active&&<MultiPlatformUploadV2 active={multiPlatform} userId={userId} key={(userId||'anonymous')+(handoff?':'+handoff.id:'')} initialAudio={handoff?.file||audioFiles[0]||null} initialTitle={handoff?.title||itemName} initialSegment={handoff?.segment||null} onBack={()=>{setMultiPlatform(false);setHandoff(null);}}/>}
     </>
   )
 }
