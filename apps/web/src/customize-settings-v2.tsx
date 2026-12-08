@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {ArrowLeft,Check,RotateCcw,Play,Pause,SkipBack,SkipForward,Heart,Bell,Search,Lock,Home,Globe,Upload,Share2} from 'lucide-react';
-import {THEMES_V2,themeByIdV2,themeLogoV2,type ThemeIdV2,type ThemeV2} from './theme-v2';
+import {ArrowLeft,Check,RotateCcw,Moon,Sun,Play,Pause,SkipBack,SkipForward,Heart,Bell,Search,Lock,Home,Globe,Upload,Share2} from 'lucide-react';
+import {THEMES_V2,themeByIdV2,themeLogoV2,type ThemeIdV2,type ThemeV2,type ThemeModeV2,themeVariantV2} from './theme-v2';
 import './customize-settings-v2.css';
 
 // Settings > Themes: a page of its own with a large live preview of the app.
@@ -67,7 +67,7 @@ function ThemeCardV2({option,current,saving,onPreview,onPreviewEnd,onPick}:{opti
    <span className="otc-player"><span className="otc-play"/><span className="otc-wave">{MINI_WAVE.map((height,index)=><i key={index} className={index<6?'is-played':''} style={{height:height+'%'}}/>)}</span></span>
   </span>
   <span className="otc-meta">
-   <span className="otc-name">{option.name}</span>
+   <span className="otc-name">{option.name.replace(/ Light$/,'')}</span>
    {current?<span className="otc-badge"><Check size={12} aria-hidden="true"/>In use</span>:<span className="otc-apply">Apply</span>}
   </span>
  </button>;
@@ -77,6 +77,12 @@ export default function CustomizeSettingsV2({theme,saving,error,onBack,onChange,
  const [hovered,setHovered]=useState<ThemeIdV2|null>(null);
  const shown=hovered??theme;
  const shownTheme=themeByIdV2(shown);
+ // T151: Dark/Light switch. The gallery lists one mode; switching applies the
+ // same theme in the other mode.
+ const current=themeByIdV2(theme);
+ const mode:ThemeModeV2=current.mode;
+ const listed=THEMES_V2.filter(option=>option.mode===mode);
+ const switchMode=(next:ThemeModeV2)=>{if(next!==mode)void onChange(themeVariantV2(current.base,next));};
  const preview=(id:ThemeIdV2)=>{setHovered(id);onPreview(id);};
  const end=()=>{setHovered(null);onPreviewEnd();};
  // Warm the header logos so the hover swap is instant.
@@ -97,9 +103,15 @@ export default function CustomizeSettingsV2({theme,saving,error,onBack,onChange,
     <ThemePreviewV2 theme={shown}/>
    </div>
    <div className="onece-customize-themes">
-    <h3>All themes <small>{THEMES_V2.length}</small></h3>
+    <div className="onece-customize-themes-head">
+     <h3>All themes <small>{listed.length}</small></h3>
+     <div className="onece-theme-mode" role="group" aria-label="Theme mode">
+      <button type="button" aria-pressed={mode==='dark'} disabled={saving} onClick={()=>switchMode('dark')}><Moon size={13} aria-hidden="true"/>Dark</button>
+      <button type="button" aria-pressed={mode==='light'} disabled={saving} onClick={()=>switchMode('light')}><Sun size={13} aria-hidden="true"/>Light</button>
+     </div>
+    </div>
     <div className="onece-customize-grid" role="group" aria-label="Site theme">
-     {THEMES_V2.map(option=><ThemeCardV2 key={option.id} option={option} current={theme===option.id} saving={saving}
+     {listed.map(option=><ThemeCardV2 key={option.id} option={option} current={theme===option.id} saving={saving}
       onPreview={()=>preview(option.id)} onPreviewEnd={end} onPick={()=>void onChange(option.id)}/>)}
     </div>
    </div>

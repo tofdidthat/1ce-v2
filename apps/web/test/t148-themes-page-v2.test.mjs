@@ -23,3 +23,12 @@ test('T148: the preview stays in view while the gallery is browsed',()=>{
  assert.match(css,/\.onece-customize-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/\.otc-mini\{[^}]*background:var\(--t-bg\)/);
 });
+
+test('T151: a Dark/Light switch lists one mode and applies the same theme in the other mode',()=>{
+ const page=read('customize-settings-v2.tsx');
+ assert.match(page,/const listed=THEMES_V2\.filter\(option=>option\.mode===mode\);/);
+ assert.match(page,/onChange\(themeVariantV2\(current\.base,next\)\)/);
+ assert.match(page,/aria-label="Theme mode"/);
+ assert.match(page,/<Sun size=\{13\} aria-hidden="true"\/>Light<\/button>/);
+ assert.match(page,/\{listed\.map\(option=><ThemeCardV2/);
+});
