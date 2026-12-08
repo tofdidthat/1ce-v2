@@ -18,6 +18,12 @@
 /* T148: the gallery. Each card is a tiny window in that theme's own colors. */
 .onece-customize-themes h3{display:flex;align-items:baseline;gap:8px;margin:4px 2px 12px;font-size:13px;font-weight:650}
 .onece-customize-themes h3 small{color:var(--1ce-text-muted,#a1a1a6);font-size:11px;font-weight:500}
+.onece-customize-themes-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.onece-customize-themes-head h3{margin:0 2px}
+.onece-theme-mode{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--1ce-border,#ffffff1a);border-radius:999px;background:var(--1ce-control,#121117)}
+.onece-theme-mode button{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 11px;border:0;border-radius:999px;background:transparent;color:var(--1ce-text-muted,#a1a1a6);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.onece-theme-mode button[aria-pressed="true"]{background:var(--1ce-surface-top,#353537);color:var(--1ce-text,#f5f3ff)}
+.onece-theme-mode button:disabled{cursor:default}
 .onece-customize-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .onece-theme-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:6px 6px 9px;border:1px solid var(--1ce-border,#ffffff1a);border-radius:16px;background:transparent;color:var(--1ce-text,#f5f3ff);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s,transform .15s,box-shadow .15s}
 .onece-theme-card:hover:not(:disabled),.onece-theme-card:focus-visible{border-color:var(--1ce-border-strong,#ffffff33);background:color-mix(in srgb,var(--1ce-text,#f5f3ff) 4%,transparent);transform:translateY(-2px);outline:none}
