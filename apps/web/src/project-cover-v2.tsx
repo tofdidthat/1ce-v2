@@ -135,7 +135,7 @@ export default function ProjectCoverV2({ownerId,fileId,title,className,alt,fallb
  const style=normalizeCoverStyleV2(coverStyle,templateKind);
  // Stable per item: the same colour in Home, the open pack, the player and the
  // shared link, on every device.
- const color=resolveCoverColorV2(style.color,(projectId??title)+':'+(ownerId??0));
+ const color=resolveCoverColorV2(style.color,(projectId??title)+':'+(ownerId??0),templateKind);
  // T152: a CD without a cover image uses the default CD template (and its
  // colour) instead of a plain palette circle; a chosen template still wins.
  const hasTemplate=!src&&(style.template!==null||(resolvedKind==='beat'&&!fileId));

@@ -76,7 +76,7 @@ export default function ProjectEditDialogV2({project,userId,onClose,onSaved}:Pro
   const url=URL.createObjectURL(file);setPreviewUrl(url);
   return()=>URL.revokeObjectURL(url);
  },[file]);
- const color=resolveCoverColorV2(style.color,project.id+':'+(userId??0));
+ const color=resolveCoverColorV2(style.color,project.id+':'+(userId??0),templateKind);
  const templates=coverTemplatesForKindV2(templateKind);
  const changed=title.trim()!==project.title||file!==null||coverRemoved||!sameStyle(style,originalStyle);
  const reset=()=>{setTitle(project.title);setStyle({...DEFAULT_COVER_STYLE_V2});setCoverFileId(project.cover_file_id);setCoverRemoved(false);setFile(null);setError('')};

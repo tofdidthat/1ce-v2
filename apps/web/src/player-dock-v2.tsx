@@ -59,7 +59,7 @@ type Props={
 export default function PlayerDockV2({current,coverUrl,discColor,waveBars,viewerId,elapsed,duration,playing,queue,setQueue,repeat,shuffle,preview,togglePreview,popup,muted,volume,playerError,audioRef,previous,toggle,next,setShuffle,setRepeat,setPopup,setMuted,setVolume,setCurrent,setActivePackId,setElapsed,formatTime,SkipBackIcon,SkipForwardIcon,comments}:Props){
  const progress=duration?elapsed/duration*100:0;
  const dockStyle=normalizeCoverStyleV2(current.cover_style,'cd');
- const dockColor=resolveCoverColorV2(dockStyle.color,current.id+':'+current.owner_id);
+ const dockColor=resolveCoverColorV2(dockStyle.color,current.id+':'+current.owner_id,'cd');
  return <>
   <div className="onece-global-player">
    <div className="onece-player-cover" aria-hidden="true">{(discColor===undefined&&!coverUrl&&dockStyle.template)?<CoverTemplateV2 kind="cd" templateId={dockStyle.template} color={dockColor} title={current.title} showTitle={dockStyle.showTitle} playing={playing} fit="disc" label={current.title+' cover'}/>:<RecordCoverV2 src={coverUrl} active discColor={discColor}/>}</div>

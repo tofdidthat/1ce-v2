@@ -26,7 +26,7 @@ export default function SingleBeatDetailV2({beat,author,coverUrl,activeRecord,on
   return()=>animation?.cancel();
  },[coverIdentity]);
  const coverStyle=normalizeCoverStyleV2(beat.cover_style,'cd');
- const coverColor=resolveCoverColorV2(coverStyle.color,beat.id+':'+beat.owner_id);
+ const coverColor=resolveCoverColorV2(coverStyle.color,beat.id+':'+beat.owner_id,'cd');
  return <div className="v2-beat-overlay" onClick={onClose}>
   <div ref={stage} className={'v2-beat-stage'+(tools?' has-wave':'')} role="dialog" aria-label={beat.title} tabIndex={-1} onClick={event=>event.stopPropagation()}>
    <div className="v2-beat-record" ref={coverNode}>
