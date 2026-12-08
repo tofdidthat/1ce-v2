@@ -40,6 +40,6 @@ test('Profile play, queue and the independent player use the same source-backed 
  assert.match(player,/tracksFromPlayableProjectV2\(project\)/);
  assert.match(player,/createPortal\(<div ref=\{playerSurfaces\}>[\s\S]*?current&&<div className="onece-player-dock/);
  assert.match(player,/createPortal\(<audio ref=\{audioRef\}/);
- assert.match(dock,/upcomingQueueV2\(queue,current\)\.map/);
+ assert.match(dock,/<PlayerQueueListV2 tracks=\{upcomingQueueV2\(queue,current\)\}/);
  assert.doesNotMatch(player,/setQueue\(previous=>\[\.\.\.previous,\.\.\.tracks\]\)/);
 });

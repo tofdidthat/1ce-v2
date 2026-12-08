@@ -68,6 +68,11 @@ export function sharedMediaUrlV2(token:string,kind:'audio'|'cover',fileId:number
  if(!Number.isSafeInteger(fileId)||fileId<1)throw Error('Invalid shared media');
  return withShareKeyV2(base(token)+'/'+kind+'/'+fileId,token);
 }
+/** Waveform bars of a shared track (T144), same 84-bar JSON as the owner route. */
+export function sharedWaveformUrlV2(token:string,fileId:number):string{
+ if(!Number.isSafeInteger(fileId)||fileId<1)throw Error('Invalid shared media');
+ return withShareKeyV2(base(token)+'/waveform/'+fileId,token);
+}
 /** Server-checked download (per-track rule, rate limit, Activity event). */
 export function sharedDownloadUrlV2(token:string,beatId:string):string{
  if(!uuid.test(beatId))throw Error('Invalid track');

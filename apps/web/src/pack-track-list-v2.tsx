@@ -11,6 +11,8 @@ type Props={
  onOpen:(beat:LibraryBeatV2)=>void;
  onMenu:(event:React.MouseEvent,beat:LibraryBeatV2)=>void;
  onReorder?:(fromId:string,toId:string)=>void;
+ /** T144: replaces the "•••" open button (share link page: per-track download). */
+ renderAction?:(beat:LibraryBeatV2)=>React.ReactNode;
 };
 type Drag={
  pointerId:number;startY:number;from:number;to:number;row:HTMLLIElement;
@@ -19,7 +21,7 @@ type Drag={
 type Preview={tracks:LibraryBeatV2[];boxes:PackTrackBoxV2[];from:number;to:number;settling:boolean};
 const dragThreshold=6;
 
-export default function PackTrackListV2({tracks,current,playing,reorderDisabled,onPlay,onOpen,onMenu,onReorder}:Props){
+export default function PackTrackListV2({tracks,current,playing,reorderDisabled,onPlay,onOpen,onMenu,onReorder,renderAction}:Props){
  const list=useRef<HTMLOListElement|null>(null);
  const drag=useRef<Drag|null>(null);
  const suppressClick=useRef(false);
@@ -103,7 +105,7 @@ export default function PackTrackListV2({tracks,current,playing,reorderDisabled,
      ?<span className="v2-track-mini-wave" aria-hidden="true"><span/><span/><span/><span/></span>
      :index+1}</span><span><strong>{beat.title}</strong>{Number(beat.version)>1&&<span className="v2-version-badge" title={'Version '+beat.version}>v{beat.version}</span>}</span>
    </button>
-   <div className="beat-track-menu"><button type="button" aria-label={'Open '+beat.title} onClick={()=>onOpen(beat)}>•••</button></div>
+   <div className="beat-track-menu">{renderAction?renderAction(beat):<button type="button" aria-label={'Open '+beat.title} onClick={()=>onOpen(beat)}>•••</button>}</div>
   </li>;
  })}</ol>;
 }

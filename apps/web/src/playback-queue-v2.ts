@@ -51,3 +51,18 @@ export function tracksFromPlayableProjectV2(project:PlayableProjectV2):PlaybackQ
  if(!beats.length||beats.length!==project.tracks.length)throw Error('Invalid playable project tracks');
  return beats.map(beat=>({...beat,cover_file_id:beat.cover_file_id??project.cover_file_id}));
 }
+
+// T145: the listener edits what plays next. Both only touch the named track,
+// so the current track and its position stay as they are.
+export function removeQueueTrackV2<T extends QueueIdentity>(queue:readonly T[],key:string):T[]{
+ return queue.filter(track=>queueTrackKeyV2(track)!==key);
+}
+
+export function moveQueueTrackV2<T extends QueueIdentity>(queue:readonly T[],fromKey:string,toKey:string):T[]{
+ const from=queue.findIndex(track=>queueTrackKeyV2(track)===fromKey),to=queue.findIndex(track=>queueTrackKeyV2(track)===toKey);
+ if(from===-1||to===-1||from===to)return [...queue];
+ const next=[...queue];
+ const [track]=next.splice(from,1);
+ next.splice(to,0,track);
+ return next;
+}

@@ -127,6 +127,34 @@
 .onece-queue-track > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onece-queue-track:hover { color: var(--1ce-accent-hover); }
 .onece-queue-empty { font-size: 12px; color: var(--1ce-n-aaa3b8); line-height: 1.6; }
+.onece-queue-popup::-webkit-scrollbar { width: 6px; height: 6px; }
+.onece-queue-popup::-webkit-scrollbar-track, .onece-queue-popup::-webkit-scrollbar-corner { background: transparent; }
+.onece-queue-popup::-webkit-scrollbar-thumb { background: #ffffff26; border-radius: 99px; }
+.onece-queue-popup::-webkit-scrollbar-thumb:hover { background: #ffffff40; }
+.onece-queue-popup::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+@supports not selector(::-webkit-scrollbar) { .onece-queue-popup { scrollbar-width: thin; scrollbar-color: #ffffff26 transparent; } }
+.onece-queue-popup li > .onece-player-icon { flex: 0 0 26px; width: 26px; height: 26px; }
+.onece-queue-popup li > .onece-player-icon svg { width: 14px; height: 14px; }
+.onece-queue-grip { cursor: grab; touch-action: none; color: var(--1ce-n-8e8799); }
+.onece-queue-remove { color: var(--1ce-n-8e8799); opacity: .6; }
+.onece-queue-popup li:hover .onece-queue-remove, .onece-queue-remove:focus-visible { opacity: 1; }
+.onece-queue-reordering > li { transition: transform 170ms ease-out; }
+.onece-queue-reordering > li.is-dragging { position: relative; z-index: 2; border-radius: 10px; background: var(--1ce-n-24232a); box-shadow: 0 6px 18px #0007; opacity: .9; transition: none; }
+.onece-queue-reordering .onece-queue-grip { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .onece-queue-reordering > li { transition: none; } }
+/* T144: optional timed comments (share link dock). Absent props leave the dock unchanged. */
+.onece-wave-marker { position: absolute; z-index: 1; bottom: -4px; width: 6px; height: 6px; margin-left: -3px; padding: 0; border: 0; border-radius: 50%; background: var(--1ce-n-e0dae8); cursor: pointer; transition: transform 120ms ease, background 120ms ease; }
+.onece-wave-marker:hover, .onece-wave-marker.is-on { transform: scale(1.5); background: var(--1ce-accent-hover); }
+.onece-comment-list li.is-on .onece-queue-track { color: var(--1ce-accent-hover); }
+.onece-comment-list .onece-queue-track { align-items: baseline; }
+.onece-comment-list .onece-queue-track > span:last-child { white-space: normal; overflow-wrap: anywhere; }
+.onece-comment-list b { font-weight: 600; color: var(--1ce-text); }
+.onece-comment-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 12px; border-top: 1px solid #ffffff0c; }
+.onece-comment-form input { flex: 1 1 140px; min-width: 0; height: 34px; padding: 0 12px; box-sizing: border-box; border: 1px solid #ffffff14; border-radius: 10px; background: #ffffff08; color: var(--1ce-text); font: inherit; font-size: 12px; }
+.onece-comment-form input:first-child { flex: 0 1 110px; }
+.onece-comment-form input:focus-visible { outline: 2px solid var(--1ce-accent-hover); outline-offset: 1px; }
+.onece-comment-form button { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--1ce-accent-hover); color: var(--1ce-n-211534); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.onece-comment-form button:disabled { opacity: .45; cursor: default; }
 .onece-player-error { margin: 8px 16px 0; padding: 8px 12px; border-radius: 10px; background: var(--1ce-danger-bg); font-size: 12px; color: var(--1ce-danger); }
 @media (max-width: 760px) {
   .onece-global-player { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px 10px; padding: 10px 12px; border-radius: 26px; }

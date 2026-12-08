@@ -5,9 +5,13 @@ const emptyBars:number[]=[];
 // No result cache: every read revalidates current media permissions.
 export async function loadWaveform(fileId:number,ownerId:number,signal?:AbortSignal):Promise<number[]>{
  if(!Number.isSafeInteger(fileId)||fileId<1||!Number.isSafeInteger(ownerId)||ownerId<1)throw Error('Invalid audio');
+ return loadWaveformUrlV2(api+'/api/public/waveform/'+ownerId+'/'+fileId,signal);
+}
+// T144: a share link guest reads the same bars through the token-scoped route.
+export async function loadWaveformUrlV2(url:string,signal?:AbortSignal):Promise<number[]>{
  for(let attempt=0;attempt<40;attempt++){
   signal?.throwIfAborted();
-  const response=await fetch(api+'/api/public/waveform/'+ownerId+'/'+fileId,{credentials:'include',cache:'no-store',signal});
+  const response=await fetch(url,{credentials:'include',cache:'no-store',signal});
   if(response.status===202||response.status===503){
    await new Promise<void>((resolve,reject)=>{
     const cancel=()=>{clearTimeout(timer);reject(signal?.reason??Error('Aborted'))};
@@ -35,4 +39,16 @@ export function useWaveform(fileId:number|null,ownerId:number|null,viewerId?:num
   return()=>controller.abort();
  },[fileId,ownerId,viewerId]);
  return result?.fileId===fileId&&result.ownerId===ownerId&&result.viewerId===viewerId?result.bars:emptyBars;
+}
+export function useWaveformUrlV2(url:string|null){
+ const [result,setResult]=useState<{url:string;bars:number[]}|null>(null);
+ useEffect(()=>{
+  const controller=new AbortController();
+  setResult(null);
+  if(url)void loadWaveformUrlV2(url,controller.signal).then(bars=>{
+   if(!controller.signal.aborted)setResult({url,bars});
+  }).catch(()=>{});
+  return()=>controller.abort();
+ },[url]);
+ return result&&result.url===url?result.bars:emptyBars;
 }

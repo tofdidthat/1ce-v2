@@ -1,5 +1,5 @@
 import React,{createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {ProjectCoverCacheV2} from './project-cover-cache-v2';
+import {ProjectCoverCacheV2,type CoverLoaderV2} from './project-cover-cache-v2';
 import {subscribeV2DataChanges} from './data-refresh-v2';
 import CoverTemplateV2 from './cover-template-v2';
 import {coverTemplateKindForProjectV2,normalizeCoverStyleV2,resolveCoverColorV2,type CoverColorV2} from './cover-templates-v2';
@@ -20,10 +20,11 @@ async function loadAuthorizedCover(ownerId:number,fileId:number,signal:AbortSign
  return response.blob();
 }
 
-export function ProjectCoverCacheProviderV2({viewerId,children}:{viewerId?:number|null;children:React.ReactNode}){
+export function ProjectCoverCacheProviderV2({viewerId,loader=loadAuthorizedCover,children}:{viewerId?:number|null;loader?:CoverLoaderV2;children:React.ReactNode}){
  // A new viewer gets a completely separate cache, including when switching
  // between anonymous and authenticated profiles within one SPA session.
- const cache=useMemo(()=>new ProjectCoverCacheV2(loadAuthorizedCover),[viewerId]);
+ // T144: a share link page passes a token-scoped loader (stable per token).
+ const cache=useMemo(()=>new ProjectCoverCacheV2(loader),[viewerId,loader]);
  const [revision,setRevision]=useState(0);
  useEffect(()=>()=>cache.clear(),[cache]);
  // Relevant owner mutations invalidate that owner's covers immediately. Bumping
