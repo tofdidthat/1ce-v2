@@ -61,3 +61,16 @@
  .rg-card{padding:26px 20px;border-radius:16px}
  .rg-card h2{font-size:42px}
 }
+
+/* /login (T147): the register layout with a Google button and a password form. */
+.lg .rg-card form{gap:16px}
+.lg-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;font:inherit;font-size:16px;font-weight:700;color:var(--lp-ink);background:#fff;border:0;border-radius:999px;padding:15px 22px;cursor:pointer;transition:transform .15s ease}
+.lg-google:hover{transform:translateY(-1px)}
+.lg-google:focus-visible{outline:3px solid var(--lp-accent);outline-offset:3px}
+.lg-divider{display:flex;align-items:center;gap:12px;margin:22px 0;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#9ca3af}
+.lg-divider span{flex:1;height:1px;background:#ffffff26}
+.lg-password-label{display:flex;justify-content:space-between;align-items:baseline}
+.lg-password-label button{font:inherit;font-size:13px;font-weight:600;color:#9ca3af;background:none;border:0;padding:0;cursor:pointer}
+.lg-password-label button:hover{color:#fff}
+.lg .rg-error a{color:#fff;text-decoration:underline}
+.lg .rg-privacy{margin-top:20px}
