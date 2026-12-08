@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Repeat,Scissors,Trash2,LoaderCircle,X} from 'lucide-react';
+import {Repeat,Scissors,ScissorsLineDashed,Trash2,LoaderCircle,X} from 'lucide-react';
 import {encodeWavV2,normalizeRegionV2,cutTitleV2,MAX_CUT_SECONDS_V2} from './audio-cut-v2';
+import {trimAudioV2} from './audio-trim-v2';
 import {uploadPublishingFile} from './upload-file-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {parseCommentsV2,formatCommentTimeV2,type SharedCommentV2} from './shared-link-v2';
@@ -29,15 +30,18 @@ type Beat={id:string;title:string;owner_id:number;audio_file_id:number};
 type Props={
  beat:Beat;trackKey:string;owner:boolean;viewerId?:number;bars:number[];elapsed:number;duration:number;
  audioRef:React.RefObject<HTMLAudioElement|null>;loop:AudioLoopV2|null;onLoop:(loop:AudioLoopV2|null)=>void;
+ onReplaced?:(audioFileId:number)=>void;
 };
 
 // Waveform of the playing beat: drag selects a part that loops in the player,
-// the owner can save that part as a new beat and read/delete link comments.
-export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elapsed,duration,audioRef,loop,onLoop}:Props){
+// the owner can save that part as a new beat, trim the beat to it (T146:
+// replaces the original audio, no copy) and read/delete link comments.
+export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elapsed,duration,audioRef,loop,onLoop,onReplaced}:Props){
  const surface=useRef<HTMLDivElement|null>(null);
  const drag=useRef<{pointer:number;from:number;x:number}|null>(null);
  const [draft,setDraft]=useState<{start:number;end:number}|null>(null);
  const [busy,setBusy]=useState(false);
+ const [confirmTrim,setConfirmTrim]=useState(false);
  const [status,setStatus]=useState('');
  const [error,setError]=useState('');
  const [comments,setComments]=useState<SharedCommentV2[]>([]);
@@ -92,6 +96,33 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
    if(!controller.signal.aborted){setStatus('');setError(caught instanceof Error?caught.message:'Unable to save the cut');}
   }finally{if(abort.current===controller){abort.current=null;setBusy(false);}}
  };
+ const trim=async()=>{
+  setConfirmTrim(false);
+  if(!region||busy||!api||!owner||!onReplaced)return;
+  const controller=new AbortController();abort.current=controller;
+  setBusy(true);setError('');setStatus('Reading audio…');
+  try{
+   const response=await fetch(api+'/api/public/audio/'+beat.owner_id+'/'+beat.audio_file_id,{credentials:'include',cache:'no-store',signal:controller.signal});
+   if(!response.ok)throw Error('Unable to read the audio');
+   const bytes=await response.arrayBuffer();
+   setStatus('Trimming…');
+   // Lossless: same format and quality as the original, only shorter.
+   const cut=trimAudioV2(bytes,region.start,region.end);
+   const name=beat.title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'').trim().slice(0,120)||'Beat';
+   const audioFileId=await uploadPublishingFile(api,new File([cut.bytes.slice().buffer],name+'.'+cut.ext,{type:cut.type}),'audio',controller.signal,setStatus);
+   setStatus('Replacing the original…');
+   const saved=await fetch(api+'/api/library/beats/'+beat.id+'/trim',{method:'POST',credentials:'include',signal:controller.signal,
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({audioFileId,start:cut.start,end:cut.end})});
+   const payload=await saved.json().catch(()=>({}));
+   if(!saved.ok||typeof payload?.audioFileId!=='number')throw Error(typeof payload?.error==='string'?payload.error:'Unable to trim the audio');
+   onLoop(null);
+   onReplaced(payload.audioFileId);
+   notifyV2DataChanged(['library'],viewerId);
+   setStatus('Trimmed. The original audio was replaced.');
+  }catch(caught){
+   if(!controller.signal.aborted){setStatus('');setError(caught instanceof Error?caught.message:'Unable to trim the audio');}
+  }finally{if(abort.current===controller){abort.current=null;setBusy(false);}}
+ };
  const remove=async(comment:SharedCommentV2)=>{
   if(!api)return;
   setError('');
@@ -136,7 +167,13 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
    {region&&<button type="button" className={'v2-beat-wave-button'+(region.on?' is-on':'')} aria-pressed={region.on} onClick={()=>onLoop({...region,on:!region.on})}><Repeat size={14} aria-hidden="true"/>Loop</button>}
    {region&&<button type="button" className="v2-beat-wave-button" aria-label="Clear selection" title="Clear selection" onClick={()=>onLoop(null)}><X size={14} aria-hidden="true"/></button>}
    {region&&owner&&<button type="button" className="v2-beat-wave-button" disabled={busy||length>MAX_CUT_SECONDS_V2} title={length>MAX_CUT_SECONDS_V2?'Select up to 10 minutes':'Creates a new beat with this part'} onClick={()=>void save()}>{busy?<LoaderCircle size={14} className="v2-beat-wave-spin" aria-hidden="true"/>:<Scissors size={14} aria-hidden="true"/>}Save cut copy</button>}
+   {region&&owner&&onReplaced&&<button type="button" className="v2-beat-wave-button" disabled={busy} aria-expanded={confirmTrim} title="Keep only this part and replace the original audio" onClick={()=>setConfirmTrim(value=>!value)}><ScissorsLineDashed size={14} aria-hidden="true"/>Trim</button>}
   </div>
+  {confirmTrim&&region&&<div className="v2-beat-wave-confirm" role="alertdialog" aria-label="Trim audio">
+   <p>Replace the original audio with only the selected part? This removes everything outside {formatCommentTimeV2(region.start)} – {formatCommentTimeV2(region.end)} and can't be undone.</p>
+   <button type="button" className="v2-beat-wave-button is-on" onClick={()=>void trim()}>Trim</button>
+   <button type="button" className="v2-beat-wave-button" onClick={()=>setConfirmTrim(false)}>Cancel</button>
+  </div>}
   {(status||error)&&<p className={'v2-beat-wave-status'+(error?' is-error':'')} role={error?'alert':'status'}>{error||status}</p>}
   {owner&&comments.length>0&&<ol className="v2-beat-comments" aria-label="Comments from your links">
    {comments.map(comment=><li key={comment.id}>

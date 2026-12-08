@@ -341,6 +341,14 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  const [audioLoop,setAudioLoop]=useState<AudioLoopV2|null>(null);
  useEffect(()=>{setAudioLoop(previous=>previous&&previous.key!==currentTrackKey?null:previous)},[currentTrackKey]);
  useAudioLoopV2(audioRef,audioLoop,currentTrackKey);
+ // T146: a trimmed beat keeps its id; every place holding it gets the new audio.
+ const replaceTrackAudio=(ownerId:number,beatId:string,audioFileId:number)=>{
+  const swap=<T extends LibraryBeatV2>(track:T):T=>track.id===beatId&&track.owner_id===ownerId?{...track,audio_file_id:audioFileId}:track;
+  setCurrent(track=>track?swap(track):track);
+  setQueue(tracks=>tracks.map(swap));
+  setOpenedBeat(track=>track?swap(track):track);
+  setOpenedTracks(tracks=>tracks.map(swap));
+ };
  const playerSurfaces=useRef<HTMLDivElement|null>(null);
  useLayoutEffect(()=>{
   const audio=audioRef.current;
@@ -733,7 +741,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   coverUrl={openedIsCurrent?coverUrl:openedCoverUrl} activeRecord={openedIsCurrent} onClose={()=>setOpenedBeat(null)}
   tools={openedIsCurrent&&current&&currentTrackKey?<BeatWaveToolsV2 key={currentTrackKey} beat={{id:current.id,title:current.title,owner_id:current.owner_id??userId??0,audio_file_id:current.audio_file_id}}
    trackKey={currentTrackKey} owner={Boolean(userId)&&(current.owner_id??userId)===userId} viewerId={userId} bars={waveBars} elapsed={elapsed} duration={duration}
-   audioRef={audioRef} loop={audioLoop} onLoop={setAudioLoop}/>:null}/>;
+   audioRef={audioRef} loop={audioLoop} onLoop={setAudioLoop} onReplaced={audioFileId=>replaceTrackAudio(current.owner_id??userId??0,current.id,audioFileId)}/>:null}/>;
  const packDetail=openedPack?<div className={"library-pack-detail v2-pack-detail"+(packDragging?" v2-pack-dragging":"")}
   onDragEnter={event=>{if(canEditOpenedPack&&!packBusy&&isAudioFileDrag(event)){event.preventDefault();setPackDragging(true)}}}
   onDragOver={event=>{if(isAudioFileDrag(event)){event.preventDefault();event.dataTransfer.dropEffect=canEditOpenedPack&&!packBusy?'copy':'none'}}}
