@@ -6,8 +6,13 @@ const audioKey=(track:Pick<LibraryBeatV2,'owner_id'|'audio_file_id'>)=>track.own
 const validDuration=(n:number)=>Number.isFinite(n)&&n>0;
 
 function readAudioDuration(track:Pick<LibraryBeatV2,'owner_id'|'audio_file_id'>,signal:AbortSignal):Promise<number|null>{
+ if(!api)return Promise.resolve(null);
+ return readMediaDurationV2(api+'/api/public/audio/'+track.owner_id+'/'+track.audio_file_id,signal,'use-credentials');
+}
+// Metadata only (never plays). T144: the share link page probes its token URLs.
+export function readMediaDurationV2(src:string,signal:AbortSignal,crossOrigin:string|null=null):Promise<number|null>{
  return new Promise(resolve=>{
-  if(!api||signal.aborted){resolve(null);return;}
+  if(signal.aborted){resolve(null);return;}
   const media=document.createElement('audio');
   let settled=false;
   let timer:ReturnType<typeof setTimeout>;
@@ -19,13 +24,13 @@ function readAudioDuration(track:Pick<LibraryBeatV2,'owner_id'|'audio_file_id'>,
    resolve(value);
   };
   const cancel=()=>finish(null);
-  media.crossOrigin='use-credentials';
+  if(crossOrigin)media.crossOrigin=crossOrigin;
   media.preload='metadata';
   media.onloadedmetadata=()=>finish(validDuration(media.duration)?media.duration:null);
   media.onerror=cancel;
   signal.addEventListener('abort',cancel,{once:true});
   timer=setTimeout(cancel,12000);
-  media.src=api+'/api/public/audio/'+track.owner_id+'/'+track.audio_file_id;
+  media.src=src;
  });
 }
 

@@ -43,7 +43,8 @@ test('recent profile views are bounded, target isolated, and revalidate when rev
 test('cover bytes stay in viewer scoped Workspace cache, offscreen cards release leases',()=>{
  assert.match(workspace,/<ProjectCoverCacheProviderV2 viewerId=\{Number\(account\?\.id\)\|\|null\}>/);
  assert.match(workspace,/<LibraryItemsV2 active=\{view==='library'\}/);
- assert.match(covers,/useMemo\(\(\)=>new ProjectCoverCacheV2\(loadAuthorizedCover\),\[viewerId\]\)/);
+ assert.match(covers,/loader=loadAuthorizedCover/);
+ assert.match(covers,/useMemo\(\(\)=>new ProjectCoverCacheV2\(loader\),\[viewerId,loader\]\)/);
  assert.match(covers,/useEffect\(\(\)=>\(\)=>cache\.clear\(\),\[cache\]\)/);
  assert.match(covers,/credentials:'include',cache:'no-store'/);
  assert.match(cache,/maxEntries\?\?48/);

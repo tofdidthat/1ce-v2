@@ -103,8 +103,8 @@ test('guest page and app wiring: password gate, server-checked downloads, commen
  assert.match(main,/<SharedUnlockV2 token=\{token\}/);
  assert.match(page,/sharedDownloadUrlV2\(token,/);
  assert.doesNotMatch(page,/downloadSharedMp3V2|sharedPackMediaUrlV2/,'downloads never use the stream route');
- assert.match(page,/canDownload\(track\.id\)&&<button/);
- assert.match(page,/link\.comments&&<SharedTrackCommentsV2/);
+ assert.match(page,/canDownload\(beat\.id\)\?<button/);
+ assert.match(page,/link\.comments&&current\?\{/);
  assert.match(page,/reportSharedPlayV2\(token,/);
  assert.match(card,/v2-version-badge/);
  assert.match(library,/onFileDrop=\{b\.owner_id===userId\?/);

@@ -124,3 +124,27 @@ test('malformed or invalid decoded audio never becomes persistent bars',async()=
  assert.equal(validWaveform(Array(84).fill(Infinity)),false);
  assert.equal(validWaveform(Array(83).fill(1)),false);
 });
+test('T144 a share link guest reads the shared audio bars with the token, never another owner file',async()=>{
+ const f=fixture();
+ const token='t'.repeat(43);
+ const seen=[];
+ f.db.query=(query=>async(sql,args=[])=>{
+  if(sql.startsWith('SELECT 1 FROM ('))seen.push(args[4]);
+  if(sql.startsWith('SELECT 1 FROM ('))return {rows:[],rowCount:args[3]===null&&args[4]==='c'.repeat(64)&&args[1]===1?1:0};
+  return query(sql,args);
+ })(f.db.query);
+ const state={status:'ok'};
+ const resolveShare=async(_db,value,key)=>{state.key=key;return value===token&&state.status==='ok'?{status:'ok',access:{tokenHash:'c'.repeat(64),ownerId:1}}:{status:state.status==='ok'?'missing':state.status}};
+ const get=async(path)=>{
+  const res={status:0,headers:{},body:null,writeHead(s,h){this.status=s;this.headers=h},end(raw){this.body=JSON.parse(raw)}};
+  assert.equal(await handleAudioWaveform({method:'GET',url:path},res,path.split('?')[0],f.db,async()=>null,{...f.options,resolveShare}),true);
+  return res;
+ };
+ const ok=await get('/api/public/shared/'+token+'/waveform/10?k=abc');
+ assert.equal(ok.status,200);assert.deepEqual(ok.body.bars,bars);assert.equal(state.key,'abc');
+ assert.ok(seen.every(hash=>hash==='c'.repeat(64)),'media access is checked with the link token');
+ assert.equal((await get('/api/public/shared/'+'x'.repeat(43)+'/waveform/10')).status,404);
+ state.status='locked';
+ assert.equal((await get('/api/public/shared/'+token+'/waveform/10')).status,401);
+ assert.equal((await get('/api/public/waveform/1/10')).status,404,'the owner path still needs an authorized viewer');
+});

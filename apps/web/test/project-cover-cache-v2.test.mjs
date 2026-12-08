@@ -218,7 +218,8 @@ test('shared provider covers Library, Catalog, Saves and player; no persistent s
  const card=read('project-card-v2.tsx');
  const cache=read('project-cover-cache-v2.ts');
  assert.match(workspace,/<ProjectCoverCacheProviderV2 viewerId=\{Number\(account\?\.id\)\|\|null\}>/);
- assert.match(cover,/const cache=useMemo\(\(\)=>new ProjectCoverCacheV2\(loadAuthorizedCover\),\[viewerId\]\)/);
+ assert.match(cover,/loader=loadAuthorizedCover/);
+ assert.match(cover,/const cache=useMemo\(\(\)=>new ProjectCoverCacheV2\(loader\),\[viewerId,loader\]\)/);
  assert.match(cover,/loaded\?\.cache===cache&&loaded.key===key&&cached/);
  assert.match(cover,/subscribeV2DataChanges\(\['library','publications'\],change=>\{/);
  assert.match(cover,/invalidateOwner\(change.actorId\)/);

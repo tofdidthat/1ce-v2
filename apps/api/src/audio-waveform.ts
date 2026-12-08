@@ -3,6 +3,7 @@ import {Worker} from 'node:worker_threads';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {resolveAuthorizedMediaFile} from './project-media.js';
+import {resolveShareTokenV2} from './project-sharing.js';
 import {validWaveform} from './waveform-peaks.js';
 
 export const waveformSchema=`CREATE TABLE IF NOT EXISTS v2_audio_waveforms (
@@ -43,14 +44,22 @@ const send=(res:ServerResponse,status:number,data:unknown)=>{
 // Always authorize persisted metadata with exactly the existing audio policy.
 export async function handleAudioWaveform(req:IncomingMessage,res:ServerResponse,pathname:string,db:QueryableV2,
  currentUser:(req:IncomingMessage)=>Promise<{id:number}|null>,
- {decode=generate}:{decode?:(job:AudioJob)=>Promise<number[]>}={}
+ {decode=generate,resolveShare=resolveShareTokenV2}:{decode?:(job:AudioJob)=>Promise<number[]>;resolveShare?:typeof resolveShareTokenV2}={}
 ):Promise<boolean>{
  const match=/^\/api\/public\/waveform\/([1-9]\d*)\/([1-9]\d*)$/.exec(pathname);
- if(!match)return false;
+ // T144: a share link guest reads the bars of the shared project's audio with
+ // the link token (plus ?k= for a password link), like its audio stream.
+ const shared=match?null:/^\/api\/public\/shared\/([A-Za-z0-9_-]{16,128})\/waveform\/([1-9]\d*)$/.exec(pathname);
+ if(!match&&!shared)return false;
  if(req.method!=='GET'){send(res,405,{error:'Method not allowed'});return true;}
- const [,ownerId,fileId]=match;
+ let ownerId:string,fileId:string,shareTokenHash:string|null=null;
+ if(shared){
+  const share=await resolveShare(db,shared[1],new URL(req.url||'/','http://localhost').searchParams.get('k'));
+  if(share.status!=='ok'){send(res,share.status==='locked'?401:404,{error:share.status==='locked'?'Password required':'Audio not found'});return true;}
+  ownerId=String(share.access.ownerId);fileId=shared[2];shareTokenHash=share.access.tokenHash;
+ }else [,ownerId,fileId]=match!;
  const viewer=await currentUser(req);
- const file=await resolveAuthorizedMediaFile(db,{ownerId,fileId,viewerId:viewer?.id,kind:'audio'});
+ const file=await resolveAuthorizedMediaFile(db,{ownerId,fileId,viewerId:viewer?.id,kind:'audio',shareTokenHash});
  if(!file){send(res,404,{error:'Audio not found'});return true;}
  const source=await db.query("SELECT sha256 FROM library_files WHERE id=$1 AND user_id=$2 AND kind='audio' AND status='ready' AND object_key=$3",[fileId,ownerId,file.object_key]);
  const sha256=source.rows[0]?.sha256;
@@ -85,7 +94,7 @@ export async function handleAudioWaveform(req:IncomingMessage,res:ServerResponse
     AND f.kind='audio' AND f.status='ready' AND f.sha256 IS NOT DISTINCT FROM $6::text AND f.object_key=$7)
    RETURNING w.file_id`,[fileId,version,token,JSON.stringify(bars),ownerId,sha256,file.object_key]);
   if(saved.rowCount!==1){send(res,202,{status:'pending'});return true;}
-  if(!await resolveAuthorizedMediaFile(db,{ownerId,fileId,viewerId:viewer?.id,kind:'audio'})){
+  if(!await resolveAuthorizedMediaFile(db,{ownerId,fileId,viewerId:viewer?.id,kind:'audio',shareTokenHash})){
    send(res,404,{error:'Audio not found'});return true;
   }
   send(res,200,{bars});

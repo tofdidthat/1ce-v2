@@ -277,7 +277,8 @@ test('T103 Classic retains author, track count and real pack duration in order',
  assert.ok(row.indexOf("'track':'tracks'")<row.indexOf('packMetadata.duration'));
  assert.match(row,/packMetadata.duration\?\?'—:—'/);
  assert.match(metadata,/media.preload='metadata'/);
- assert.match(metadata,/media.crossOrigin='use-credentials'/);
+ assert.match(metadata,/if\(crossOrigin\)media\.crossOrigin=crossOrigin/);
+ assert.match(metadata,/signal,'use-credentials'\)/);
  assert.match(metadata,/\/api\/public\/audio\//);
  assert.match(metadata,/for\(const track of tracks\)/);
  assert.match(metadata,/total:complete\?total:null/);
