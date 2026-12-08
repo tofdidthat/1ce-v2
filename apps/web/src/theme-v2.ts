@@ -1,9 +1,13 @@
 // T134 site themes, generated from the approved T132 tokens (30 per theme).
 // The Original theme is the current look; it must keep every existing visual.
-export type ThemeIdV2='original'|'silver'|'black'|'ice-blue'|'lime'|'green'|'gold'|'red'|'pink';
-export type ThemeV2={id:ThemeIdV2;name:string;logo:string;preview:string;tokens:Record<string,string>};
+// T150: every theme also has a light version, id `<base>-light`, with the same
+// 30 tokens (generated with AA text contrast on every surface).
+export type ThemeBaseIdV2='original'|'silver'|'black'|'ice-blue'|'lime'|'green'|'gold'|'red'|'pink';
+export type ThemeModeV2='dark'|'light';
+export type ThemeIdV2=ThemeBaseIdV2|`${ThemeBaseIdV2}-light`;
+export type ThemeV2={id:ThemeIdV2;base:ThemeBaseIdV2;mode:ThemeModeV2;name:string;logo:string;preview:string;tokens:Record<string,string>};
 export const THEMES_V2:readonly ThemeV2[]=[
-  {id:'original',name:'Original',logo:'/themes/logos/original.webp',preview:'/themes/previews/original.webp',tokens:{
+  {id:'original',base:'original',mode:'dark',name:'Original',logo:'/themes/logos/original.webp',preview:'/themes/previews/original.webp',tokens:{
     'background':'#09080e',
     'surface':'#1b1b1e',
     'surfaceTop':'#353537',
@@ -35,7 +39,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'silver',name:'Silver',logo:'/themes/logos/silver.webp',preview:'/themes/previews/silver.webp',tokens:{
+  {id:'silver',base:'silver',mode:'dark',name:'Silver',logo:'/themes/logos/silver.webp',preview:'/themes/previews/silver.webp',tokens:{
     'background':'#06080c',
     'surface':'#14171c',
     'surfaceTop':'#2a2e34',
@@ -67,7 +71,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'black',name:'Black',logo:'/themes/logos/black.webp',preview:'/themes/previews/black.webp',tokens:{
+  {id:'black',base:'black',mode:'dark',name:'Black',logo:'/themes/logos/black.webp',preview:'/themes/previews/black.webp',tokens:{
     'background':'#000000',
     'surface':'#101011',
     'surfaceTop':'#1f1f21',
@@ -99,7 +103,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'ice-blue',name:'Ice Blue',logo:'/themes/logos/ice-blue.webp',preview:'/themes/previews/ice-blue.webp',tokens:{
+  {id:'ice-blue',base:'ice-blue',mode:'dark',name:'Ice Blue',logo:'/themes/logos/ice-blue.webp',preview:'/themes/previews/ice-blue.webp',tokens:{
     'background':'#05090c',
     'surface':'#13181c',
     'surfaceTop':'#282f34',
@@ -131,7 +135,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'lime',name:'Lime',logo:'/themes/logos/lime.webp',preview:'/themes/previews/lime.webp',tokens:{
+  {id:'lime',base:'lime',mode:'dark',name:'Lime',logo:'/themes/logos/lime.webp',preview:'/themes/previews/lime.webp',tokens:{
     'background':'#070905',
     'surface':'#161813',
     'surfaceTop':'#2c2f28',
@@ -163,7 +167,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'green',name:'Green',logo:'/themes/logos/green.webp',preview:'/themes/previews/green.webp',tokens:{
+  {id:'green',base:'green',mode:'dark',name:'Green',logo:'/themes/logos/green.webp',preview:'/themes/previews/green.webp',tokens:{
     'background':'#060906',
     'surface':'#141915',
     'surfaceTop':'#29302a',
@@ -195,7 +199,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'gold',name:'Gold',logo:'/themes/logos/gold.webp',preview:'/themes/previews/gold.webp',tokens:{
+  {id:'gold',base:'gold',mode:'dark',name:'Gold',logo:'/themes/logos/gold.webp',preview:'/themes/previews/gold.webp',tokens:{
     'background':'#0b0804',
     'surface':'#1a1712',
     'surfaceTop':'#312d27',
@@ -227,7 +231,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'red',name:'Red',logo:'/themes/logos/red.webp',preview:'/themes/previews/red.webp',tokens:{
+  {id:'red',base:'red',mode:'dark',name:'Red',logo:'/themes/logos/red.webp',preview:'/themes/previews/red.webp',tokens:{
     'background':'#0c0706',
     'surface':'#1c1515',
     'surfaceTop':'#342b2a',
@@ -259,7 +263,7 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
   }},
-  {id:'pink',name:'Pink',logo:'/themes/logos/pink.webp',preview:'/themes/previews/pink.webp',tokens:{
+  {id:'pink',base:'pink',mode:'dark',name:'Pink',logo:'/themes/logos/pink.webp',preview:'/themes/previews/pink.webp',tokens:{
     'background':'#0b0709',
     'surface':'#1b1518',
     'surfaceTop':'#332b2f',
@@ -290,10 +294,305 @@ export const THEMES_V2:readonly ThemeV2[]=[
     'border':'#ffffff1a',
     'borderStrong':'#ffffff33',
     'overlay':'#00000088'
+  }},
+  {id:'original-light',base:'original',mode:'light',name:'Original Light',logo:'/themes/logos/original.webp',preview:'/themes/previews/original-light.webp',tokens:{
+    'background':'#eef0f3',
+    'surface':'#ffffff',
+    'surfaceTop':'#f8f9fb',
+    'surfaceAlt':'#f3f4f7',
+    'control':'#e9ebee',
+    'input':'#ffffff',
+    'text':'#121117',
+    'textMuted':'#55535e',
+    'accent':'#7355bf',
+    'accentHover':'#6040a8',
+    'accentText':'#ffffff',
+    'accentSoft':'#a78bfa2e',
+    'focus':'#7355bf',
+    'selection':'#7355bf',
+    'buttonPrimary':'#0a0a0b',
+    'buttonPrimaryText':'#a78bfa',
+    'waveIdle':'#bcbcc6',
+    'wavePlayed':'#7355bf',
+    'waveCursor':'#6040a8',
+    'coverFallback':'#e6e0f5',
+    'discFallback':'#cbc5d8',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#1211171f',
+    'borderStrong':'#1211173d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'silver-light',base:'silver',mode:'light',name:'Silver Light',logo:'/themes/logos/silver.webp',preview:'/themes/previews/silver-light.webp',tokens:{
+    'background':'#eef0f4',
+    'surface':'#fdfeff',
+    'surfaceTop':'#f6f8fa',
+    'surfaceAlt':'#f2f5f8',
+    'control':'#e8ebf0',
+    'input':'#fdfeff',
+    'text':'#14191e',
+    'textMuted':'#4f565f',
+    'accent':'#62686f',
+    'accentHover':'#4f545b',
+    'accentText':'#fdfeff',
+    'accentSoft':'#cbd2da2e',
+    'focus':'#62686f',
+    'selection':'#62686f',
+    'buttonPrimary':'#0c1014',
+    'buttonPrimaryText':'#cbd2da',
+    'waveIdle':'#a9aeb6',
+    'wavePlayed':'#62686f',
+    'waveCursor':'#4f545b',
+    'coverFallback':'#d2dff0',
+    'discFallback':'#b4bfcc',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#14191e1f',
+    'borderStrong':'#14191e3d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'black-light',base:'black',mode:'light',name:'Black Light',logo:'/themes/logos/black.webp',preview:'/themes/previews/black-light.webp',tokens:{
+    'background':'#ededee',
+    'surface':'#fefefe',
+    'surfaceTop':'#f8f8f8',
+    'surfaceAlt':'#f4f4f4',
+    'control':'#e7e7e9',
+    'input':'#fefefe',
+    'text':'#181818',
+    'textMuted':'#555555',
+    'accent':'#18181b',
+    'accentHover':'#000000',
+    'accentText':'#fefefe',
+    'accentSoft':'#f4f4f52e',
+    'focus':'#18181b',
+    'selection':'#18181b',
+    'buttonPrimary':'#000000',
+    'buttonPrimaryText':'#ffffff',
+    'waveIdle':'#aeaeae',
+    'wavePlayed':'#18181b',
+    'waveCursor':'#000000',
+    'coverFallback':'#dedede',
+    'discFallback':'#bebebe',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#1818181f',
+    'borderStrong':'#1818183d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'ice-blue-light',base:'ice-blue',mode:'light',name:'Ice Blue Light',logo:'/themes/logos/ice-blue.webp',preview:'/themes/previews/ice-blue-light.webp',tokens:{
+    'background':'#edf1f4',
+    'surface':'#fdfeff',
+    'surfaceTop':'#f5f8fa',
+    'surfaceAlt':'#f1f5f8',
+    'control':'#e6ecf0',
+    'input':'#fdfeff',
+    'text':'#12191e',
+    'textMuted':'#4b575f',
+    'accent':'#00709b',
+    'accentHover':'#005b7f',
+    'accentText':'#fdfeff',
+    'accentSoft':'#6cc4f42e',
+    'focus':'#00709b',
+    'selection':'#00709b',
+    'buttonPrimary':'#0b1014',
+    'buttonPrimaryText':'#6cc4f4',
+    'waveIdle':'#a6afb6',
+    'wavePlayed':'#00709b',
+    'waveCursor':'#005b7f',
+    'coverFallback':'#cce1f0',
+    'discFallback':'#b0c0cc',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#12191e1f',
+    'borderStrong':'#12191e3d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'lime-light',base:'lime',mode:'light',name:'Lime Light',logo:'/themes/logos/lime.webp',preview:'/themes/previews/lime-light.webp',tokens:{
+    'background':'#eff1ed',
+    'surface':'#fefefd',
+    'surfaceTop':'#f7f8f5',
+    'surfaceAlt':'#f3f5f1',
+    'control':'#eaece6',
+    'input':'#fefefd',
+    'text':'#171912',
+    'textMuted':'#53574b',
+    'accent':'#597000',
+    'accentHover':'#485b00',
+    'accentText':'#fefefd',
+    'accentSoft':'#c6f4322e',
+    'focus':'#597000',
+    'selection':'#597000',
+    'buttonPrimary':'#0e100b',
+    'buttonPrimaryText':'#c6f432',
+    'waveIdle':'#acb0a6',
+    'wavePlayed':'#597000',
+    'waveCursor':'#485b00',
+    'coverFallback':'#d9e2cd',
+    'discFallback':'#bac1b0',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#1719121f',
+    'borderStrong':'#1719123d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'green-light',base:'green',mode:'light',name:'Green Light',logo:'/themes/logos/green.webp',preview:'/themes/previews/green-light.webp',tokens:{
+    'background':'#edf1ee',
+    'surface':'#fdfffd',
+    'surfaceTop':'#f6f9f6',
+    'surfaceAlt':'#f2f6f2',
+    'control':'#e8ede8',
+    'input':'#fdfffd',
+    'text':'#141a15',
+    'textMuted':'#4e594f',
+    'accent':'#007936',
+    'accentHover':'#00622a',
+    'accentText':'#fdfffd',
+    'accentSoft':'#5ad87e2e',
+    'focus':'#007936',
+    'selection':'#007936',
+    'buttonPrimary':'#0c110d',
+    'buttonPrimaryText':'#5ad87e',
+    'waveIdle':'#a8b1a9',
+    'wavePlayed':'#007936',
+    'waveCursor':'#00622a',
+    'coverFallback':'#d1e4d4',
+    'discFallback':'#b3c3b5',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#141a151f',
+    'borderStrong':'#141a153d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'gold-light',base:'gold',mode:'light',name:'Gold Light',logo:'/themes/logos/gold.webp',preview:'/themes/previews/gold-light.webp',tokens:{
+    'background':'#f2f0ec',
+    'surface':'#fffefc',
+    'surfaceTop':'#f9f7f4',
+    'surfaceAlt':'#f7f4f0',
+    'control':'#eeebe5',
+    'input':'#fffefc',
+    'text':'#1c1811',
+    'textMuted':'#5c5449',
+    'accent':'#896000',
+    'accentHover':'#704e00',
+    'accentText':'#fffefc',
+    'accentSoft':'#ebb34b2e',
+    'focus':'#896000',
+    'selection':'#896000',
+    'buttonPrimary':'#120f0a',
+    'buttonPrimaryText':'#ebb34b',
+    'waveIdle':'#b3ada4',
+    'wavePlayed':'#896000',
+    'waveCursor':'#704e00',
+    'coverFallback':'#e9dcc8',
+    'discFallback':'#c7bcac',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#1c18111f',
+    'borderStrong':'#1c18113d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'red-light',base:'red',mode:'light',name:'Red Light',logo:'/themes/logos/red.webp',preview:'/themes/previews/red-light.webp',tokens:{
+    'background':'#f4efee',
+    'surface':'#fffefe',
+    'surfaceTop':'#fbf7f6',
+    'surfaceAlt':'#f8f3f2',
+    'control':'#f0e9e8',
+    'input':'#fffefe',
+    'text':'#1e1615',
+    'textMuted':'#605150',
+    'accent':'#cb1e18',
+    'accentHover':'#ad0004',
+    'accentText':'#fffefe',
+    'accentSoft':'#fa53442e',
+    'focus':'#cb1e18',
+    'selection':'#cb1e18',
+    'buttonPrimary':'#140d0d',
+    'buttonPrimaryText':'#fa5344',
+    'waveIdle':'#b7aba9',
+    'wavePlayed':'#cb1e18',
+    'waveCursor':'#ad0004',
+    'coverFallback':'#f2d7d4',
+    'discFallback':'#ceb8b6',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#1e16151f',
+    'borderStrong':'#1e16153d',
+    'overlay':'#0b0a1066'
+  }},
+  {id:'pink-light',base:'pink',mode:'light',name:'Pink Light',logo:'/themes/logos/pink.webp',preview:'/themes/previews/pink-light.webp',tokens:{
+    'background':'#f3eff1',
+    'surface':'#fffefe',
+    'surfaceTop':'#faf7f8',
+    'surfaceAlt':'#f8f3f5',
+    'control':'#efe9ec',
+    'input':'#fffefe',
+    'text':'#1d161a',
+    'textMuted':'#5e5158',
+    'accent':'#a64381',
+    'accentHover':'#8f2d6c',
+    'accentText':'#fffefe',
+    'accentSoft':'#f68bca2e',
+    'focus':'#a64381',
+    'selection':'#a64381',
+    'buttonPrimary':'#130d11',
+    'buttonPrimaryText':'#f68bca',
+    'waveIdle':'#b5abb0',
+    'wavePlayed':'#a64381',
+    'waveCursor':'#8f2d6c',
+    'coverFallback':'#eed7e3',
+    'discFallback':'#cab8c1',
+    'danger':'#b3261e',
+    'dangerBg':'#fdecec',
+    'dangerButton':'#b3261e',
+    'dangerButtonText':'#ffffff',
+    'success':'#146c2e',
+    'successBg':'#e5f4e9',
+    'border':'#1d161a1f',
+    'borderStrong':'#1d161a3d',
+    'overlay':'#0b0a1066'
   }}
 ];
 export const THEME_IDS_V2=THEMES_V2.map(theme=>theme.id);
+/** The nine base themes, in display order (each has a dark and a light version). */
+export const THEME_BASE_IDS_V2:readonly ThemeBaseIdV2[]=THEMES_V2.filter(theme=>theme.mode==='dark').map(theme=>theme.base);
 const byId=new Map(THEMES_V2.map(theme=>[theme.id,theme]));
+/** Id of the dark or light version of a base theme; an unknown base falls back to Original. */
+export function themeVariantV2(base:unknown,mode:ThemeModeV2):ThemeIdV2{
+ const root=themeByIdV2(base).base;
+ return mode==='light'?`${root}-light`:root;
+}
 /** Ids saved before the themes had English ids (browser copies, an older API). */
 export const LEGACY_THEME_IDS_V2:Readonly<Record<string,ThemeIdV2>>={prata:'silver',preto:'black','azul-gelo':'ice-blue','verde-limao':'lime',verde:'green',dourado:'gold',vermelho:'red',rosa:'pink'};
 /** Untrusted values (URL, local storage, server) fall back to Original. */
@@ -309,9 +608,11 @@ export function cssVariableV2(token:string):string{return '--1ce-'+token.replace
 /** Header logos: Original keeps the current PNG, so its look does not change. */
 // Header logo: the header-specific files use the same square canvas and logo
 // position as /1ce-logo.png, so every theme shows the logo at the Original size.
-export function themeLogoV2(value:unknown):string{const theme=themeByIdV2(value);return theme.id==='original'?'/1ce-logo.png':`/themes/logos/header/${theme.id}.webp`;}
+// A light theme shows the same header logo as its dark version.
+export function themeLogoV2(value:unknown):string{const theme=themeByIdV2(value);return theme.base==='original'?'/1ce-logo.png':`/themes/logos/header/${theme.base}.webp`;}
 export function themePreviewV2(value:unknown):string{return themeByIdV2(value).preview;}
-/** Apply tokens as CSS variables on <html>; returns the applied theme id. */
+/** Apply tokens as CSS variables on <html>; returns the applied theme id.
+ *  Light themes are styled by `html[data-theme$="-light"]` in theme-v2.css. */
 export function applyThemeV2(value:unknown,root?:HTMLElement):ThemeIdV2{
  const theme=themeByIdV2(value);
  const target=root||(typeof document==='undefined'?null:document.documentElement);

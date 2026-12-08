@@ -33,6 +33,7 @@ const t121Sql=await migration('027_t121_sharing_folders_versions.sql');
 const t123Sql=await migration('028_t123_upload_portals.sql');
 const themeSql=await migration('030_theme_preferences.sql');
 const themeEnglishSql=await migration('032_theme_ids_english.sql');
+const themeLightSql=await migration('033_theme_light_variants.sql');
 const pool=new pg.Pool({connectionString,max:8,connectionTimeoutMillis:5000});
 try{
  // Base schema is created ONLY in this disposable local PostgreSQL database.
@@ -98,6 +99,20 @@ try{
   throw Error('Theme migration 032 did not rename a Portuguese theme id');
  if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[themeAccount])).rows[0]?.theme!=='lime')
   throw Error('Re-applying theme migrations changed a valid saved theme');
+ // T150: 033 adds the light versions; re-running it (or the runtime bootstrap)
+ // keeps a saved light theme, and unknown ids are still rejected.
+ await pool.query(themeLightSql);
+ await pool.query(themeLightSql);
+ await pool.query("UPDATE account_users SET theme='gold-light' WHERE id=$1",[themeAccount]);
+ await pool.query(themeLightSql);
+ for(const statement of themeSchemaStatements)await pool.query(statement);
+ if((await pool.query('SELECT theme FROM account_users WHERE id=$1',[themeAccount])).rows[0]?.theme!=='gold-light')
+  throw Error('Re-applying theme migration 033 changed a saved light theme');
+ let lightRejected=false;
+ try{await pool.query("UPDATE account_users SET theme='neon-light' WHERE id=$1",[themeAccount]);}
+ catch(error){lightRejected=error.code==='23514';}
+ if(!lightRejected)throw Error('Theme CHECK accepted an unapproved light id');
+ await pool.query("UPDATE account_users SET theme='lime' WHERE id=$1",[themeAccount]);
  // A failed runtime bootstrap (lock_timeout while another session holds the
  // table) must leave its pooled connection usable, not in an aborted transaction.
  await pool.query('ALTER TABLE account_users DROP CONSTRAINT account_users_theme_check');

@@ -1,4 +1,5 @@
-// T134 site themes. The account stores one of the nine approved ids; anything
+// T134 site themes. The account stores one of the approved ids (nine themes,
+// each with a `<base>-light` version since T150); anything
 // else (old value, crafted request) falls back to Original. Public pages never
 // call this module and keep the default look.
 import type {IncomingMessage,ServerResponse} from 'node:http';
@@ -6,7 +7,9 @@ import type {QueryableV2} from '../../../packages/shared/contracts.js';
 type AccountV2={id:number};
 type SessionLookupV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 
-export const THEME_IDS_V2=['original','silver','black','ice-blue','lime','green','gold','red','pink'] as const;
+const THEME_BASE_IDS_V2=['original','silver','black','ice-blue','lime','green','gold','red','pink'] as const;
+// Dark ids first, then the light versions (T150), in the same order as the web app.
+export const THEME_IDS_V2=[...THEME_BASE_IDS_V2,...THEME_BASE_IDS_V2.map(id=>`${id}-light` as const)] as const;
 export type ThemeIdV2=typeof THEME_IDS_V2[number];
 // T143: the themes first shipped with Portuguese ids. Saved rows are renamed by
 // the schema below; requests from a web build that still sends an old id map too.
@@ -17,7 +20,7 @@ export function normalizeThemeV2(value:unknown):ThemeIdV2|null{
  return Object.hasOwn(LEGACY_THEME_IDS_V2,value)?LEGACY_THEME_IDS_V2[value]:null;
 }
 
-// Same schema as history/database/032_theme_ids_english.sql (column, default
+// Same schema as history/database/033_theme_light_variants.sql (column, default
 // 'original', legacy ids renamed to English, normalization and CHECK), applied once per process: a deploy that
 // skips the migration still gets the CHECK, including when the column already
 // exists without it. The DDL only runs when the catalog is missing the default
@@ -69,7 +72,7 @@ async function readBody(req:IncomingMessage):Promise<Record<string,unknown>|null
  try{const parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:null;}catch{return null;}
 }
 
-/** GET returns the saved theme; PATCH saves one of the nine ids. */
+/** GET returns the saved theme; PATCH saves one of the approved ids. */
 export async function handleThemePreferences(req:IncomingMessage,res:ServerResponse,pathname:string,pool:QueryableV2,currentUser:SessionLookupV2):Promise<boolean>{
  if(pathname!=='/api/theme')return false;
  const user=await currentUser(req);

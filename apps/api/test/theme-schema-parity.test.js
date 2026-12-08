@@ -1,13 +1,17 @@
-// T134/T143: the runtime bootstrap (ensureThemeSchema) must install exactly the
-// same schema as history/database/030_theme_preferences.sql and
-// 032_theme_ids_english.sql, because a deploy can run the code before (or
-// without) the migrations, and either file may be run again later.
+// T134/T143/T150: the runtime bootstrap (ensureThemeSchema) must install exactly
+// the same schema as the latest theme migration (033_theme_light_variants.sql),
+// and the older ones (030, 032) keep the same statements for the dark ids,
+// because a deploy can run the code before (or without) the migrations, and
+// any file may be run again later.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {LEGACY_THEME_IDS_V2,THEME_IDS_V2,themeSchemaStatements} from '../dist/theme-preferences.js';
 
-const migrationPaths=['030_theme_preferences.sql','032_theme_ids_english.sql'].map(name=>new URL('../../../history/database/'+name,import.meta.url));
+const LATEST='033_theme_light_variants.sql';
+const migrationNames=['030_theme_preferences.sql','032_theme_ids_english.sql',LATEST];
+const DARK_IDS=THEME_IDS_V2.filter(id=>!id.endsWith('-light'));
+const migrationPaths=migrationNames.map(name=>new URL('../../../history/database/'+name,import.meta.url));
 const readMigrations=()=>Promise.all(migrationPaths.map(path=>readFile(path,'utf8')));
 const runtimeSQL=themeSchemaStatements.join('\n');
 const CHECK=/CHECK\s*\(\s*theme IS NULL OR theme IN \(([^)]*)\)\s*\)/i;
@@ -16,12 +20,15 @@ const themeIdsIn=sql=>{
  return match?[...match[1].matchAll(/'([^']+)'/g)].map(item=>item[1]):null;
 };
 
-test('runtime bootstrap installs the same column, CHECK and values as migrations 030 and 032',async()=>{
- for(const migration of await readMigrations()){
+test('runtime bootstrap installs the same column, CHECK and values as migrations 030, 032 and 033',async()=>{
+ assert.deepEqual(themeIdsIn(runtimeSQL),[...THEME_IDS_V2]);
+ const migrations=await readMigrations();
+ for(const [index,migration] of migrations.entries()){
+ const latest=migrationNames[index]===LATEST;
+ const ids=latest?[...THEME_IDS_V2]:DARK_IDS;
  const migrationIds=themeIdsIn(migration);
  assert.ok(migrationIds,'migration must declare the theme CHECK');
- assert.deepEqual(migrationIds,[...THEME_IDS_V2]);
- assert.deepEqual(themeIdsIn(runtimeSQL),migrationIds);
+ assert.deepEqual(migrationIds,ids,migrationNames[index]);
  for(const piece of [
   'ALTER TABLE account_users ADD COLUMN IF NOT EXISTS theme TEXT',
   "ALTER TABLE account_users ALTER COLUMN theme SET DEFAULT 'original'",
@@ -36,7 +43,7 @@ test('runtime bootstrap installs the same column, CHECK and values as migrations
  for(const sql of [migration,runtimeSQL]){
   const update=sql.match(/UPDATE account_users SET theme='original'[\s\S]*?NOT IN \(([^)]*)\)/i);
   assert.ok(update,'normalization UPDATE not found');
-  assert.deepEqual([...update[1].matchAll(/'([^']+)'/g)].map(item=>item[1]),[...THEME_IDS_V2]);
+  assert.deepEqual([...update[1].matchAll(/'([^']+)'/g)].map(item=>item[1]),sql===runtimeSQL?[...THEME_IDS_V2]:ids);
   // Old Portuguese ids are renamed before the normalization can reset them.
   const rename=sql.match(/UPDATE account_users SET theme=CASE theme ([\s\S]*?) END\s+WHERE theme IN \(([^)]*)\)/i);
   assert.ok(rename,'legacy rename UPDATE not found');
