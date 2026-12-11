@@ -3,9 +3,9 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Upload,Check,X,LoaderCircle,Music2} from 'lucide-react';
 import {fetchPortalV2,collectPortalTracksV2,portalLimitProblemV2,sendPortalTracksV2,formatPortalSizeV2,validPortalTokenV2,PortalGoneErrorV2,
  type PortalInfoV2,type PortalTrackV2,type PortalTrackStateV2,type PortalResultV2} from './upload-portal-v2';
+import {apiBase} from './api-client-v2';
 import './upload-portal-page-v2.css';
 
-const api=import.meta.env.VITE_API_URL as string|undefined;
 type Phase='edit'|'reading'|'sending'|'done';
 
 export default function UploadPortalPageV2({token}:{token:string|undefined}){
@@ -26,9 +26,9 @@ export default function UploadPortalPageV2({token}:{token:string|undefined}){
 
  useEffect(()=>{
   if(!validPortalTokenV2(token)){setLoadError('This upload link is not valid.');return;}
-  if(!api){setLoadError('Uploads are unavailable right now.');return;}
+  if(!apiBase){setLoadError('Uploads are unavailable right now.');return;}
   const controller=new AbortController();
-  fetchPortalV2(api,token,controller.signal).then(setInfo).catch(caught=>{
+  fetchPortalV2(apiBase,token,controller.signal).then(setInfo).catch(caught=>{
    if(controller.signal.aborted)return;
    setLoadError(caught instanceof PortalGoneErrorV2?caught.message:'Unable to open this upload link. Try again later.');
   });
@@ -61,13 +61,13 @@ export default function UploadPortalPageV2({token}:{token:string|undefined}){
  const problem=info?portalLimitProblemV2(tracks,info.limits):null;
  const send=async(event:React.FormEvent)=>{
   event.preventDefault();
-  if(!info||!api||!token||busy)return;
+  if(!info||!apiBase||!token||busy)return;
   if(!name.trim()){setError('Enter your name.');return;}
   if(problem){setError(problem);return;}
   const controller=new AbortController();abort.current=controller;
   setPhase('sending');setError('');setStates(tracks.map(()=>({status:'waiting'})));
   try{
-   const outcome=await sendPortalTracksV2({api,token,sender:{name:name.trim(),email},title,tracks,signal:controller.signal,
+   const outcome=await sendPortalTracksV2({api:apiBase,token,sender:{name:name.trim(),email},title,tracks,signal:controller.signal,
     onTrack:(index,state)=>setStates(current=>current.map((value,i)=>i===index?state:value))});
    setResult(outcome);setPhase('done');
   }catch(caught){

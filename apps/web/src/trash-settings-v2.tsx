@@ -1,21 +1,17 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Trash2,RotateCcw} from 'lucide-react';
 import {notifyV2DataChanged} from './data-refresh-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 import './trash-settings-v2.css';
 
-const api=import.meta.env.VITE_API_URL;
 type TrashItem={id:string;kind:'beat'|'pack';title:string;deleted_at:string};
 type TrashData={items:TrashItem[];pendingMedia:number;retentionDays:number};
 const trashKey=(item:TrashItem)=>item.kind+':'+item.id;
 const restorable=(item:TrashItem)=>Date.now()-new Date(item.deleted_at).getTime()<=30*86400000;
 const initial:TrashData={items:[],pendingMedia:0,retentionDays:30};
 async function request(path:string,method:'GET'|'POST'='GET',body?:unknown){
- if(!api)throw Error('API is not configured.');
- const res=await fetch(api+path,{method,credentials:'include',cache:'no-store',
-  ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
- const data=await res.json().catch(()=>({}));
- if(!res.ok&&res.status!==202)throw Error(data.error||'Unable to update Trash.');
- return data;
+ if(!apiBase)throw Error('API is not configured.');
+ return apiFetch(path,{method,cache:'no-store',json:body,error:'Unable to update Trash.'});
 }
 export default function TrashSettingsV2({userId,onBack}:{userId:number;onBack:()=>void}){
  const [data,setData]=useState<TrashData>(initial);

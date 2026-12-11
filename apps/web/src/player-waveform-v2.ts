@@ -1,11 +1,11 @@
 // Persisted visual metadata for the ONE player. No audio download/decoding here.
 import {useEffect,useState} from 'react';
-const api=import.meta.env.VITE_API_URL;
+import {apiUrl} from './api-client-v2';
 const emptyBars:number[]=[];
 // No result cache: every read revalidates current media permissions.
 export async function loadWaveform(fileId:number,ownerId:number,signal?:AbortSignal):Promise<number[]>{
  if(!Number.isSafeInteger(fileId)||fileId<1||!Number.isSafeInteger(ownerId)||ownerId<1)throw Error('Invalid audio');
- return loadWaveformUrlV2(api+'/api/public/waveform/'+ownerId+'/'+fileId,signal);
+ return loadWaveformUrlV2(apiUrl('/api/public/waveform/'+ownerId+'/'+fileId),signal);
 }
 // T144: a share link guest reads the same bars through the token-scoped route.
 export async function loadWaveformUrlV2(url:string,signal?:AbortSignal):Promise<number[]>{

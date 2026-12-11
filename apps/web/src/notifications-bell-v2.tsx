@@ -1,9 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Bell,Play,Eye,Download,MessageCircle,UserPlus,Inbox} from 'lucide-react';
 import {subscribeV2DataChanges} from './data-refresh-v2';
+import {apiBase,apiFetch,apiRequest} from './api-client-v2';
 import './notifications-bell-v2.css';
 
-const api=import.meta.env?.VITE_API_URL;
 // The admin panel is its own site; only the owner ever gets beta-request items.
 const adminUrl=(import.meta.env?.VITE_ADMIN_URL||'https://admin.1ce.lol').replace(/\/+$/,'');
 type NotificationV2={id:string;event:string;kind:'beat'|'pack'|null;projectId:string|null;projectTitle:string|null;beatTitle:string|null;seconds:number|null;viewer:{username:string|null;name:string|null}|null;createdAt:string};
@@ -21,10 +21,9 @@ export default function NotificationsBellV2({userId,onNavigate}:{userId?:number;
  const [error,setError]=useState('');
  const root=useRef<HTMLDivElement|null>(null);
  const load=()=>{
-  if(!api||!userId)return;
+  if(!apiBase||!userId)return;
   setStatus('loading');setError('');
-  fetch(api+'/api/notifications',{credentials:'include',cache:'no-store'})
-   .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'Unable to load notifications');return data;})
+  apiFetch('/api/notifications',{cache:'no-store',error:'Unable to load notifications'})
    .then(data=>{setItems(Array.isArray(data.items)?data.items:[]);setUnread(Number(data.unread)||0);setStatus('idle');})
    .catch(caught=>{setError(caught instanceof Error?caught.message:'Unable to load notifications');setStatus('error');});
  };
@@ -38,9 +37,9 @@ export default function NotificationsBellV2({userId,onNavigate}:{userId?:number;
  },[open]);
  const toggle=()=>{
   const next=!open;setOpen(next);
-  if(next&&unread&&api){
+  if(next&&unread&&apiBase){
    setUnread(0);
-   void fetch(api+'/api/notifications/seen',{method:'POST',credentials:'include'}).catch(()=>{});
+   void apiRequest('/api/notifications/seen',{method:'POST'}).catch(()=>{});
   }
  };
  if(!userId)return null;

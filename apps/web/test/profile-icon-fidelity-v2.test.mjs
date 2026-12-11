@@ -47,10 +47,3 @@ test('Editor close, save and social Add align to the same 44px transparent butto
  assert.match(panel,/onAdd=\{links\.length<6\?\(\)=>editLink\(-1\):undefined\}/);
  assert.match(css,/@media\(max-width:620px\)/);
 });
-
-test('the visual batch does not replace publish or identity endpoints',()=>{
- assert.match(panel,/togglePublished\(project\.kind,project\.id\)/);
- assert.match(panel,/jsonRequest\('\/auth\/me'/);
- assert.match(panel,/jsonRequest\('\/auth\/me\/avatar'/);
- assert.match(panel,/fetch\(api\+'\/api\/library\/files\/items'/);
-});

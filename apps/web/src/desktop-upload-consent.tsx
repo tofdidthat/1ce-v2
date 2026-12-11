@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
+import {apiBase,apiRequest} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
 const codePattern=/^[A-Za-z0-9_-]{43}$/;
 
 export default function DesktopUploadConsent(){
@@ -17,14 +17,14 @@ export default function DesktopUploadConsent(){
  const [sending,setSending]=useState(false);
 
  useEffect(()=>{
-  if(!valid||!api)return;
+  if(!valid||!apiBase)return;
   let request:AbortController|undefined;
   async function checkAccount(){
    request?.abort();
    const controller=new AbortController();
    request=controller;
    try{
-    const response=await fetch(api+'/auth/me',{credentials:'include',signal:controller.signal,cache:'no-store'});
+    const response=await apiRequest('/auth/me',{signal:controller.signal,cache:'no-store'});
     if(controller.signal.aborted)return;
     if(response.status===401){setNotice('');setAccount(null);return;}
     if(!response.ok)throw Error('Unable to check your session.');
@@ -40,13 +40,12 @@ export default function DesktopUploadConsent(){
  },[valid]);
 
  async function authorize(){
-  if(!valid||!api||!account||account.web_beta||sending)return;
+  if(!valid||!apiBase||!account||account.web_beta||sending)return;
   setSending(true);
   setNotice('');
   try{
-   const response=await fetch(api+'/auth/desktop-upload/authorize',{
-    method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({codeChallenge:challenge,accountId:account.id})
+   const response=await apiRequest('/auth/desktop-upload/authorize',{
+    method:'POST',json:{codeChallenge:challenge,accountId:account.id}
    });
    const data=await response.json();
    if(!response.ok||typeof data.code!=='string'||!codePattern.test(data.code)){
@@ -70,7 +69,7 @@ export default function DesktopUploadConsent(){
 
  return <section className="auth-card">
   <h1>Authorize 1CE desktop upload</h1>
-  {!valid||!api?<p>Open a new upload from the 1CE menu in Windows.</p>:<>
+  {!valid||!apiBase?<p>Open a new upload from the 1CE menu in Windows.</p>:<>
    <p>Allow the desktop app to upload audio and stems as private beats for up to 30 minutes.</p>
    {account===null&&<p><Link to="/login" target="_blank" rel="noopener noreferrer">Sign in</Link> and return to this tab.</p>}
    {account&&<>

@@ -2,17 +2,13 @@ import React,{useState} from 'react';
 import {Folder,Plus,LoaderCircle} from 'lucide-react';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 import type {LibraryFolderV2} from './project-read-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 import './folder-picker-v2.css';
 
-const api=import.meta.env.VITE_API_URL;
 export type FolderTargetV2={kind:'beat'|'pack';id:string;title:string};
 async function request(path:string,method:string,body?:unknown){
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+path,{method,credentials:'include',cache:'no-store',
-  ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(data.error||'Unable to update folder');
- return data;
+ if(!apiBase)throw Error('API is not configured');
+ return apiFetch(path,{method,cache:'no-store',json:body,error:'Unable to update folder'});
 }
 
 // Adds one project to a folder, or creates a folder that already contains it.

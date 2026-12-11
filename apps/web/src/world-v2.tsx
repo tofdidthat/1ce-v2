@@ -4,6 +4,7 @@ import {getProfileFollowsV2,type FollowedAccountV2} from './profile-follows-v2';
 import {profilePictureV2} from './profile-picture-v2';
 import {subscribeV2DataChanges,subscribeV2Resume} from './data-refresh-v2';
 import ProjectCardV2 from './project-card-v2';
+import {apiBase,apiFetch,type ApiInit} from './api-client-v2';
 import './world-v2.css';
 
 type WorldTab='for-you'|'following';
@@ -15,8 +16,7 @@ type WorldProjectV2={
 };
 type WorldSearchV2={profiles:{id:number;username:string|null;name:string|null;has_avatar:boolean;picture:string|null;avatar_updated_at:string|null;public_count:number}[];projects:WorldProjectV2[]};
 const EMPTY:FollowingState={viewerId:null,status:'idle',users:[],error:''};
-const api=import.meta.env?.VITE_API_URL;
-const readJson=async(response:Response)=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'Unable to load World');return data;};
+const readJson=(path:string,init:ApiInit={})=>apiFetch(path,{...init,error:'Unable to load World'});
 
 // The World feed is the public community surface: newest published beats and
 // packs, likes and inline comments. Following remains account-scoped.
@@ -56,11 +56,10 @@ export default function WorldV2({userId,onOpenProfile,onOpenProject,active=true}
   return()=>controller.abort();
  },[active,tab,viewerId,refresh]);
  useEffect(()=>{
-  if(!active||tab!=='for-you'||!api)return;
+  if(!active||tab!=='for-you'||!apiBase)return;
   const controller=new AbortController();
   setFeedStatus(previous=>previous==='ready'?'ready':'loading');setFeedError('');
-  fetch(api+'/api/world/feed',{credentials:'include',cache:'no-store',signal:controller.signal})
-   .then(readJson)
+  readJson('/api/world/feed',{cache:'no-store',signal:controller.signal})
    .then(data=>{if(!controller.signal.aborted){setFeed(Array.isArray(data.items)?data.items:[]);setFeedStatus('ready');}})
    .catch(error=>{if(!controller.signal.aborted){setFeedError(error instanceof Error?error.message:'Unable to load World');setFeedStatus('error');}});
   return()=>controller.abort();
@@ -68,23 +67,22 @@ export default function WorldV2({userId,onOpenProfile,onOpenProject,active=true}
  useEffect(()=>{
   const text=query.trim();
   if(searchTimer.current)window.clearTimeout(searchTimer.current);
-  if(!api||text.length<2){setSearch(null);setSearchStatus('idle');setSearchError('');return;}
+  if(!apiBase||text.length<2){setSearch(null);setSearchStatus('idle');setSearchError('');return;}
   setSearchStatus('loading');setSearchError('');
   searchTimer.current=window.setTimeout(()=>{
-   fetch(api+'/api/world/search?q='+encodeURIComponent(text),{credentials:'include',cache:'no-store'})
-    .then(readJson)
+   readJson('/api/world/search?q='+encodeURIComponent(text),{cache:'no-store'})
     .then(data=>{setSearch({profiles:Array.isArray(data.profiles)?data.profiles:[],projects:Array.isArray(data.projects)?data.projects:[]});setSearchStatus('idle');})
     .catch(error=>{setSearchError(error instanceof Error?error.message:'Unable to search');setSearchStatus('error');});
   },280);
   return()=>{if(searchTimer.current)window.clearTimeout(searchTimer.current)};
  },[query]);
  const like=async(project:WorldProjectV2)=>{
-  if(!api||!viewerId)return;
+  if(!apiBase||!viewerId)return;
   const nextLiked=!project.liked;
   setFeed(items=>items.map(item=>item.id===project.id&&item.kind===project.kind&&item.owner_id===project.owner_id
    ?{...item,liked:nextLiked,like_count:Math.max(0,item.like_count+(nextLiked?1:-1))}:item));
   try{
-   const data=await readJson(await fetch(api+'/api/world/likes/'+project.owner_id+'/'+project.kind+'/'+project.id,{method:nextLiked?'POST':'DELETE',credentials:'include'}));
+   const data=await readJson('/api/world/likes/'+project.owner_id+'/'+project.kind+'/'+project.id,{method:nextLiked?'POST':'DELETE'});
    setFeed(items=>items.map(item=>item.id===project.id&&item.kind===project.kind&&item.owner_id===project.owner_id
     ?{...item,liked:Boolean(data.liked),like_count:Number(data.likeCount)||0}:item));
   }catch{
@@ -96,19 +94,19 @@ export default function WorldV2({userId,onOpenProfile,onOpenProject,active=true}
   const key=project.kind+':'+project.owner_id+':'+project.id;
   if(openComments===key){setOpenComments(null);return;}
   setOpenComments(key);setCommentText('');
-  if(comments[key]||!api)return;
+  if(comments[key]||!apiBase)return;
   try{
-   const data=await readJson(await fetch(api+'/api/world/comments/'+project.owner_id+'/'+project.kind+'/'+project.id,{credentials:'include',cache:'no-store'}));
+   const data=await readJson('/api/world/comments/'+project.owner_id+'/'+project.kind+'/'+project.id,{cache:'no-store'});
    setComments(previous=>({...previous,[key]:Array.isArray(data.comments)?data.comments:[]}));
   }catch{}
  };
  const postComment=async(project:WorldProjectV2)=>{
   const key=project.kind+':'+project.owner_id+':'+project.id;
   const body=commentText.trim();
-  if(!api||!body||commentBusy)return;
+  if(!apiBase||!body||commentBusy)return;
   setCommentBusy(true);
   try{
-   const data=await readJson(await fetch(api+'/api/world/comments/'+project.owner_id+'/'+project.kind+'/'+project.id,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({body})}));
+   const data=await readJson('/api/world/comments/'+project.owner_id+'/'+project.kind+'/'+project.id,{method:'POST',json:{body}});
    if(data.comment){setComments(previous=>({...previous,[key]:[data.comment,...(previous[key]??[])]}));setCommentText('');setFeed(items=>items.map(item=>item.id===project.id&&item.kind===project.kind&&item.owner_id===project.owner_id?{...item,comment_count:item.comment_count+1}:item));}
   }catch{}
   finally{setCommentBusy(false);}

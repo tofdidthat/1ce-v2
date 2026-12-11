@@ -5,8 +5,8 @@ import {trimAudioV2} from './audio-trim-v2';
 import {uploadPublishingFile} from './upload-file-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {parseCommentsV2,formatCommentTimeV2,type SharedCommentV2} from './shared-link-v2';
+import {apiBase,apiFetch,apiRequest} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
 export type AudioLoopV2={key:string;start:number;end:number;on:boolean};
 
 /** Keeps the one player inside [start,end) while the loop is on. */
@@ -53,9 +53,9 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
  useEffect(()=>()=>abort.current?.abort(),[]);
  useEffect(()=>{
   setComments([]);
-  if(!owner||!api)return;
+  if(!owner||!apiBase)return;
   const controller=new AbortController();
-  fetch(api+'/api/sharing/comments/'+beat.id,{credentials:'include',cache:'no-store',signal:controller.signal})
+  apiRequest('/api/sharing/comments/'+beat.id,{cache:'no-store',signal:controller.signal})
    .then(response=>response.ok?response.json():null)
    .then(payload=>{if(!controller.signal.aborted)setComments(parseCommentsV2(payload?.comments));})
    .catch(()=>{});
@@ -71,11 +71,11 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
  const seek=(seconds:number)=>{const audio=audioRef.current;if(audio)audio.currentTime=seconds;};
  const percent=(seconds:number)=>duration?Math.max(0,Math.min(100,seconds/duration*100)):0;
  const save=async()=>{
-  if(!region||busy||!api||!owner)return;
+  if(!region||busy||!apiBase||!owner)return;
   const controller=new AbortController();abort.current=controller;
   setBusy(true);setError('');setStatus('Reading audio…');
   try{
-   const response=await fetch(api+'/api/public/audio/'+beat.owner_id+'/'+beat.audio_file_id,{credentials:'include',cache:'no-store',signal:controller.signal});
+   const response=await apiRequest('/api/public/audio/'+beat.owner_id+'/'+beat.audio_file_id,{cache:'no-store',signal:controller.signal});
    if(!response.ok)throw Error('Unable to read the audio');
    const bytes=await response.arrayBuffer();
    setStatus('Cutting…');
@@ -88,12 +88,9 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
    const wav=encodeWavV2(channels,decoded.sampleRate,region.start,region.end);
    const title=cutTitleV2(beat.title,region.start,region.end);
    const file=new File([wav],title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'').slice(0,120)+'.wav',{type:'audio/wav'});
-   const audioFileId=await uploadPublishingFile(api,file,'audio',controller.signal,setStatus);
+   const audioFileId=await uploadPublishingFile(apiBase,file,'audio',controller.signal,setStatus);
    setStatus('Creating beat…');
-   const created=await fetch(api+'/api/library/files/beats',{method:'POST',credentials:'include',signal:controller.signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({title,audioFileId})});
-   const payload=await created.json().catch(()=>({}));
-   if(!created.ok)throw Error(typeof payload?.error==='string'?payload.error:'Unable to create the beat');
+   await apiFetch('/api/library/files/beats',{method:'POST',signal:controller.signal,json:{title,audioFileId},error:'Unable to create the beat'});
    notifyV2DataChanged(['library'],viewerId);
    setStatus('Saved “'+title+'” to Home.');
   }catch(caught){
@@ -102,23 +99,21 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
  };
  const trim=async()=>{
   setConfirmTrim(false);
-  if(!region||busy||!api||!owner||!onReplaced)return;
+  if(!region||busy||!apiBase||!owner||!onReplaced)return;
   const controller=new AbortController();abort.current=controller;
   setBusy(true);setError('');setStatus('Reading audio…');
   try{
-   const response=await fetch(api+'/api/public/audio/'+beat.owner_id+'/'+beat.audio_file_id,{credentials:'include',cache:'no-store',signal:controller.signal});
+   const response=await apiRequest('/api/public/audio/'+beat.owner_id+'/'+beat.audio_file_id,{cache:'no-store',signal:controller.signal});
    if(!response.ok)throw Error('Unable to read the audio');
    const bytes=await response.arrayBuffer();
    setStatus('Trimming…');
    // Lossless: same format and quality as the original, only shorter.
    const cut=trimAudioV2(bytes,region.start,region.end);
    const name=beat.title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'').trim().slice(0,120)||'Beat';
-   const audioFileId=await uploadPublishingFile(api,new File([cut.bytes.slice().buffer],name+'.'+cut.ext,{type:cut.type}),'audio',controller.signal,setStatus);
+   const audioFileId=await uploadPublishingFile(apiBase,new File([cut.bytes.slice().buffer],name+'.'+cut.ext,{type:cut.type}),'audio',controller.signal,setStatus);
    setStatus('Replacing the original…');
-   const saved=await fetch(api+'/api/library/beats/'+beat.id+'/trim',{method:'POST',credentials:'include',signal:controller.signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({audioFileId,start:cut.start,end:cut.end})});
-   const payload=await saved.json().catch(()=>({}));
-   if(!saved.ok||typeof payload?.audioFileId!=='number')throw Error(typeof payload?.error==='string'?payload.error:'Unable to trim the audio');
+   const payload=await apiFetch('/api/library/beats/'+beat.id+'/trim',{method:'POST',signal:controller.signal,json:{audioFileId,start:cut.start,end:cut.end},error:'Unable to trim the audio'});
+   if(typeof payload.audioFileId!=='number')throw Error(typeof payload.error==='string'?payload.error:'Unable to trim the audio');
    onLoop(null);
    onReplaced(payload.audioFileId);
    notifyV2DataChanged(['library'],viewerId);
@@ -128,10 +123,10 @@ export default function BeatWaveToolsV2({beat,trackKey,owner,viewerId,bars,elaps
   }finally{if(abort.current===controller){abort.current=null;setBusy(false);}}
  };
  const remove=async(comment:SharedCommentV2)=>{
-  if(!api)return;
+  if(!apiBase)return;
   setError('');
   try{
-   const response=await fetch(api+'/api/sharing/comments/item/'+comment.id,{method:'DELETE',credentials:'include'});
+   const response=await apiRequest('/api/sharing/comments/item/'+comment.id,{method:'DELETE'});
    if(!response.ok)throw Error('Unable to delete the comment');
    setComments(previous=>previous.filter(item=>item.id!==comment.id));
   }catch(caught){setError(caught instanceof Error?caught.message:'Unable to delete the comment');}

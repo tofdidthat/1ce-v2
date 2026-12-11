@@ -1,6 +1,6 @@
 // Public relationship metadata + session-authorized Follow actions.
 // Does not grant playback, expose sessions, or alter project saves/publication.
-const api=import.meta.env.VITE_API_URL;
+import {apiBase,apiFetch} from './api-client-v2';
 
 export type FollowedAccountV2={
  id:number;username:string|null;name:string|null;picture:string|null;
@@ -16,20 +16,13 @@ function profileId(id:number){
  if(!Number.isSafeInteger(id)||id<1)throw Error('Invalid profile');
  return String(id);
 }
-async function responseJson<T>(response:Response,fallback:string):Promise<T>{
- const result=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(result.error||fallback);
- return result as T;
-}
 export async function getProfileFollowsV2(id:number,signal?:AbortSignal){
- if(!api)throw Error('API is not configured');
- const result=await fetch(api+'/api/public/follows/'+profileId(id),{credentials:'include',cache:'no-store',signal});
- return responseJson<ProfileFollowsV2>(result,'Unable to load following');
+ if(!apiBase)throw Error('API is not configured');
+ return apiFetch<ProfileFollowsV2>('/api/public/follows/'+profileId(id),{cache:'no-store',signal,error:'Unable to load following'});
 }
 export async function setProfileFollowV2(id:number,alreadyFollowing:boolean){
- if(!api)throw Error('API is not configured');
- const result=await fetch(api+'/api/public/follows/'+profileId(id),{
-  method:alreadyFollowing?'DELETE':'POST',credentials:'include',cache:'no-store'
+ if(!apiBase)throw Error('API is not configured');
+ return apiFetch<FollowMutationV2>('/api/public/follows/'+profileId(id),{
+  method:alreadyFollowing?'DELETE':'POST',cache:'no-store',error:'Unable to update follow'
  });
- return responseJson<FollowMutationV2>(result,'Unable to update follow');
 }

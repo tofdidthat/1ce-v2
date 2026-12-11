@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './landing-v2.css';
 import './register-v2.css';
+import {apiBase,apiFetch} from './api-client-v2';
 
 // "Join the beta" (T133): an invite request reviewed by hand in the owner's admin.
 // The server answers the same way for new e-mails, repeated requests and existing
 // accounts, so this page never says whether an account exists.
-const api=import.meta.env.VITE_API_URL;
 const ABOUT_MAX=300;
 
 export default function RegisterPageV2(){
@@ -28,13 +28,12 @@ export default function RegisterPageV2(){
  async function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();
   if(status==='sending')return;
-  if(!api){setError('Requests are unavailable right now.');return;}
+  if(!apiBase){setError('Requests are unavailable right now.');return;}
   setStatus('sending');setError('');
   try{
-   const response=await fetch(api+'/api/public/beta-requests',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-    body:JSON.stringify({name,email,instagram,about,website,...(invite.trim()?{invite:invite.trim()}:{})})});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(typeof data.error==='string'?data.error:'Unable to send your request. Please try again.');
+   // The beta request is anonymous: it never sends the session cookie.
+   const data=await apiFetch('/api/public/beta-requests',{method:'POST',credentials:'same-origin',cache:'no-store',
+    json:{name,email,instagram,about,website,...(invite.trim()?{invite:invite.trim()}:{})},error:'Unable to send your request. Please try again.'});
    setStatus(data.approved===true?'approved':'sent');
   }catch(caught){
    setError(caught instanceof Error&&caught.message!=='Failed to fetch'?caught.message:'Unable to send your request. Please try again.');

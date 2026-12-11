@@ -19,6 +19,7 @@ import AccountSettingsV2 from './account-settings-v2';
 import {profilePictureV2} from './profile-picture-v2';
 import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import {applyThemeV2,clearThemeV2,normalizeThemeV2,storeThemeV2,themeLogoV2,type ThemeIdV2} from './theme-v2';
+import {apiBase,apiFetch,apiRequest} from './api-client-v2';
 type WorkspaceView='library'|'discover'|'upload'|'account'|'edit-profile'|'profile';
 function HomeMark() {
   // Home navigation uses a house. The Catalog tab retains its own 3-stroke glyph.
@@ -281,12 +282,9 @@ export default function WorkspaceV2({user,profileId,initialTheme}:{user:AccountU
   const selected=normalizeThemeV2(next);
   setTheme(selected);storeThemeV2(id,selected);setThemeError('');setThemeSaving(true);
   try{
-   const api=import.meta.env.VITE_API_URL;
-   if(!api)throw Error('API is not configured.');
-   const response=await fetch(api+'/api/theme',{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'include',cache:'no-store',body:JSON.stringify({theme:selected})});
-   const data:unknown=await response.json().catch(()=>null);
-   if(!response.ok)throw Error(typeof (data as {error?:unknown}|null)?.error==='string'?(data as {error:string}).error:'Unable to save your theme.');
-   const saved=normalizeThemeV2((data as {theme?:unknown}|null)?.theme);
+   if(!apiBase)throw Error('API is not configured.');
+   const data=await apiFetch('/api/theme',{method:'PATCH',cache:'no-store',json:{theme:selected},error:'Unable to save your theme.'});
+   const saved=normalizeThemeV2(data.theme);
    setTheme(saved);storeThemeV2(id,saved);
   }catch(error){
    setTheme(previous);storeThemeV2(id,previous);
@@ -304,14 +302,13 @@ export default function WorkspaceV2({user,profileId,initialTheme}:{user:AccountU
  useEffect(()=>{
   const id=account?.id;
   if(!id)return;
-  const api=import.meta.env.VITE_API_URL;
-  if(!api)return;
+  if(!apiBase)return;
   let alive=true;
   let generation=0;
   const refresh=async()=>{
    const request=++generation;
    try{
-    const response=await fetch(api+'/auth/me',{credentials:'include',cache:'no-store'});
+    const response=await apiRequest('/auth/me',{cache:'no-store'});
     if(!response.ok)return;
     const data=await response.json();
     const updated=data.user||data;
@@ -324,7 +321,7 @@ export default function WorkspaceV2({user,profileId,initialTheme}:{user:AccountU
   const unsubscribeFocus=subscribeV2Resume(()=>void refresh());
   return()=>{alive=false;generation++;unsubscribe();unsubscribeFocus();};
  },[account?.id]);
- const logout=async()=>{const api=import.meta.env.VITE_API_URL;if(!api)throw Error('API is not configured');const response=await fetch(api+'/auth/logout',{method:'POST',credentials:'include'});if(!response.ok)throw Error('Could not log out');window.location.assign('/login');};
+ const logout=async()=>{if(!apiBase)throw Error('API is not configured');const response=await apiRequest('/auth/logout',{method:'POST'});if(!response.ok)throw Error('Could not log out');window.location.assign('/login');};
  const [playerVisible,setPlayerVisible]=useState(false);
  const [profilePackVisible,setProfilePackVisible]=useState(false);
  const [homePackVisible,setHomePackVisible]=useState(false);

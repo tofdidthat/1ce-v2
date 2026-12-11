@@ -2,8 +2,8 @@ import React,{createContext,useCallback,useContext,useEffect,useMemo,useRef,useS
 import {notifyV2DataChanged,subscribeV2DataChanges,subscribeV2Resume} from './data-refresh-v2';
 import {setProjectPublishedV2,setProjectSavedV2} from './project-requests-v2';
 import {normalizeViewerProjectFlagsV2,savedProjectKeyV2,publishedProjectKeyV2,type ProjectKindV2} from './project-identity-v2';
+import {apiBase,apiRequest} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
 const EMPTY_SAVED:ReadonlySet<string>=new Set<string>();
 const EMPTY_PUBLISHED:ReadonlySet<string>=new Set<string>();
 export type ProjectFlagsStatusV2='loading'|'ready'|'error';
@@ -47,7 +47,7 @@ export function ProjectFlagsProviderV2({viewerId,children}:{viewerId?:number|nul
  useEffect(()=>subscribeV2Resume(refresh),[refresh]);
  useEffect(()=>{
   if(!id){setFlags(EMPTY);return;}
-  if(!api){
+  if(!apiBase){
    setFlags({viewerId:id,saved:EMPTY_SAVED,published:EMPTY_PUBLISHED,status:'error',error:'Project API is not configured'});
    return;
   }
@@ -66,7 +66,7 @@ export function ProjectFlagsProviderV2({viewerId,children}:{viewerId?:number|nul
   });
   void (async()=>{
    try{
-    const response=await fetch(api+'/api/public/mine',{credentials:'include',cache:'no-store',signal:controller.signal});
+    const response=await apiRequest('/api/public/mine',{cache:'no-store',signal:controller.signal});
     if(!response.ok)throw Error('Unable to load project Saves and publications');
     const payload:unknown=await response.json();
     if(controller.signal.aborted||activeViewer.current!==id)return;

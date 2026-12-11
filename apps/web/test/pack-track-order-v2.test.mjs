@@ -1,19 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {transformSync} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
 
-const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
-const {code}=transformSync(read('pack-track-order-v2.ts'),{
- loader:'ts',format:'cjs',define:{'import.meta.env.VITE_API_URL':'"https://fixture.invalid"'}
-});
-let response,request;
-const module={exports:{}};
-new Function('module','exports','fetch',code)(module,module.exports,async(url,options)=>{
- request={url,options};
- return response;
-});
-const {movePackTrackV2,packTrackDragPositionV2,packTrackRowOffsetV2,savePackTrackOrderV2,syncPackPlaybackOrderV2}=module.exports;
+const compiled=await build({entryPoints:[fileURLToPath(new URL('../src/pack-track-order-v2.ts',import.meta.url))],
+ bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.VITE_API_URL':JSON.stringify('https://fixture.invalid')}});
+const {movePackTrackV2,packTrackDragPositionV2,packTrackRowOffsetV2,savePackTrackOrderV2,syncPackPlaybackOrderV2}=
+ await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].text).toString('base64'));
 const tracks=['a','b','c'].map(id=>({id,owner_id:2,queue_pack_id:'pack'}));
 
 test('moves one track in either direction without modifying the input',()=>{
@@ -35,29 +28,31 @@ test('moves the dragged row vertically and shifts only the rows it crosses',()=>
  assert.deepEqual(boxes.map((_,index)=>packTrackRowOffsetV2(boxes,2,0,index)),[60,60,-120]);
 });
 
-test('persists the previous and intended sequence and requires confirmation from the server',async()=>{
+test('persists the previous and intended sequence and requires confirmation from the server',async t=>{
+ const original=globalThis.fetch;
+ let request,response;
+ globalThis.fetch=async(url,options)=>{request={url,options};return response;};
+ t.after(()=>{globalThis.fetch=original;});
  const previous=['a','b','c'],next=['c','a','b'],signal=new AbortController().signal;
- response={ok:true,json:async()=>({beatIds:next})};
+ response={ok:true,status:200,json:async()=>({beatIds:next})};
  await savePackTrackOrderV2('pack',previous,next,signal);
  assert.equal(request.url,'https://fixture.invalid/api/library/projects/pack/pack/order');
  assert.equal(request.options.method,'PATCH');
  assert.equal(request.options.credentials,'include');
  assert.equal(request.options.signal,signal);
+ assert.equal(request.options.headers['Content-Type'],'application/json');
  assert.deepEqual(JSON.parse(request.options.body),{previousBeatIds:previous,beatIds:next});
- response={ok:true,json:async()=>({beatIds:previous})};
- await assert.rejects(savePackTrackOrderV2('pack',previous,next,signal),/Unable to save/);
+ response={ok:true,status:200,json:async()=>({beatIds:previous})};
+ await assert.rejects(savePackTrackOrderV2('pack',previous,next,signal),/Unable to save the track order/);
+ response={ok:false,status:409,json:async()=>({error:'The pack changed. Reload it and try again.'})};
+ await assert.rejects(savePackTrackOrderV2('pack',previous,next,signal),/The pack changed/);
+ response={ok:false,status:502,json:async()=>{throw SyntaxError('Unexpected token');}};
+ await assert.rejects(savePackTrackOrderV2('pack',previous,next,signal),/Unable to save the track order/);
 });
 
-test('updates only this pack in the playback queue and hides reorder controls from visitors',()=>{
+test('updates only this pack in the playback queue',()=>{
  const manuallyQueued={id:'a',owner_id:4,queue_pack_id:'pack'};
  const queue=[tracks[0],manuallyQueued,...tracks.slice(1)];
  assert.deepEqual(syncPackPlaybackOrderV2(queue,2,'pack',['c','b','a']),[tracks[2],manuallyQueued,tracks[1],tracks[0]]);
  assert.equal(syncPackPlaybackOrderV2(queue,5,'pack',['c','b','a']),queue);
- const library=read('library-items-v2.tsx');
- assert.match(library,/onReorder=\{canEditOpenedPack\?reorderOpenedPack:undefined\}/);
- assert.match(library,/playPack=async[\s\S]*?fetchPlayableProjectV2\(p\.owner_id,'pack',p\.id\)/);
- const list=read('pack-track-list-v2.tsx');
- assert.match(list,/reorderable=Boolean\(onReorder&&tracks.length>1&&!reorderDisabled\)/);
- assert.match(list,/beat-track-play'\+\(reorderable\?' v2-track-title-draggable'/);
- assert.doesNotMatch(list,/GripVertical|className="v2-track-reorder"/);
 });

@@ -1,6 +1,5 @@
 import type {PlaybackQueueTrackV2} from './playback-queue-v2';
-
-const api=import.meta.env.VITE_API_URL;
+import {apiBase,apiFetch} from './api-client-v2';
 
 export function movePackTrackV2<T extends {id:string}>(tracks:T[],fromId:string,toId:string):T[]{
  const from=tracks.findIndex(track=>track.id===fromId),to=tracks.findIndex(track=>track.id===toId);
@@ -34,14 +33,12 @@ export function packTrackRowOffsetV2(boxes:PackTrackBoxV2[],from:number,to:numbe
 }
 
 export async function savePackTrackOrderV2(packId:string,previousBeatIds:string[],beatIds:string[],signal:AbortSignal){
- if(!api)throw Error('Library API is not configured');
- const response=await fetch(api+'/api/library/projects/pack/'+encodeURIComponent(packId)+'/order',{
-  method:'PATCH',credentials:'include',signal,headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({previousBeatIds,beatIds})
+ if(!apiBase)throw Error('Library API is not configured');
+ const result=await apiFetch('/api/library/projects/pack/'+encodeURIComponent(packId)+'/order',{
+  method:'PATCH',signal,json:{previousBeatIds,beatIds},error:'Unable to save the track order'
  });
- const result=await response.json().catch(()=>null);
- if(!response.ok||!Array.isArray(result?.beatIds)||result.beatIds.length!==beatIds.length||
-  !beatIds.every((id,index)=>id===result.beatIds[index]))throw Error(result?.error||'Unable to save the track order');
+ if(!Array.isArray(result.beatIds)||result.beatIds.length!==beatIds.length||
+  !beatIds.every((id,index)=>id===result.beatIds[index]))throw Error(result.error||'Unable to save the track order');
 }
 
 export function syncPackPlaybackOrderV2(queue:PlaybackQueueTrackV2[],ownerId:number,packId:string,beatIds:string[]){

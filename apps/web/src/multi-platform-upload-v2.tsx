@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import {ArrowLeft,Check,ChevronDown,ChevronUp,Globe2,ImagePlus,Instagram,MessageCircle,MoreHorizontal,Music2,Send,SlidersHorizontal,UploadCloud,Video,Youtube} from 'lucide-react';
 import './multi-platform-upload-v2.css';
 import {publishingRequest,publishingAuthorizationUrl,canRetryPublishingTarget,publishingErrorMessage,type PublishingStatus,type PublishingPayload} from './publishing-api-v2';
+import {apiBase} from './api-client-v2';
 import {tiktokDraftForSubmission,tikTokMinDuration,tikTokMaxDuration} from './tiktok-draft-v2';
 import {uploadPublishingFile} from './upload-file-v2';
 import {beginAnotherPublishingRequest,reconcilePublishingRequestIds,requestIdForPublishingIntent} from './publishing-idempotency-v2';
@@ -219,7 +220,6 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  type Details={title:string;description:string;hashtags:string};
  const [detailTab,setDetailTab]=useState<'all'|Platform>('all');
  const [detailOverrides,setDetailOverrides]=useState<Partial<Record<Platform,Details>>>({});
- const api=import.meta.env.VITE_API_URL||'';
  const [privacy,setPrivacy]=useState<PublishingPayload['privacy']>('private');
  const [status,setStatus]=useState<{viewer:number;value:PublishingStatus}|null>(null);
  const currentStatus=status&&status.viewer===userId?status.value:null;
@@ -294,7 +294,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
   const poll=async()=>{
    try{
-    const value=await publishingRequest<PublishingStatus>(api,'/status',controller.signal);
+    const value=await publishingRequest<PublishingStatus>(apiBase,'/status',controller.signal);
     if(!controller.signal.aborted){
      reconcilePublishingRequestIds(userId,value.jobs.flatMap(job=>job.requestId?[job.requestId]:[]));
      setStatus({viewer:userId,value});
@@ -303,7 +303,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
    finally{if(!controller.signal.aborted)timer=setTimeout(poll,5000);}
   };
   void poll();return()=>{controller.abort();clearTimeout(timer);};
- },[active,userId,api,revision]);
+ },[active,userId,revision]);
  useEffect(()=>{if(!active){operation.current?.abort();operation.current=null;setBusy(false);}},[active]);
  const youtubeSelected=selectedPlatforms.includes('YouTube');
  const instagramSelected=selectedPlatforms.includes('Instagram');
@@ -322,11 +322,11 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
    !destinationsValid||!youtubeReady||!instagramReady||!tiktokReady)return;
   if(pending.current?.tiktok?.connectionId!==tiktokDraft?.connectionId)pending.current=null;
   if(!pending.current){
-   setNotice('Uploading audio…');const audioFileId=await uploadPublishingFile(api,audioFile,'audio',signal,setNotice);
+   setNotice('Uploading audio…');const audioFileId=await uploadPublishingFile(apiBase,audioFile,'audio',signal,setNotice);
    signal.throwIfAborted();setNotice('Uploading image…');
    const cover=blackTemplate?await renderTemplatePng(editor,image,segmentPeaks,0,backgroundFile):image;
    if(!cover)throw Error('Choose an image');
-   const coverFileId=await uploadPublishingFile(api,cover,'cover',signal,setNotice);
+   const coverFileId=await uploadPublishingFile(apiBase,cover,'cover',signal,setNotice);
    signal.throwIfAborted();
    const targets:PublishingPayload['targets']=[];
    if(youtubeSelected)for(const format of selectedYouTubeFormats)
@@ -341,7 +341,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
   }
   setNotice('Submitting to queue…');
   const submission=pending.current;
-  await publishingRequest<{id:string;state:string}>(api,'/jobs',signal,submission);
+  await publishingRequest<{id:string;state:string}>(apiBase,'/jobs',signal,submission);
   signal.throwIfAborted();
   reconcilePublishingRequestIds(userId,[submission.requestId]);
   setAccepted(true);setNotice('Accepted by the publishing queue. The server continues even if you close this page.');
@@ -369,30 +369,30 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
  const manageDestination=(platform:'YouTube'|'Instagram'|'TikTok')=>void act(async signal=>{
   if(platform==='YouTube'){
    if(currentStatus?.connected){
-    await publishingRequest(api,'/youtube/disconnect',signal,{});
+    await publishingRequest(apiBase,'/youtube/disconnect',signal,{});
     signal.throwIfAborted();setStatus(null);
    }else{
-    const result=await publishingRequest<{url:string}>(api,'/youtube/connect',signal,{});
-    signal.throwIfAborted();window.location.assign(publishingAuthorizationUrl(api,result.url));
+    const result=await publishingRequest<{url:string}>(apiBase,'/youtube/connect',signal,{});
+    signal.throwIfAborted();window.location.assign(publishingAuthorizationUrl(apiBase,result.url));
    }
   }else if(platform==='Instagram'){
    if(currentStatus?.instagram?.connected){
-    await publishingRequest(api,'/instagram/disconnect',signal,{});
+    await publishingRequest(apiBase,'/instagram/disconnect',signal,{});
     signal.throwIfAborted();setStatus(null);
    }else{
-    const result=await publishingRequest<{url:string}>(api,'/instagram/connect',signal,{});
-    signal.throwIfAborted();window.location.assign(publishingAuthorizationUrl(api,result.url));
+    const result=await publishingRequest<{url:string}>(apiBase,'/instagram/connect',signal,{});
+    signal.throwIfAborted();window.location.assign(publishingAuthorizationUrl(apiBase,result.url));
    }
   }else{
    if(currentStatus?.tiktok?.connected){
-    const result=await publishingRequest<{providerRevoked:boolean}>(api,'/tiktok/disconnect',signal,{});
+    const result=await publishingRequest<{providerRevoked:boolean}>(apiBase,'/tiktok/disconnect',signal,{});
     signal.throwIfAborted();setStatus(null);setConsentedScope(null);
     setSelectedPlatforms(current=>current.filter(item=>item!=='TikTok'));
     setNotice(result.providerRevoked?'TikTok disconnected.':
      'Disconnected locally. TikTok did not confirm revocation. Remove 1CE in TikTok connected apps as well.');
    }else{
-    const result=await publishingRequest<{url:string}>(api,'/tiktok/connect',signal,{});
-    signal.throwIfAborted();window.location.assign(publishingAuthorizationUrl(api,result.url));
+    const result=await publishingRequest<{url:string}>(apiBase,'/tiktok/connect',signal,{});
+    signal.throwIfAborted();window.location.assign(publishingAuthorizationUrl(apiBase,result.url));
    }
   }
  });
@@ -545,7 +545,7 @@ export default function MultiPlatformUploadV2({userId,active,initialAudio,initia
          {canRetryPublishingTarget(target)&&<button type="button"
           disabled={busy||(target.platform==='instagram'?!currentStatus?.instagram?.publishingEnabled:!currentStatus?.connected)}
           onClick={()=>void act(async signal=>{
-           await publishingRequest(api,'/targets/'+encodeURIComponent(target.id)+'/retry',signal,{});
+           await publishingRequest(apiBase,'/targets/'+encodeURIComponent(target.id)+'/retry',signal,{});
           })}>Retry destination</button>}
         </div>;
        })}

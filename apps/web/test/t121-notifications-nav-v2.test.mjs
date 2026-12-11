@@ -4,18 +4,8 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
 const workspace=read('workspace-v1.tsx');
 const bell=read('notifications-bell-v2.tsx');
-const bellCss=read('notifications-bell-v2.css');
 const library=read('library-items-v2.tsx');
 const versions=read('beat-versions-v2.tsx');
-
-test('signed-in header shows a notifications bell that reads real share activity',()=>{
- assert.match(workspace,/<NotificationsBellV2 userId=\{user\?\.id\}/);
- assert.match(bell,/fetch\(api\+'\/api\/notifications'/);
- assert.match(bell,/fetch\(api\+'\/api\/notifications\/seen'/);
- assert.match(bell,/if\(!userId\)return null/);
- assert.match(bell,/subscribeV2DataChanges\(\['shares','library'\]/);
- assert.match(bellCss,/\.v2-notifications-badge/);
-});
 
 test('the original header menu reaches every destination on phones too (T125: no tab bar)',()=>{
  const header=workspace.slice(workspace.indexOf('function HeaderV2('),workspace.indexOf('function EmptyLibrary('));

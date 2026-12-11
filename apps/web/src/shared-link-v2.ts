@@ -3,8 +3,8 @@
 // password link) is the only credential; the server enforces every rule.
 import {parseSharedPlayableProjectV2,type PlayableProjectV2} from './playable-manifest-v2';
 import {validShareTokenV2} from './shared-project-navigation-v2';
+import {apiBase,apiRequest,apiUrl} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
 const keyName=(token:string)=>'onece:share-key:'+token;
 const validKey=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -27,8 +27,8 @@ export function withShareKeyV2(url:string,token:string):string{
  return key?url+(url.includes('?')?'&':'?')+'k='+encodeURIComponent(key):url;
 }
 const base=(token:string)=>{
- if(!api||!validShareTokenV2(token))throw Error('Invalid share link');
- return api+'/api/public/shared/'+encodeURIComponent(token);
+ if(!apiBase||!validShareTokenV2(token))throw Error('Invalid share link');
+ return '/api/public/shared/'+encodeURIComponent(token);
 };
 const record=(value:unknown):Record<string,unknown>|null=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
 const failure=async(response:Response,fallback:string)=>{
@@ -50,15 +50,14 @@ export function parseSharedLinkV2(payload:unknown):SharedLinkV2{
 }
 
 export async function fetchSharedLinkV2(token:string,signal?:AbortSignal):Promise<SharedLinkV2>{
- const response=await fetch(withShareKeyV2(base(token),token),{credentials:'include',cache:'no-store',signal});
+ const response=await apiRequest(withShareKeyV2(base(token),token),{cache:'no-store',signal});
  if(response.status===401){saveShareKeyV2(token,null);throw new SharedLinkLockedErrorV2();}
  if(!response.ok)throw Error(response.status===404?'This shared project is no longer available.':'Unable to open this shared project');
  return parseSharedLinkV2(await response.json().catch(()=>null));
 }
 
 export async function unlockSharedLinkV2(token:string,password:string):Promise<void>{
- const response=await fetch(base(token)+'/unlock',{method:'POST',credentials:'include',cache:'no-store',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+ const response=await apiRequest(base(token)+'/unlock',{method:'POST',cache:'no-store',json:{password}});
  if(!response.ok)throw await failure(response,response.status===403?'Wrong password':'Unable to unlock this link');
  const payload=record(await response.json().catch(()=>null));
  saveShareKeyV2(token,validKey(payload?.key)?payload.key:null);
@@ -66,30 +65,29 @@ export async function unlockSharedLinkV2(token:string,password:string):Promise<v
 
 export function sharedMediaUrlV2(token:string,kind:'audio'|'cover',fileId:number):string{
  if(!Number.isSafeInteger(fileId)||fileId<1)throw Error('Invalid shared media');
- return withShareKeyV2(base(token)+'/'+kind+'/'+fileId,token);
+ return apiUrl(withShareKeyV2(base(token)+'/'+kind+'/'+fileId,token));
 }
 /** Waveform bars of a shared track (T144), same 84-bar JSON as the owner route. */
 export function sharedWaveformUrlV2(token:string,fileId:number):string{
  if(!Number.isSafeInteger(fileId)||fileId<1)throw Error('Invalid shared media');
- return withShareKeyV2(base(token)+'/waveform/'+fileId,token);
+ return apiUrl(withShareKeyV2(base(token)+'/waveform/'+fileId,token));
 }
 /** Server-checked download (per-track rule, rate limit, Activity event). */
 export function sharedDownloadUrlV2(token:string,beatId:string):string{
  if(!uuid.test(beatId))throw Error('Invalid track');
- return withShareKeyV2(base(token)+'/download/'+beatId,token);
+ return apiUrl(withShareKeyV2(base(token)+'/download/'+beatId,token));
 }
 
 export async function listSharedCommentsV2(token:string,beatId:string,signal?:AbortSignal):Promise<{enabled:boolean;comments:SharedCommentV2[]}>{
  if(!uuid.test(beatId))throw Error('Invalid track');
- const response=await fetch(withShareKeyV2(base(token)+'/comments/'+beatId,token),{credentials:'include',cache:'no-store',signal});
+ const response=await apiRequest(withShareKeyV2(base(token)+'/comments/'+beatId,token),{cache:'no-store',signal});
  if(!response.ok)throw await failure(response,'Unable to load comments');
  const payload=record(await response.json().catch(()=>null));
  return {enabled:payload?.enabled!==false,comments:parseCommentsV2(payload?.comments)};
 }
 export async function postSharedCommentV2(token:string,beatId:string,comment:{name:string;body:string;at:number}):Promise<SharedCommentV2>{
  if(!uuid.test(beatId))throw Error('Invalid track');
- const response=await fetch(withShareKeyV2(base(token)+'/comments/'+beatId,token),{method:'POST',credentials:'include',cache:'no-store',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify(comment)});
+ const response=await apiRequest(withShareKeyV2(base(token)+'/comments/'+beatId,token),{method:'POST',cache:'no-store',json:comment});
  if(!response.ok)throw await failure(response,'Unable to post the comment');
  const parsed=parseCommentsV2([record(await response.json().catch(()=>null))?.comment]);
  if(!parsed.length)throw Error('Unable to post the comment');
@@ -109,9 +107,8 @@ export function parseCommentsV2(value:unknown):SharedCommentV2[]{
 /** Reports how far a guest listened; one row per play session. Best effort. */
 export function reportSharedPlayV2(token:string,play:{beatId:string;playId:string;seconds:number;duration:number}){
  if(!uuid.test(play.beatId)||!uuid.test(play.playId)||!Number.isFinite(play.seconds)||!Number.isFinite(play.duration))return;
- void fetch(withShareKeyV2(base(token)+'/play',token),{method:'POST',credentials:'include',cache:'no-store',keepalive:true,
-  headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({...play,seconds:Math.max(0,Math.round(play.seconds)),duration:Math.max(0,Math.round(play.duration))})}).catch(()=>{});
+ void apiRequest(withShareKeyV2(base(token)+'/play',token),{method:'POST',cache:'no-store',keepalive:true,
+  json:{...play,seconds:Math.max(0,Math.round(play.seconds)),duration:Math.max(0,Math.round(play.duration))}}).catch(()=>{});
 }
 
 export const formatCommentTimeV2=(seconds:number)=>{

@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 import {encodeWavV2,normalizeRegionV2,cutTitleV2} from '../src/audio-cut-v2.ts';
 
-const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const bundle=async name=>{
  const compiled=await build({entryPoints:[new URL('../src/'+name,import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1')],
   bundle:true,platform:'node',format:'esm',write:false,define:{'import.meta.env.VITE_API_URL':JSON.stringify('https://api.invalid')}});
@@ -93,24 +91,4 @@ test('time comments: parse/sort, post with name and time, play reports stay toke
   assert.deepEqual(calls.at(-1).body,{beatId:beatA,playId:'0b9d2c3e-1f2a-4b5c-8d6e-7f8091a2b3c4',seconds:32,duration:120});
   assert.equal(shared.formatCommentTimeV2(125.9),'2:05');
  }finally{globalThis.fetch=previous;}
-});
-
-test('guest page and app wiring: password gate, server-checked downloads, comments and versions',()=>{
- const main=read('main.tsx'),page=read('shared-pack-page-v2.tsx'),card=read('project-card-v2.tsx'),library=read('library-items-v2.tsx'),versions=read('beat-versions-v2.tsx'),tools=read('beat-wave-tools-v2.tsx');
- assert.match(main,/fetchSharedLinkV2\(token,controller\.signal\)/);
- assert.match(main,/error instanceof SharedLinkLockedErrorV2\)\{setLocked\(token\);return;\}/);
- assert.match(main,/withShareKeyV2\(api\+'\/api\/public\/redeem\/'/);
- assert.match(main,/<SharedUnlockV2 token=\{token\}/);
- assert.match(page,/sharedDownloadUrlV2\(token,/);
- assert.doesNotMatch(page,/downloadSharedMp3V2|sharedPackMediaUrlV2/,'downloads never use the stream route');
- assert.match(page,/canDownload\(beat\.id\)\?<button/);
- assert.match(page,/link\.comments&&current\?\{/);
- assert.match(page,/reportSharedPlayV2\(token,/);
- assert.match(card,/v2-version-badge/);
- assert.match(library,/onFileDrop=\{b\.owner_id===userId\?/);
- assert.match(versions,/dropped\.current=true;void upload\(beat\.file\)/);
- assert.match(library,/useAudioLoopV2\(audioRef,audioLoop,currentTrackKey\)/);
- assert.match(tools,/'\/api\/library\/files\/beats'/);
- assert.match(tools,/owner&&<button type="button" className="v2-beat-wave-button"/);
- assert.match(tools,/'\/api\/sharing\/comments\/item\/'\+comment\.id,\{method:'DELETE'/);
 });

@@ -1,11 +1,11 @@
 // Shared public project read and authorized MP3 download. Share-link (token)
 // requests live in shared-link-v2.ts.
 import {parsePlayableProjectV2,type PlayableTrackV2,type PlayableProjectV2} from './playable-manifest-v2';
+import {apiBase,apiRequest} from './api-client-v2';
 export type {PlayableTrackV2,PlayableProjectV2} from './playable-manifest-v2';
-const api=import.meta.env.VITE_API_URL;
 export async function fetchPlayableProjectV2(ownerId:number,kind:'beat'|'pack',id:string,signal?:AbortSignal):Promise<PlayableProjectV2>{
- if(!api||!Number.isSafeInteger(ownerId)||ownerId<1||!['beat','pack'].includes(kind)||!/^[0-9a-f-]{36}$/i.test(id))throw Error('Invalid project');
- const response=await fetch(api+'/api/public/play/'+ownerId+'/'+kind+'/'+id,{credentials:'include',cache:'no-store',signal});
+ if(!apiBase||!Number.isSafeInteger(ownerId)||ownerId<1||!['beat','pack'].includes(kind)||!/^[0-9a-f-]{36}$/i.test(id))throw Error('Invalid project');
+ const response=await apiRequest('/api/public/play/'+ownerId+'/'+kind+'/'+id,{cache:'no-store',signal});
  const payload:unknown=await response.json().catch(()=>null);
  if(!response.ok){
   const failure=payload&&typeof payload==='object'&&!Array.isArray(payload)?payload as Record<string,unknown>:null;
@@ -25,10 +25,8 @@ export function safeMp3NameV2(title:string):string{
  return (cleaned||'beat')+'.mp3';
 }
 export async function downloadAuthorizedMp3V2(track:PlayableTrackV2,signal?:AbortSignal):Promise<void>{
- if(!api||!Number.isSafeInteger(track.owner_id)||!Number.isSafeInteger(track.audio_file_id))throw Error('Invalid audio file');
- const response=await fetch(api+'/api/public/audio/'+track.owner_id+'/'+track.audio_file_id,{
-  credentials:'include',cache:'no-store',signal
- });
+ if(!apiBase||!Number.isSafeInteger(track.owner_id)||!Number.isSafeInteger(track.audio_file_id))throw Error('Invalid audio file');
+ const response=await apiRequest('/api/public/audio/'+track.owner_id+'/'+track.audio_file_id,{cache:'no-store',signal});
  if(!response.ok)throw Error(response.status===404?'This audio is not available for download':'Unable to download MP3');
  const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
  if(!['audio/mpeg','audio/mp3','audio/x-mpeg','audio/mpeg3','audio/x-mp3'].includes(mime)){

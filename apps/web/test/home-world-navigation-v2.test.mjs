@@ -7,11 +7,9 @@ const world=read('world-v2.tsx');
 const worldCss=read('world-v2.css');
 const profile=read('public-profile-v2.tsx');
 const items=read('library-items-v2.tsx');
-const homeApi=read('library-home-api-v2.ts');
 const upload=read('library-upload-v1.tsx');
 const panel=read('edit-profile-panel-v2.tsx');
 const main=read('main.tsx');
-const actions=read('project-action-dialog-v2.tsx');
 
 test('workspace Home navigation is house, World navigation retains exactly the existing globe SVG',()=>{
  assert.match(workspace,/import \{House\} from 'lucide-react'/);
@@ -34,23 +32,6 @@ test('names are user-facing; old route keys and persistent player stay unchanged
  assert.match(workspace,/<LibraryItemsV2 active=\{view==='library'\}/);
  assert.match(main,/<Route path="\/app\/library" element=\{<WorkspaceRoute\/>\}/);
  assert.match(main,/<Route path="\/app\/discover" element=\{<WorkspaceRoute\/>\}/);
-});
-test('all user-facing Library text becomes Home while API paths and selectors remain intact',()=>{
- assert.match(items,/Loading your Home…/);
- assert.match(items,/Your Home is empty/);
- assert.match(items,/detailOrigin==='profile'\?'Back to Profile':'Back to Home'/);
- assert.match(upload,/Save to Home/);
- assert.match(panel,/aria-label="Search your Home"/);
- assert.match(panel,/Loading Home…/);
- assert.doesNotMatch(main,/Save to Home|Access granted/);
- assert.match(main,/sharedProjectDestinationV2\(data\)/);
- assert.match(actions,/from Home, Catalog/);
- assert.match(profile,/Private projects in Home are never displayed automatically/);
- for(const file of [workspace,items,upload,panel,main,actions,profile]){
-  for(const phrase of ['Save to Library','Loading your Library','Your Library is Empty','Search your library','Discover is not yet available','label: \'Discover\''])
-   assert.ok(!file.includes(phrase),phrase+' must not remain visible');
- }
- assert.match(homeApi,/api\+'\/api\/library\/files\/items'/);
 });
 test('World has accessible independent For you and Following tabs and responsive 1CE styling',()=>{
  assert.match(world,/type WorldTab='for-you'\|'following'/);

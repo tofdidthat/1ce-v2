@@ -1,6 +1,7 @@
 import React,{createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import ProjectCoverV2 from './project-cover-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 import './project-merge-drag-v2.css';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 
@@ -51,13 +52,8 @@ export function ProjectMergeDragProviderV2({viewerId,children}:{viewerId?:number
  useEffect(()=>{cancelTouch();setPair(null);setMessage(null);},[id,cancelTouch]);
  useEffect(()=>{const keydown=(event:KeyboardEvent)=>{if(event.key==='Escape'){cancelTouch();if(!busyRef.current)setPair(null);}};window.addEventListener('keydown',keydown);return()=>window.removeEventListener('keydown',keydown);},[cancelTouch]);
  const request=async(path:string,payload:unknown)=>{
-  const api=import.meta.env.VITE_API_URL;
-  if(!api)throw Error('API is not configured');
-  const response=await fetch(api+path,{method:'POST',credentials:'include',cache:'no-store',
-   headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Error(typeof data.error==='string'?data.error:'Unable to combine projects');
-  return data as {id?:string;added?:number;track_count?:number};
+  if(!apiBase)throw Error('API is not configured');
+  return apiFetch<{id?:string;added?:number;track_count?:number}>(path,{method:'POST',cache:'no-store',json:payload,error:'Unable to combine projects'});
  };
  const apply=async(plan:MergePlanV2,title?:string)=>{
   if(busyRef.current||!id)return;

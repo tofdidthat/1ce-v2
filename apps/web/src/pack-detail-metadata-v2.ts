@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import type {LibraryBeatV2,LibraryPackV2} from './project-read-v2';
+import {apiBase,apiFetch,apiUrl} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
 const audioKey=(track:Pick<LibraryBeatV2,'owner_id'|'audio_file_id'>)=>track.owner_id+':'+track.audio_file_id;
 const validDuration=(n:number)=>Number.isFinite(n)&&n>0;
 
 function readAudioDuration(track:Pick<LibraryBeatV2,'owner_id'|'audio_file_id'>,signal:AbortSignal):Promise<number|null>{
- if(!api)return Promise.resolve(null);
- return readMediaDurationV2(api+'/api/public/audio/'+track.owner_id+'/'+track.audio_file_id,signal,'use-credentials');
+ if(!apiBase)return Promise.resolve(null);
+ return readMediaDurationV2(apiUrl('/api/public/audio/'+track.owner_id+'/'+track.audio_file_id),signal,'use-credentials');
 }
 // Metadata only (never plays). T144: the share link page probes its token URLs.
 export function readMediaDurationV2(src:string,signal:AbortSignal,crossOrigin:string|null=null):Promise<number|null>{
@@ -83,10 +83,9 @@ export function usePackDetailMetadataV2(pack:LibraryPackV2|null,tracks:LibraryBe
 export function useProjectAuthorV2(ownerId?:number,viewerId?:number,viewerName?:string){
  const [author,setAuthor]=useState<{ownerId:number;viewerId?:number;name:string}|null>(null);
  useEffect(()=>{
-  if(!ownerId||ownerId===viewerId&&viewerName||!api)return;
+  if(!ownerId||ownerId===viewerId&&viewerName||!apiBase)return;
   const controller=new AbortController();
-  void fetch(api+'/api/public/profile/'+ownerId,{credentials:'include',cache:'no-store',signal:controller.signal})
-   .then(response=>{if(!response.ok)throw Error('Profile unavailable');return response.json();})
+  void apiFetch('/api/public/profile/'+ownerId,{cache:'no-store',signal:controller.signal})
    .then(data=>{
     const p=data?.profile;
     if(!controller.signal.aborted&&Number(p?.id)===ownerId){

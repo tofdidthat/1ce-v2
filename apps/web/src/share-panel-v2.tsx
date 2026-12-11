@@ -2,9 +2,9 @@ import React,{useEffect,useState} from 'react';
 import {Link2,Users,Activity,Download,Play,Eye,EyeOff,Copy,Check,Trash2,ChevronDown,LoaderCircle,Inbox} from 'lucide-react';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
 import {createProjectShareLinkV2} from './project-requests-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 import './share-panel-v2.css';
 
-const api=import.meta.env.VITE_API_URL;
 type TabV2='link'|'people'|'activity';
 type PermissionV2='listen'|'download'|'edit';
 type TrackV2={id:string;title:string;download:boolean};
@@ -16,12 +16,8 @@ type EventV2={id:string;event:string;beatTitle:string|null;viewer:{username:stri
 export type ShareProjectV2={kind:'beat'|'pack';id:string;title:string};
 
 async function request(path:string,method='GET',body?:unknown){
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+path,{method,credentials:'include',cache:'no-store',
-  ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(data.error||'Unable to update sharing');
- return data;
+ if(!apiBase)throw Error('API is not configured');
+ return apiFetch(path,{method,cache:'no-store',json:body,error:'Unable to update sharing'});
 }
 const permissionLabel=(value:PermissionV2)=>value==='edit'?'Can edit':value==='download'?'Can download':'Can listen';
 const personName=(person:PersonV2)=>person.username?'@'+person.username:person.name||'1CE user';

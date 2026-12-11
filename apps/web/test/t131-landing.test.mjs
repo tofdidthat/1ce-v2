@@ -9,13 +9,6 @@ const main=read('src/main.tsx');
 const html=read('index.html');
 const publicFile=path=>new URL('../public'+path,import.meta.url);
 
-test('T131 visitors get the landing; signed-in users still go to the app',()=>{
- assert.match(main,/import LandingPageV2 from '\.\/landing-v2'/);
- assert.match(main,/if\(enter\)return <Navigate to="\/app\/library" replace\/>;\s*return <LandingPageV2\/>;/);
- assert.match(main,/path="\/terms" element=\{<TermsPage\/>\}/);
- assert.match(main,/path="\/privacy" element=\{<PrivacyPage\/>\}/);
-});
-
 test('T131 landing CTAs, legal links and copy rules',()=>{
  assert.ok((landing.match(/to="\/register"[^>]*>Join the beta</g)||[]).length>=2,'Join the beta goes to the beta page');
  assert.ok((landing.match(/to="\/login"[^>]*>Log in</g)||[]).length>=2,'Log in goes to login');

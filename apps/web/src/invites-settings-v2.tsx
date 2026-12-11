@@ -1,11 +1,11 @@
 import React,{useEffect,useState} from 'react';
 import {ArrowLeft,Copy,Check,Ticket} from 'lucide-react';
+import {apiFetch} from './api-client-v2';
 import './invites-settings-v2.css';
 
 // Settings > Invites: the account's personal code. Whoever joins the beta with
 // it from /register gets in at once, up to the code's uses.
 type InvitesV2={code:string;maxUses:number;used:number;remaining:number;invited:Array<{name:string;joined:boolean;invitedAt:string|null}>};
-const api=import.meta.env.VITE_API_URL;
 
 export function inviteLinkV2(code:string,origin=window.location.origin){return origin.replace(/\/+$/,'')+'/register?invite='+encodeURIComponent(code);}
 export function formatInviteCodeV2(code:string){return code.length===8?code.slice(0,4)+'-'+code.slice(4):code;}
@@ -16,8 +16,8 @@ export default function InvitesSettingsV2({onBack}:{onBack:()=>void}){
  const [copied,setCopied]=useState<'code'|'link'|null>(null);
  useEffect(()=>{
   const controller=new AbortController();
-  fetch(api+'/api/invites/me',{credentials:'include',cache:'no-store',signal:controller.signal})
-   .then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||'Unable to load your invites.');setData(body as InvitesV2);})
+  apiFetch<InvitesV2>('/api/invites/me',{cache:'no-store',signal:controller.signal,error:'Unable to load your invites.'})
+   .then(body=>setData(body))
    .catch(caught=>{if(!controller.signal.aborted)setError(caught instanceof Error?caught.message:'Unable to load your invites.');});
   return()=>controller.abort();
  },[]);
