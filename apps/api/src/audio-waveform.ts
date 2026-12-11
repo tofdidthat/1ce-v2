@@ -5,6 +5,7 @@ import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {resolveAuthorizedMediaFile} from './project-media.js';
 import {resolveShareTokenV2} from './project-sharing.js';
 import {validWaveform} from './waveform-peaks.js';
+import {sendJson} from './http.js';
 
 type AudioJob={key:string;bytes:number;sha256:string|null;format:'mp3'|'wav'};
 let running=0;
@@ -23,10 +24,7 @@ function generate(job:AudioJob):Promise<number[]>{
   worker.once('error',()=>finish());worker.once('exit',()=>finish());
  });
 }
-const send=(res:ServerResponse,status:number,data:unknown)=>{
- res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',
-  ...(status===202||status===503?{'Retry-After':'3'}:{})});res.end(JSON.stringify(data));
-};
+const send=(res:ServerResponse,status:number,data:unknown)=>sendJson(res,status,data,{'Cache-Control':'private, no-store',...(status===202||status===503?{'Retry-After':'3'}:{})});
 // Always authorize persisted metadata with exactly the existing audio policy.
 export async function handleAudioWaveform(req:IncomingMessage,res:ServerResponse,pathname:string,db:QueryableV2,
  currentUser:(req:IncomingMessage)=>Promise<{id:number}|null>,

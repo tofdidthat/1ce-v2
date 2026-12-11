@@ -4,7 +4,8 @@ import {pipeline} from 'node:stream/promises';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {GetObjectCommand} from '@aws-sdk/client-s3';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
-import {publishingStorage,type PublishingStorage} from './publishing-storage.js';
+import type {PublishingStorage} from './publishing-storage.js';
+import {r2Storage} from './storage.js';
 
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex');
 const publicHeader={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
@@ -29,7 +30,7 @@ export function serveTikTokMedia(req:IncomingMessage,res:ServerResponse,url:URL,
  return serveRenderedMedia(req,res,url,db,'tiktok',options);
 }
 async function serveRenderedMedia(req:IncomingMessage,res:ServerResponse,url:URL,db:QueryableV2,
- provider:'instagram'|'tiktok',{storage=publishingStorage()}:MediaOptions):Promise<void>{
+ provider:'instagram'|'tiktok',{storage=r2Storage()}:MediaOptions):Promise<void>{
  const token=url.searchParams.get('token')||'';
  if(!['GET','HEAD'].includes(req.method||'')||[...url.searchParams.keys()].length!==1||
   !/^[A-Za-z0-9_-]{43}$/.test(token)){

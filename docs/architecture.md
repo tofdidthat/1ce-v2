@@ -21,6 +21,7 @@ This is the single current technical guide. It describes how the system works **
 | Sharing, portals, desktop upload | `shared-pack-page-v2.tsx`, `upload-portal-page-v2.tsx`, `desktop-upload-consent.tsx` |
 | Profiles, Settings, Trash, themes | `public-profile-v2.tsx`, `account-settings-v2.tsx`, `trash-settings-v2.tsx`, `theme-v2.ts` |
 | API entry, auth, sessions, OAuth | `apps/api/src/server.ts` (raw Node `http`, `pg`) |
+| Shared API helpers | `http.ts` (`sendJson`, `readBodyBytes`, `readJsonObject`), `storage.ts` (`r2Storage`, the one reused R2 client), `migrations.ts` |
 | Private library | `library-files.ts` (facade), `library-read-metadata.ts`, `library-streaming.ts`, `upload-security.ts`, `upload-leases.ts`, `library-organization.ts` |
 | Projects, media, sharing | `project-actions.ts`, `project-media.ts`, `audio-stream.ts`, `project-sharing.ts`, `upload-portal.ts` |
 | Profiles and social | `public-profiles.ts`, `profile-identity.ts`, `profile-follows.ts`, `profile-links.ts` |

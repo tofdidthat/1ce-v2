@@ -8,7 +8,8 @@ import {claimPublicationTarget,settlePublicationTarget} from './publication-queu
 import {beginYouTubeUpload,probeYouTubeUpload,sendYouTubeChunk} from './youtube-resumable.js';
 import {youtubeAccess,PublishingError} from './youtube-connection.js';
 import {publishingConfig,openPublishing,sealPublishing,type PublishingConfig} from './publishing-secrets.js';
-import {publishingStorage,downloadPublishingAsset,hashPublishingFile,type PublishingStorage} from './publishing-storage.js';
+import {r2Storage} from './storage.js';
+import {downloadPublishingAsset,hashPublishingFile,type PublishingStorage} from './publishing-storage.js';
 import {renderPublication,publicationRendererAvailable} from './publication-renderer.js';
 import {tiktokConfig} from './tiktok-connection.js';
 import {deliveryEndpoint} from './tiktok-draft-upload.js';
@@ -184,7 +185,7 @@ export async function runPublicationOnce(db:QueryableV2,{storage,config,http=fet
  return true;
 }
 export function startPublicationWorker(db:PublishingPool):()=>void{
- const config=publishingConfig(),instagram=instagramConfig(),tiktok=tiktokConfig(),storage=publishingStorage();
+ const config=publishingConfig(),instagram=instagramConfig(),tiktok=tiktokConfig(),storage=r2Storage();
  if(!config&&!instagram&&!tiktok&&!storage)return()=>{};
  const renderer=publicationRendererAvailable();
  let stopped=false,timer:ReturnType<typeof setTimeout>|null=null;
@@ -204,5 +205,5 @@ export function startPublicationWorker(db:PublishingPool):()=>void{
   }catch{console.error('publication worker temporarily unavailable');}
   if(!stopped){timer=setTimeout(()=>{void tick()},5000);timer.unref();}
  };
- void tick();return()=>{stopped=true;if(timer)clearTimeout(timer);storage?.s3.destroy();};
+ void tick();return()=>{stopped=true;if(timer)clearTimeout(timer);};
 }

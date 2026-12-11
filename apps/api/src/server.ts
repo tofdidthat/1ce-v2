@@ -12,6 +12,7 @@ import {handlePublishing} from './publishing-api.js';
 import {redactSensitiveLogText} from './safe-logs.js';
 import {startPublicationWorker} from './publication-worker.js';
 import {MIGRATIONS_DIR,runMigrations} from './migrations.js';
+import {sendJson as json,readBodyBytes} from './http.js';
 import {existsSync} from 'node:fs';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {passwordWorkLimiter,passwordWorkPolicy} from './login-admission.js';
@@ -34,7 +35,6 @@ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:process.en
 const origin=process.env.WEB_ORIGIN || 'http://localhost:5173';
 const cookieName='onece_v2_session';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
-const json=(res:ServerResponse,status:number,data:unknown,headers:Record<string,string>={})=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(JSON.stringify(data));};
 const parseCookies=(s:string|undefined):Record<string,string>=>Object.fromEntries((s||'').split(';').map(x=>x.trim().split('=').slice(0,2)).filter(x=>x.length===2));
 let activePasswordChecks=0;
 const MAX_PARALLEL_PASSWORD_CHECKS=8;
@@ -178,8 +178,8 @@ const server=createServer(async(req,res)=>{
    return redirect(res,origin+'/app?login_code='+encodeURIComponent(loginCode),{'Set-Cookie':googleStateCookie+'=; HttpOnly; Secure; SameSite=Lax; Path=/auth/google; Max-Age=0'});
   }
   if(pathname==='/auth/google/exchange'&&req.method==='POST'){
-   let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)return json(res,413,{error:'Request too large'});}
-   let data:{loginCode?:unknown;verifier?:unknown};try{data=JSON.parse(body) as {loginCode?:unknown;verifier?:unknown}}catch{return json(res,400,{error:'Invalid request'});}
+   const body=await readBodyBytes(req,8192);if(!body)return json(res,413,{error:'Request too large'});
+   let data:{loginCode?:unknown;verifier?:unknown};try{data=JSON.parse(body.toString('utf8')) as {loginCode?:unknown;verifier?:unknown}}catch{return json(res,400,{error:'Invalid request'});}
    if(!validCode(data.loginCode)||!validCode(data.verifier))return json(res,400,{error:'Invalid exchange'});
    const client=await pool.connect();
    try{
@@ -198,8 +198,8 @@ const server=createServer(async(req,res)=>{
   if(pathname==='/auth/me'&&req.method==='GET'){const user=await currentUser(req);return user?json(res,200,{user}):json(res,401,{error:'Not authenticated'});}
   if(pathname==='/auth/logout'&&req.method==='POST'){const token=parseCookies(req.headers.cookie)[cookieName];if(token)await pool.query('DELETE FROM account_sessions WHERE token_hash=$1',[hash(token)]);return json(res,200,{ok:true},{'Set-Cookie':cookie('',0)});}
   if(pathname==='/auth/login'&&req.method==='POST'){
-   let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)return json(res,413,{error:'Request too large'});}
-   let data:{email?:unknown;password?:unknown};try{data=JSON.parse(body) as {email?:unknown;password?:unknown}}catch{return json(res,400,{error:'Invalid request'})}
+   const body=await readBodyBytes(req,8192);if(!body)return json(res,413,{error:'Request too large'});
+   let data:{email?:unknown;password?:unknown};try{data=JSON.parse(body.toString('utf8')) as {email?:unknown;password?:unknown}}catch{return json(res,400,{error:'Invalid request'})}
    const email=String(data.email||'').trim().toLowerCase();const password=data.password;
    if(email.length>254||!email.includes('@')||typeof password!=='string'||password.length>1024||!password)return json(res,400,{error:'Invalid email or password'});
    const q=await pool.query('SELECT id,email,name,picture,password_hash,email_verified FROM account_users WHERE lower(email)=$1 LIMIT 1',[email]);

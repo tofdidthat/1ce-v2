@@ -1,12 +1,14 @@
 import {randomBytes,createHash} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
-import {S3Client,GetObjectCommand} from '@aws-sdk/client-s3';
+import {GetObjectCommand} from '@aws-sdk/client-s3';
 import {resolveAuthorizedMediaFile,resolvePlayableProject} from './project-media.js';
 import {streamAuthorizedAudio} from './audio-stream.js';
 import {readProfileLinksV2} from './profile-links.js';
 import {isR2ReadableBody} from './r2-body.js';
 import {downloadableTracksV2,recordShareOpenV2,resolveShareTokenV2,type ShareAccessV2} from './project-sharing.js';
+import {sendJson as send} from './http.js';
+import {r2Storage} from './storage.js';
 // 1CE v2 public profile catalog and public saves. Metadata only; R2 objects are never duplicated.
 // HTTP routing narrows the kind before calling the typed playback resolver.
 const isProjectKindV2=(value:string):value is ProjectKindV2=>value==='beat'||value==='pack';
@@ -15,7 +17,6 @@ type DatabasePoolV2=QueryableV2&{connect():Promise<DatabaseClientV2>};
 type AccountV2={id:number};
 type SessionLookupV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 type PublicMutationV2={status:number;data:unknown};
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ownerResult=(status:number,data:unknown):PublicMutationV2=>({status,data});
 // Serialize publication/save/share writes with move-to-Trash, restore and permanent purge.
@@ -71,9 +72,9 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   const owner=parts[3],fileId=parts[4];
   const file=await resolveAuthorizedMediaFile(pool,{ownerId:owner,viewerId:user?.id,fileId,kind:'audio'});
   if(!file){send(res,404,{error:'Audio not found'});return true;}
-  const cfg={account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME};
-  if(!cfg.account||!cfg.key||!cfg.secret||!cfg.bucket){send(res,503,{error:'Storage unavailable'});return true;}
-  const s3=new S3Client({region:'auto',endpoint:'https://'+cfg.account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:cfg.key,secretAccessKey:cfg.secret},forcePathStyle:true});
+  const cfg=r2Storage();
+  if(!cfg){send(res,503,{error:'Storage unavailable'});return true;}
+  const {s3}=cfg;
   await streamAuthorizedAudio(req,res,{file,s3,bucket:cfg.bucket});return true;
  }
  if(parts.length===6&&parts[2]==='play'&&/^\d+$/.test(parts[3])&&isProjectKindV2(parts[4])&&uuid.test(parts[5])&&req.method==='GET'){
@@ -86,9 +87,9 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   const owner=parts[3],fileId=parts[4];
   const file=await resolveAuthorizedMediaFile(pool,{ownerId:owner,viewerId:user?.id,fileId,kind:'cover'});
   if(!file){send(res,404,{error:'Cover not found'});return true;}
-  const cfg={account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME};
-  if(!cfg.account||!cfg.key||!cfg.secret||!cfg.bucket){send(res,503,{error:'Storage unavailable'});return true;}
-  const s3=new S3Client({region:'auto',endpoint:'https://'+cfg.account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:cfg.key,secretAccessKey:cfg.secret},forcePathStyle:true});
+  const cfg=r2Storage();
+  if(!cfg){send(res,503,{error:'Storage unavailable'});return true;}
+  const {s3}=cfg;
   const obj=await s3.send(new GetObjectCommand({Bucket:cfg.bucket,Key:file.object_key}));
   if(!isR2ReadableBody(obj.Body)){send(res,503,{error:'Storage unavailable'});return true;}
   res.writeHead(200,{'Content-Type':file.content_type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
@@ -120,9 +121,9 @@ export async function handlePublicProfiles(req:IncomingMessage,res:ServerRespons
   const fileId=parts[5];
   const file=await resolveAuthorizedMediaFile(pool,{ownerId:share.access.ownerId,viewerId:user?.id??null,fileId,kind,shareTokenHash:share.access.tokenHash});
   if(!file){send(res,404,{error:'Media not found'});return true;}
-  const cfg={account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME};
-  if(!cfg.account||!cfg.key||!cfg.secret||!cfg.bucket){send(res,503,{error:'Storage unavailable'});return true;}
-  const s3=new S3Client({region:'auto',endpoint:'https://'+cfg.account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:cfg.key,secretAccessKey:cfg.secret},forcePathStyle:true});
+  const cfg=r2Storage();
+  if(!cfg){send(res,503,{error:'Storage unavailable'});return true;}
+  const {s3}=cfg;
   if(kind==='audio'){await streamAuthorizedAudio(req,res,{file,s3,bucket:cfg.bucket});return true;}
   const obj=await s3.send(new GetObjectCommand({Bucket:cfg.bucket,Key:file.object_key}));
   if(!isR2ReadableBody(obj.Body)){send(res,503,{error:'Storage unavailable'});return true;}
