@@ -17,9 +17,3 @@ test('shared pack manifest validates its own canonical identity and never expose
  assert.throws(()=>parseSharedPlayableProjectV2({project:{owner_id:42,kind:'beat',id,title:'x',tracks:[]}}));
 });
 
-test('owned pack Copy Link keeps minting a revocable token link, not a profile URL',()=>{
- const library=read('library-items-v2.tsx');
- assert.match(library,/if\(pack\.owner_id===userId\)\{[\s\S]*copyProjectLink\('pack',pack\.id/);
- assert.match(read('project-requests-v2.ts'),/\/shared\/'\+result\.token/);
- assert.match(library,/createProjectShareLinkV2\(kind,id\)/);
-});

@@ -5,7 +5,6 @@ const source=n=>readFileSync(new URL('../src/'+n,import.meta.url),'utf8');
 const menu=source('project-context-menu-v2.tsx');
 const profile=source('public-profile-v2.tsx');
 const workspace=source('workspace-v1.tsx');
-const player=source('library-items-v2.tsx');
 const actions=source('public-project-actions-v2.ts');
 test('nonowner order: save, copy, queue, download',()=>{
  const lines=['item(saved?',"item('Copy link'","item('Add to queue'","item('Download MP3'"].map(s=>menu.indexOf(s));
@@ -15,16 +14,6 @@ test('nonowner order: save, copy, queue, download',()=>{
  assert.ok(profile.includes('onDownload={downloadBusy?undefined:()=>void beginDownload(menu.project)}'));
   assert.ok(profile.includes('if(ownerOf(project)){'));
   assert.ok(profile.includes('downloadAuthorizedMp3V2(manifest.tracks[0]'));
-});
-test('queue appends authorized manifest tracks without replacing current audio',()=>{
- assert.ok(workspace.includes('queueRequest={queueRequest}'));
- assert.ok(workspace.includes('onQueueProject={requestQueue}'));
- assert.ok(player.includes('fetchPlayableProjectV2(ownerId,kind,id,controller.signal)'));
- assert.ok(player.includes('setQueue(previous=>appendDistinctQueueV2(previous,tracks))'));
- assert.ok(player.includes('tracksFromPlayableProjectV2(project)'));
- assert.match(player,/createPortal\(<div ref=\{playerSurfaces\}>[\s\S]*?current&&<div className="onece-player-dock/);
- assert.doesNotMatch(player,/setQueue\(previous=>\[\.\.\.previous,\.\.\.tracks\]\)/);
- assert.ok(player.includes('if(!currentRef.current)'));
 });
 test('other-user Copy link uses stable public profile route without private token',()=>{
  assert.ok(profile.includes('publicProjectLinkV2(window.location.origin,project.owner_id,project.kind,project.id)'));

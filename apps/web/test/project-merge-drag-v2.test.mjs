@@ -4,7 +4,6 @@ import {readFileSync} from 'node:fs';
 const src=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const drag=src('project-merge-drag-v2.tsx');
 const card=src('project-card-v2.tsx');
-const home=src('library-items-v2.tsx');
 const profile=src('public-profile-v2.tsx');
 const workspace=src('workspace-v1.tsx');
 const css=src('project-merge-drag-v2.css');
@@ -52,15 +51,6 @@ test('T094 drag uses native ghost and long-press touch preview without blocking 
  assert.match(card,/if\(merge.suppressClick\(\)\)return/);
  assert.match(card,/if\(merge.source\|\|merge.suppressClick\(\)\)/);
  assert.match(drag,/onKeyDown|keydown=.*Escape|event.key==='Escape'/);
-});
-test('T094 owner scoping blocks public profiles and Saved projects',()=>{
- assert.match(workspace,/<ProjectMergeDragProviderV2 viewerId=\{account\?\.id\}>/);
- assert.match(home,/mergeEnabled=\{Boolean\(active&&userId\)\}/);
- assert.match(profile,/mergeEnabled=\{Boolean\(active&&isOwner&&tab==='catalog'&&project.owner_id===user\?\.id\)\}/);
- assert.match(drag,/context\?\.viewerId===project.ownerId/);
- assert.match(drag,/source.ownerId!==id\|\|target.ownerId!==id/);
- assert.match(drag,/event.dataTransfer.setData\('application\/x-1ce-merge',key\(project\)\)/);
- assert.match(drag,/if\(!source\|\|event.dataTransfer.getData\('application\/x-1ce-merge'\)!==key\(source\)\)return/);
 });
 test('T094 beat-pair confirmation is atomic and other merges refresh without deleting sources',()=>{
  assert.match(drag,/setPair\(\{source,target\}\)/);

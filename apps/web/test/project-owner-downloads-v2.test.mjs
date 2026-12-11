@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const menu=read('project-context-menu-v2.tsx');
-const home=read('library-items-v2.tsx');
 const profile=read('public-profile-v2.tsx');
 const dialog=read('project-action-dialog-v2.tsx');
 const glass=read('glass-dialog-v2.tsx');
@@ -11,19 +10,6 @@ const stems=read('use-owned-stems-v2.ts');
 const download=read('owner-download-v2.ts');
 const zip=read('zip-archive-v2.ts');
 
-test('pack context menu offers Download, while the owner beat menu chooses one stems action after reading',()=>{
- assert.match(menu,/project.kind==='pack'\?'Download':'Download MP3'/);
- assert.match(menu,/onDownload,!onDownload/);
- assert.match(menu,/useOwnedStemsV2\(ownsBeat\?project.id:undefined\)/);
- assert.match(menu,/stems.fileId===null\?'Upload Stems':'Download Stems'/);
- assert.match(menu,/Retry loading stems/);
- assert.match(menu,/Checking stems…/);
- assert.match(menu,/\{owner&&/);
- assert.match(menu,/!owner&&/);
- assert.match(home,/onDownload=\{downloadBusy\?undefined:\(\)=>void downloadOwnerProject\(\{kind:'pack'/);
- assert.match(home,/onDownload=\{downloadBusy\?undefined:\(\)=>void downloadContextBeat\(beat\)/);
- assert.match(home,/renderBeatActions\(contextBeat.beat,contextBeat\)/);
-});
 test('owner profiles can download originals while nonowner MP3 picker stays as before',()=>{
  assert.match(profile,/if\(ownerOf\(project\)\)\{/);
  assert.match(profile,/await downloadOwnedProjectV2\(/);

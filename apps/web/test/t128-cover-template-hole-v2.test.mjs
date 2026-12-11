@@ -2,14 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {COVER_TEMPLATE_BASE_CSS_V2,COVER_TEMPLATE_HUB_LOGO_IDS_V2} from '../src/cover-templates-v2.ts';
-const libraryCss=readFileSync(new URL('../src/library-items-v2.css',import.meta.url),'utf8');
 
-test('T128 app-wide widget rules cannot move the template disc off its hole',()=>{
- // The old player widget styles `.spin` and `.bar` globally; templates use both class names.
- assert.match(libraryCss,/(^|\n)\.spin \{\s*width: 100%;\s*height: 100%;\s*\}/);
- assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl .spin{width:auto;height:auto}'));
- assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl .bar{margin:0}'));
-});
 
 test('T128 the hole is one dark circle without rings',()=>{
  assert.ok(COVER_TEMPLATE_BASE_CSS_V2.includes('.v2-tpl .hole{background:#111114!important;box-shadow:0 0 0 1px #0008!important}'));

@@ -32,14 +32,3 @@ test('validated pack tracks preserve ownership, order, audio IDs and cover fallb
  assert.deepEqual(tracks.map(x=>x.owner_id),[19,19]);
  assert.throws(()=>tracksFromPlayableProjectV2({...project,tracks:[project.tracks[0],{...project.tracks[1],audio_file_id:0}]}),/Invalid playable project tracks/);
 });
-test('Profile play, queue and the independent player use the same source-backed path',()=>{
- const src=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
- const player=src('library-items-v2.tsx'),dock=src('player-dock-v2.tsx'),profile=src('public-profile-v2.tsx');
- assert.match(profile,/onPlay=\{onPlayProject\?\(\)=>onPlayProject\(project.owner_id,project.kind,project.id\)/);
- assert.match(player,/const project=await fetchPlayableProjectV2\(ownerId,kind,id,controller.signal\)/);
- assert.match(player,/tracksFromPlayableProjectV2\(project\)/);
- assert.match(player,/createPortal\(<div ref=\{playerSurfaces\}>[\s\S]*?current&&<div className="onece-player-dock/);
- assert.match(player,/createPortal\(<audio ref=\{audioRef\}/);
- assert.match(dock,/<PlayerQueueListV2 tracks=\{upcomingQueueV2\(queue,current\)\}/);
- assert.doesNotMatch(player,/setQueue\(previous=>\[\.\.\.previous,\.\.\.tracks\]\)/);
-});

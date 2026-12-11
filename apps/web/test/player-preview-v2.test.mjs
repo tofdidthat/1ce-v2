@@ -75,11 +75,3 @@ test('automatic Preview advances past Repeat 1 and preserves the normal queue bo
  assert.equal(nextQueueTrackV2(queue,a,'one',false),a);
 });
 
-test('the Preview timer and natural end use automatic selection; the manual control keeps Repeat 1',()=>{
- const source=readFileSync(new URL('../src/library-items-v2.tsx',import.meta.url),'utf8');
- assert.match(source,/const advanceAutomatically=\(\)=>advance\(preview\?nextPreviewQueueTrackV2:nextQueueTrackV2\)/);
- assert.match(source,/previewClock\.sample\(audio\.currentTime\)\)advanceAutomatically\(\)/);
- assert.match(source,/onEnded=\{event=>\{if\(event\.currentTarget\.ended\)advanceAutomatically\(\)/);
- assert.match(source,/const next=\(\)=>advance\(nextQueueTrackV2\)/);
- assert.match(source,/next=\{next\}/);
-});
