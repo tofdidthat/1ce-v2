@@ -4,19 +4,11 @@ import {readFileSync} from 'node:fs';
 const src=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const profile=src('public-profile-v2.tsx');
 const menu=src('project-context-menu-v2.tsx');
-const library=src('library-items-v2.tsx');
 const glyph=src('copy-link-icon-v2.tsx');
 const panel=src('edit-profile-panel-v2.tsx');
 const css=src('edit-profile-panel-v2.css');
 const social=src('profile-social-links-v2.tsx');
 
-test('Back uses exactly the same 20px ChevronLeft as opened pack; header layout unchanged',()=>{
- assert.match(library,/<ChevronLeft size=\{20\}\/>/);
- assert.match(profile,/className="library-settings onece-profile-nav-back"[^>]*><ChevronLeft size=\{20\}\/>/);
- assert.doesNotMatch(profile,/<ArrowLeft/);
- assert.match(profile,/className="onece-workspace-header onece-profile-navbar"/);
- assert.match(profile,/onClick=\{onBack\}/);
-});
 
 test('the new angled Link glyph is shared by right-click Copy link and the profile header',()=>{
  assert.match(glyph,/import \{Link\} from 'lucide-react'/);

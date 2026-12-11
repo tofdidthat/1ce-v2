@@ -7,7 +7,6 @@ const flags=read('project-flags-v2.tsx');
 const follows=read('use-profile-follows-v2.ts');
 const world=read('world-v2.tsx');
 const profile=read('public-profile-v2.tsx');
-const library=read('library-items-v2.tsx');
 const cache=read('project-cover-cache-v2.ts');
 
 test('verified Save/Publish flags stay ready during same-viewer focus and data revalidation',()=>{
@@ -44,14 +43,6 @@ test('Profile revalidation keeps verified target, tabs and Follow key stable',()
  assert.match(profile,/followStatus==='loading'\?<p className="onece-profile-status">Loading following…/);
 });
 
-test('Loading copy remains for first reads, errors stay visible and scopes are viewer-bound',()=>{
- assert.match(library,/flagsStatus==='loading'&&active/);
- assert.match(profile,/flagsStatus==='loading'/);
- assert.match(profile,/followStatus==='error'\?null/);
- assert.match(world,/status:'error'/);
- assert.match(profile,/requestKey=String\(user\?\.id\|\|'anonymous'\)\+':'\+targetId/);
- assert.match(follows,/followKey/);
-});
 
 test('Cover cache keeps authorized bytes memory-only and viewer-scoped for normal navigation',()=>{
  assert.match(cache,/ttlMs\?\?30\*60\*1000/);

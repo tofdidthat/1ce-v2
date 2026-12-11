@@ -249,6 +249,8 @@ jobs:
         run: node scripts/check-typescript-policy.mjs
       - name: Test web refresh and shared project contracts
         run: node --experimental-strip-types --test apps/web/test/*.test.mjs
+      - name: Test Library behavior in the DOM
+        run: pnpm --filter @1ce/web test:dom
       - name: Typecheck and build v2 frontend
         run: pnpm --filter @1ce/web build
       - name: Typecheck and build the admin site (admin.1ce.lol)

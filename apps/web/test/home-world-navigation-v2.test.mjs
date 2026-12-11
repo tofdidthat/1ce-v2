@@ -6,7 +6,6 @@ const workspace=read('workspace-v1.tsx');
 const world=read('world-v2.tsx');
 const worldCss=read('world-v2.css');
 const profile=read('public-profile-v2.tsx');
-const items=read('library-items-v2.tsx');
 const upload=read('library-upload-v1.tsx');
 const panel=read('edit-profile-panel-v2.tsx');
 const main=read('main.tsx');

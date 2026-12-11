@@ -73,11 +73,3 @@ test('MP3 trim refuses files it cannot read to the end',()=>{
  assert.throws(()=>trimAudioV2(new Uint8Array(1000),0,1),/Only MP3 or WAV/);
 });
 
-test('the waveform offers Trim, which replaces the original after a confirmation',()=>{
- const tools=src('beat-wave-tools-v2.tsx'),player=src('library-items-v2.tsx');
- assert.match(tools,/trimAudioV2\(bytes,region\.start,region\.end\)/);
- assert.match(tools,/'\/api\/library\/beats\/'\+beat\.id\+'\/trim'/);
- assert.match(tools,/Replace the original audio with only the selected part\?/);
- assert.match(tools,/onReplaced\(payload\.audioFileId\)/);
- assert.match(player,/onReplaced=\{audioFileId=>replaceTrackAudio\(current\.owner_id\?\?userId\?\?0,current\.id,audioFileId\)\}/);
-});

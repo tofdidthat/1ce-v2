@@ -16,15 +16,3 @@ test('removing and moving upcoming tracks keeps the current track in place',()=>
  assert.deepEqual(upcomingQueueV2(moveQueueTrackV2(queue,'1:d','1:b'),a),[d,b,c]);
 });
 
-test('queue popup rows can be removed and dragged, with our thin scrollbar',()=>{
- const dock=src('player-dock-v2.tsx'),list=src('player-queue-list-v2.tsx'),css=src('library-items-v2.css');
- assert.match(dock,/onRemove=\{key=>setQueue\(items=>removeQueueTrackV2\(items,key\)\)\}/);
- assert.match(dock,/onMove=\{\(from,to\)=>setQueue\(items=>moveQueueTrackV2\(items,from,to\)\)\}/);
- assert.match(list,/setPointerCapture\(event\.pointerId\)/);
- assert.match(list,/packTrackDragPositionV2\(drag\.boxes,drag\.from,event\.clientY-drag\.startY\)/);
- assert.match(list,/event\.key==='ArrowUp'\?index-1:event\.key==='ArrowDown'\?index\+1/);
- assert.match(list,/aria-label=\{'Remove '\+track\.title\+' from queue'\}/);
- for(const file of ['library-items-v2.tsx','shared-pack-page-v2.tsx'])assert.match(src(file),/ queue=\{queue\} setQueue=\{setQueue\} /);
- assert.match(css,/\.onece-queue-popup::-webkit-scrollbar-thumb \{ background: #ffffff26; border-radius: 99px; \}/);
- assert.match(css,/scrollbar-width: thin; scrollbar-color: #ffffff26 transparent;/);
-});

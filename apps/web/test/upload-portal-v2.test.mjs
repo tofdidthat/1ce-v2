@@ -130,15 +130,3 @@ test('sending stops when the link is off or the owner has no space; bad storage 
   signal:new AbortController().signal,onTrack:()=>{},fetcher:gone.fetcher}),error=>error instanceof portal.PortalGoneErrorV2);
 });
 
-test('the owner opens it from the folder; senders get a public page without referrer',()=>{
- assert.match(read('src/main.tsx'),/<Route path="\/send\/:token" element=\{<UploadPortalRoute\/>\}\/>/);
- const home=read('src/library-items-v2.tsx');
- assert.match(home,/className="v2-folder-receive"[^>]*>.*Receive files/);
- assert.match(home,/<FolderPortalDialogV2 folder=\{portalFolder\}/);
- assert.match(read('src/project-card-v2.tsx'),/Submitted by \{project\.submitted_by\}/);
- assert.match(read('src/notifications-bell-v2.tsx'),/event==='upload'\?'submitted'/);
- const vercel=JSON.parse(read('vercel.json'));
- const headers=vercel.headers.find(rule=>rule.source==='/send/(.*)')?.headers||[];
- assert.ok(headers.some(h=>h.key==='Referrer-Policy'&&h.value==='no-referrer'),'the link token never leaks as a referrer');
- assert.ok(headers.some(h=>h.key==='X-Robots-Tag'&&/noindex/.test(h.value)));
-});
