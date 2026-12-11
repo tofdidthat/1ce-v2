@@ -11,7 +11,6 @@ import {S3Client,GetObjectCommand} from '@aws-sdk/client-s3';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
 import {betaRequestNotificationsV2} from './beta-invites.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
-import {ensureT121Schema} from './t121-schema.js';
 import {resolveAuthorizedMediaFile} from './project-media.js';
 import {isR2ReadableBody} from './r2-body.js';
 
@@ -275,7 +274,6 @@ async function publicLinkRoute(req:IncomingMessage,res:ServerResponse,parts:stri
  // parts: api public shared :token action [:beatId]
  const token=parts[3],action=parts[4];
  if(!['unlock','download','play','comments'].includes(action))return false;
- await ensureT121Schema(pool);
  const viewer=await currentUser(req);
  if(action==='unlock'&&parts.length===5&&req.method==='POST'){
   const body=await readBody(req);
@@ -378,7 +376,6 @@ export async function handleProjectSharing(req:IncomingMessage,res:ServerRespons
  if(parts[0]!=='api')return false;
  if(parts[1]==='public'&&parts[2]==='shared'&&parts.length>=5)return publicLinkRoute(req,res,parts,pool,currentUser,storageFactory);
  if(!['sharing','notifications','activity'].includes(parts[1]))return false;
- await ensureT121Schema(pool);
  const user=await currentUser(req);
  if(!user){send(res,401,{error:'Not authenticated'});return true;}
  const owner=Number(user.id);

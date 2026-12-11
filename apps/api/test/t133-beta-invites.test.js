@@ -2,20 +2,8 @@
 // Google sign-in, revoke) runs on PostgreSQL in scripts/t133-beta-invites.mjs (CI).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {t133SchemaStatements} from '../dist/t133-schema.js';
 import {parseBetaRequestV2,betaAdminV2,approvalMessageV2,normalizeBetaEmailV2,adminOriginAllowedV2} from '../dist/beta-invites.js';
-import {inviteCodesSchemaStatements} from '../dist/invite-codes-schema.js';
 import {newInviteCodeV2,normalizeInviteCodeV2} from '../dist/invite-codes.js';
-
-test('migration 029 equals the schema module and every statement is idempotent',async()=>{
- const raw=await readFile(new URL('../../../history/database/029_t133_beta_invites.sql',import.meta.url),'utf8');
- const normalize=statement=>statement.replace(/\s+/g,' ').replace(/\s*([(),])\s*/g,'$1').trim();
- const fromFile=raw.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n')
-  .split(';').map(normalize).filter(statement=>statement&&!/^(BEGIN|COMMIT|SET LOCAL)/.test(statement));
- assert.deepEqual(t133SchemaStatements.map(normalize),fromFile);
- assert.ok(fromFile.every(statement=>/IF NOT EXISTS/.test(statement)));
-});
 
 test('the form is validated on the server',()=>{
  const ok=parseBetaRequestV2({name:'  Lia   Santos ',email:' LIA@Example.com ',instagram:'https://instagram.com/Lia.Beats/',about:'I make beats.'});
@@ -44,15 +32,6 @@ test('admin comes only from ADMIN_USER_IDS / ADMIN_EMAILS; empty means nobody',(
   if(saved.ids===undefined)delete process.env.ADMIN_USER_IDS;else process.env.ADMIN_USER_IDS=saved.ids;
   if(saved.emails===undefined)delete process.env.ADMIN_EMAILS;else process.env.ADMIN_EMAILS=saved.emails;
  }
-});
-
-test('migration 031 equals the invite codes schema module and is idempotent',async()=>{
- const raw=await readFile(new URL('../../../history/database/031_invite_codes.sql',import.meta.url),'utf8');
- const normalize=statement=>statement.replace(/\s+/g,' ').replace(/\s*([(),])\s*/g,'$1').trim();
- const fromFile=raw.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n')
-  .split(';').map(normalize).filter(statement=>statement&&!/^(BEGIN|COMMIT|SET LOCAL)/.test(statement));
- assert.deepEqual(inviteCodesSchemaStatements.map(normalize),fromFile);
- assert.ok(fromFile.every(statement=>/IF NOT EXISTS/.test(statement)));
 });
 
 test('invite codes are 8 easy-to-read characters and accept what people type',()=>{

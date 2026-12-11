@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {Readable} from 'node:stream';
-import {handleAudioWaveform,waveformSchema} from '../dist/audio-waveform.js';
+import {handleAudioWaveform} from '../dist/audio-waveform.js';
 import {decodeWaveform} from '../dist/waveform-decode.js';
 import {WaveformEnvelope,validWaveform} from '../dist/waveform-peaks.js';
 
@@ -84,10 +84,6 @@ test('concurrent requests cannot start a second decode, including a different fi
  assert.equal((await f.get()).status,202);
  release();assert.equal((await first).status,200);
  assert.equal(f.claims,1);
-});
-test('migration matches lazy additive schema and cascading file deletion',()=>{
- const sql=readFileSync(new URL('../../../history/database/015_audio_waveforms.sql',import.meta.url),'utf8');
- assert.equal(sql.slice(sql.indexOf('CREATE TABLE')).replace(/\r\n/g,'\n').trim().replace(/;$/,''),waveformSchema);
 });
 function wav(){
  const samples=44100,bytes=Buffer.alloc(44+samples*4);

@@ -1,8 +1,10 @@
 // Runs after existing S2 schema setup, exclusively on disposable CI PostgreSQL.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import pg from 'pg';
-import {handleAudioWaveform,waveformSchema} from '../dist/audio-waveform.js';
+import {handleAudioWaveform} from '../dist/audio-waveform.js';
+const waveformSchema=await readFile(new URL('../../../history/database/015_audio_waveforms.sql',import.meta.url),'utf8');
 const url=process.env.S2_TEST_DATABASE_URL?new URL(process.env.S2_TEST_DATABASE_URL):null;
 if(process.env.CI!=='true'||process.env.GITHUB_ACTIONS!=='true'||!url||
  !['postgres:','postgresql:'].includes(url.protocol)||!['127.0.0.1','localhost'].includes(url.hostname)||

@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {Readable} from 'node:stream';
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import pg from 'pg';
-import {ensurePublishingSchema} from '../dist/publishing-schema.js';
 import {enqueuePublication,listPublications,retryPublication} from '../dist/publishing-jobs.js';
 import {runPublicationOnce,recoverYouTubeClaims} from '../dist/publication-worker.js';
 import {claimPublicationTarget} from '../dist/publication-queue.js';
@@ -67,7 +66,11 @@ async function file(kind){
   VALUES($1,$2,$3,$4,$5,$6,'ready',$7) RETURNING id`,[owner,kind,key,'synthetic',kind==='audio'?'audio/mpeg':'image/png',bytes.length,hash(bytes)])).rows[0].id);
 }
 try{
- await ensurePublishingSchema(db);
+ // The publishing migrations, applied twice: every file is re-runnable.
+ for(let pass=0;pass<2;pass++)for(const name of ['016_publication_queue.sql','017_youtube_publishing.sql','018_instagram_connections.sql',
+  '019_instagram_reels.sql','020_instagram_meta_compliance.sql','021_instagram_data_deletion.sql','022_tiktok_connections.sql',
+  '023_tiktok_direct_post.sql','024_instagram_meta_retirement.sql','034_instagram_compliance_subjects_backfill.sql'])
+  await db.query(await readFile(new URL('../../../history/database/'+name,import.meta.url),'utf8'));
  await instagramReliabilitySmoke(db);
  await tikTokPublishingSmoke(db);
  owner=(await db.query('INSERT INTO account_users(email) VALUES($1) RETURNING id',[`publishing-${randomUUID()}@ci.invalid`])).rows[0].id;

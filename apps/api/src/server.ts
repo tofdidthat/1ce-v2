@@ -11,6 +11,8 @@ import {handleAudioWaveform} from './audio-waveform.js';
 import {handlePublishing} from './publishing-api.js';
 import {redactSensitiveLogText} from './safe-logs.js';
 import {startPublicationWorker} from './publication-worker.js';
+import {MIGRATIONS_DIR,runMigrations} from './migrations.js';
+import {existsSync} from 'node:fs';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {passwordWorkLimiter,passwordWorkPolicy} from './login-admission.js';
 import {handleProjectActions} from './project-actions.js';
@@ -18,12 +20,8 @@ import {handleTrash} from './trash.js';
 import { handlePublicProfiles } from './public-profiles.js';
 import {handleProjectSharing} from './project-sharing.js';
 import {handleLibraryOrganization} from './library-organization.js';
-import {ensureT121Schema} from './t121-schema.js';
-import {ensureT123Schema} from './t123-schema.js';
 import {handleUploadPortal} from './upload-portal.js';
-import {ensureT133Schema} from './t133-schema.js';
 import {handleBetaInvites,betaEmailAllowedV2,betaRevokedV2,adminOriginAllowedV2} from './beta-invites.js';
-import {ensureInviteCodesSchema} from './invite-codes-schema.js';
 import {handleInviteCodes} from './invite-codes.js';
 import {handleThemePreferences} from './theme-preferences.js';
 import { handleProfileFollows } from './profile-follows.js';
@@ -128,9 +126,6 @@ const server=createServer(async(req,res)=>{
   const desktopSessionHash=desktopSession&&/^[a-f0-9]{64}$/.test(desktopSession)?hash(desktopSession):undefined;
   if(await handleDesktopUploadAuth(req,res,pathname,pool,origin,desktopSessionHash))return;
 
-  // T121 tables back media authorization (collaborators, link on/off), so
-  // they must exist before any /api route runs; memoized after the first call.
-  if(pathname.startsWith('/api/')){await ensureT121Schema(pool);await ensureT123Schema(pool);await ensureT133Schema(pool);await ensureInviteCodesSchema(pool);}
   if(await handleBetaInvites(req,res,pathname,pool,currentUser,{webOrigin:origin}))return;
   if(await handleInviteCodes(req,res,pathname,pool,currentUser))return;
   if(await handleThemePreferences(req,res,pathname,pool,currentUser))return;
@@ -168,7 +163,6 @@ const server=createServer(async(req,res)=>{
     const transaction=await client.query('UPDATE account_google_login_attempts SET callback_used_at=now() WHERE state_hash=$1 AND callback_used_at IS NULL AND expires_at>now() RETURNING id',[hash(state)]);
     if(!transaction.rowCount){await client.query('ROLLBACK');return googleError(res);}
     await client.query('COMMIT');
-    await ensureT133Schema(pool);
     const profile=await requestGoogleUser(code,googleConfig());
     await client.query('BEGIN');
     const userId=await linkGoogleUser(client,profile);
@@ -235,7 +229,6 @@ const server=createServer(async(req,res)=>{
     return json(res,401,{error:'Invalid email or password'});
    }
    if(!user.email_verified)return json(res,403,{error:'Please verify your email before logging in'});
-   await ensureT133Schema(pool);
    if(await betaRevokedV2(pool,user.id))return json(res,403,{error:'This account does not have web beta access.'});
    const token=randomBytes(32).toString('hex');await pool.query("INSERT INTO account_sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",[user.id,hash(token)]);
    return json(res,200,{user:{id:user.id,email:user.email,name:user.name,picture:user.picture}},{'Set-Cookie':cookie(token,604800)});
@@ -246,6 +239,14 @@ const server=createServer(async(req,res)=>{
 // Importing the router in isolated tests must not bind a live port. Direct
 // "node src/server.js" / Railway starts exactly as before.
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ // T156: the schema is applied before the first request. A failed migration
+ // stops the start: serving on an unknown schema is worse than not serving.
+ // A deploy without the SQL folder keeps serving the existing schema, loudly.
+ if(process.env.DATABASE_URL&&!existsSync(MIGRATIONS_DIR))console.error('v2 api migrations folder missing; schema not checked');
+ else if(process.env.DATABASE_URL){
+  try{await runMigrations(pool);}
+  catch(error){console.error('v2 api migrations failed',redactSensitiveLogText(String((error as Error)?.message||'')));process.exit(1);}
+ }
  server.listen(Number(process.env.PORT||3001),()=>console.log('1CE v2 API listening'));
  if(process.env.DATABASE_URL){const stopPublishing=startPublicationWorker(pool);server.once('close',stopPublishing);}
 }

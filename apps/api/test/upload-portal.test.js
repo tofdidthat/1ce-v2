@@ -2,11 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {handleUploadPortal,portalClientIpV2,portalLimitsV2} from '../dist/upload-portal.js';
 import {handleProjectSharing} from '../dist/project-sharing.js';
-import {t123SchemaStatements} from '../dist/t123-schema.js';
 
 const OWNER=7,OTHER=11,MB=1024*1024,GIB=1024*MB;
 const FOLDER='f0f0f0f0-1111-4222-8333-444455556666';
@@ -171,15 +169,6 @@ const mp3=(name,size)=>({name,size});
 async function startSubmission(db,base,files,extra={}){
  return call(db,base+'/submissions',{method:'POST',body:{name:'Ana Lima',email:'ana@example.com',files,...extra},...extra.options});
 }
-
-test('migration 028 equals the schema module and every statement is idempotent',async()=>{
- const raw=await readFile(new URL('../../../history/database/028_t123_upload_portals.sql',import.meta.url),'utf8');
- const normalize=statement=>statement.replace(/\s+/g,' ').replace(/\s*([(),])\s*/g,'$1').trim();
- const fromFile=raw.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n')
-  .split(';').map(normalize).filter(statement=>statement&&!/^(BEGIN|COMMIT|SET LOCAL)/.test(statement));
- assert.deepEqual(t123SchemaStatements.map(normalize),fromFile);
- assert.ok(fromFile.every(statement=>/IF NOT EXISTS/.test(statement)));
-});
 
 test('only the folder owner manages the portal; off or reset links stop senders',async()=>{
  const db=portalDb({active:null});

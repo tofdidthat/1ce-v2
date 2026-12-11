@@ -13,21 +13,6 @@ const send=(res:FollowResponse,status:number,data:unknown):void=>{
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
  res.end(JSON.stringify(data));
 };
-let schemaPromise:Promise<void>|null=null;
-function ready(pool:QueryableV2):Promise<void>{
- if(!schemaPromise)schemaPromise=(async()=>{
-  await pool.query(`CREATE TABLE IF NOT EXISTS v2_profile_follows (
-   follower_id INTEGER NOT NULL REFERENCES account_users(id) ON DELETE CASCADE,
-   followed_id INTEGER NOT NULL REFERENCES account_users(id) ON DELETE CASCADE,
-   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-   PRIMARY KEY (follower_id,followed_id),
-   CONSTRAINT v2_profile_follows_no_self CHECK (follower_id<>followed_id)
-  )`);
-  await pool.query('CREATE INDEX IF NOT EXISTS v2_profile_follows_followed_idx ON v2_profile_follows(followed_id,created_at DESC)');
- })().catch(error=>{schemaPromise=null;throw error});
- return schemaPromise;
-}
-
 export async function handleProfileFollows<Request extends FollowRequest>(req:Request,res:FollowResponse,pathname:string,pool:QueryableV2,currentUser:GetViewer<Request>):Promise<boolean>{
  const match=/^\/api\/public\/follows\/(\d+)$/.exec(pathname);
  if(!match)return false;
@@ -41,7 +26,6 @@ export async function handleProfileFollows<Request extends FollowRequest>(req:Re
  if(req.method!=='GET'&&Number(viewer!.id)===targetId){
   send(res,400,{error:'You cannot follow yourself'});return true;
  }
- await ready(pool);
  const target=await pool.query('SELECT id FROM account_users WHERE id=$1',[targetId]);
  if(!target.rowCount){send(res,404,{error:'Profile not found'});return true;}
  if(req.method==='GET'){

@@ -19,7 +19,6 @@ import type {getSignedUrl} from '@aws-sdk/s3-request-presigner';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {accountStorageQuota} from './storage-plans.js';
-import {ensureT123Schema} from './t123-schema.js';
 import {initLibraryUploadV2,completeLibraryUploadV2,libraryStorageV2} from './library-files.js';
 
 type TxClientV2=QueryableV2&{release():void};
@@ -365,7 +364,6 @@ export async function handleUploadPortal(req:IncomingMessage,res:ServerResponse,
  const owner=parts[0]==='api'&&parts[1]==='library'&&parts[2]==='folders'&&uuid.test(parts[3]||'')&&parts[4]==='portal'&&(parts.length===5||(parts.length===6&&parts[5]==='links'));
  const visitor=parts[0]==='api'&&parts[1]==='public'&&parts[2]==='portal'&&parts.length>=4;
  if(!owner&&!visitor)return false;
- await ensureT123Schema(pool);
  if(owner)await ownerRoutes(req,res,parts,pool,currentUser);
  else await publicRoutes(req,res,parts,pool,deps);
  return true;

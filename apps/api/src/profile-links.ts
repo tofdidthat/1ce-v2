@@ -1,18 +1,5 @@
 // Account-owned social URLs stored in v2 PostgreSQL. No extra HTTP route or OAuth.
 import type {AccountIdV2,QueryableV2} from '../../../packages/shared/contracts.js';
-const readyByPool=new WeakMap<QueryableV2,Promise<unknown>>();
-export async function ensureProfileLinksV2(pool:QueryableV2):Promise<void>{
- let task=readyByPool.get(pool);
- if(!task){
-  task=pool.query(`CREATE TABLE IF NOT EXISTS v2_profile_links (
-   user_id INTEGER PRIMARY KEY REFERENCES account_users(id) ON DELETE CASCADE,
-   links JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(links)='array'),
-   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-  )`).catch(error=>{readyByPool.delete(pool);throw error});
-  readyByPool.set(pool,task);
- }
- await task;
-}
 const localIp=(host:string):boolean=>/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)||host.includes(':');
 export function normalizeProfileLinksV2(value:unknown):string[]|null{
  if(!Array.isArray(value)||value.length>6)return null;
@@ -34,7 +21,6 @@ export function normalizeProfileLinksV2(value:unknown):string[]|null{
  return cleaned;
 }
 export async function readProfileLinksV2(pool:QueryableV2,userId:AccountIdV2):Promise<unknown[]>{
- await ensureProfileLinksV2(pool);
  const result=await pool.query('SELECT links FROM v2_profile_links WHERE user_id=$1',[userId]);
  const value=result.rows[0]?.links;
  return Array.isArray(value)?value:[];

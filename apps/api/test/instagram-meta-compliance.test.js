@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {createHash,createHmac} from 'node:crypto';
 import {handleInstagramMetaCompliance,instagramMetaConfig,parseMetaSignedRequest} from '../dist/instagram-meta-compliance.js';
-import {ensurePublishingSchema} from '../dist/publishing-schema.js';
 import {deletionCodeHash,serveInstagramDataDeletionStatus} from '../dist/instagram-data-deletion.js';
 
 const secret='synthetic-meta-app-secret-for-tests';
@@ -156,17 +155,6 @@ test('unavailable configuration or database fails locally, and invalid signature
  const signed=signedRequest();
  assert.equal((await invoke(invalid,'deauthorize',config,(signed.startsWith('A')?'B':'A')+signed.slice(1))).status,400);
  assert.equal(invalid.calls.length,0);
-});
-
-test('publishing schema installs identity tombstones and the local archive',async()=>{
- const migrations=[],identityHash=createHash('sha256').update('instagram-meta-subject:17841405309211844').digest('hex');
- const db={async query(sql,args){migrations.push({sql,args});
-  return sql.startsWith('SELECT user_id,instagram_user_id FROM v2_instagram_connections')
-   ?{rowCount:1,rows:[{user_id:42,instagram_user_id:'17841405309211844'}]}:{rowCount:0,rows:[]};}};
- await ensurePublishingSchema(db);
- assert.ok(migrations.some(item=>item.sql.includes('CREATE TABLE IF NOT EXISTS v2_instagram_compliance_subjects')));
- assert.ok(migrations.some(item=>item.sql.includes('CREATE TABLE IF NOT EXISTS v2_instagram_legacy_deletion_status')));
- assert.ok(migrations.some(item=>item.sql.includes('INSERT INTO v2_instagram_compliance_subjects')&&item.args[1]===identityHash));
 });
 
 test('legacy receipt reads only the local hash and preserves pending, complete and unknown states',async()=>{

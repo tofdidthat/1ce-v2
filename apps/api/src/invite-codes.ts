@@ -5,7 +5,6 @@
 import {randomInt} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
-import {ensureInviteCodesSchema} from './invite-codes-schema.js';
 
 type CurrentUserV2=(req:IncomingMessage)=>Promise<{id:number|string}|null>;
 
@@ -21,7 +20,6 @@ export function normalizeInviteCodeV2(value:unknown):string|null{
 
 /** The account's code, created on first use. */
 export async function ensureInviteCodeV2(pool:QueryableV2,userId:number){
- await ensureInviteCodesSchema(pool);
  for(let attempt=0;attempt<5;attempt++){
   const existing=await pool.query('SELECT code,max_uses,used FROM v2_invite_codes WHERE user_id=$1',[userId]);
   if(existing.rows[0])return existing.rows[0] as {code:string;max_uses:number;used:number};
@@ -40,7 +38,6 @@ export type InviteRedeemV2={email:string;name:string;instagram:string|null;about
  * exist, has no uses left, or belongs to a revoked account.
  */
 export async function redeemInviteCodeV2(pool:QueryableV2,code:string,input:InviteRedeemV2):Promise<'approved'|'invalid'>{
- await ensureInviteCodesSchema(pool);
  // One statement: the UPDATE re-checks used<max_uses on the locked row, so
  // concurrent requests can never spend more uses than the code has.
  const done=await pool.query(`WITH inviter AS (
