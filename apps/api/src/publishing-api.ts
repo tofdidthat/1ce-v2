@@ -1,5 +1,7 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {sendJson,readBodyBytes} from './http.js';
+import {r2Storage} from './storage.js';
+import {wakePublicationWorker} from './publication-worker.js';
 import {publishingConfig,openPublishing,type PublishingConfig} from './publishing-secrets.js';
 import {beginYouTubeConnection,startYouTubeConnection,finishYouTubeConnection,disconnectYouTube,PublishingError} from './youtube-connection.js';
 import {publicationRendererAvailable} from './publication-renderer.js';
@@ -91,7 +93,7 @@ export async function handlePublishing(req:IncomingMessage,res:ServerResponse,pa
     connection=(await db.query('SELECT channel_title,refresh_cipher FROM v2_youtube_connections WHERE user_id=$1',[user.id])).rows[0];
     if(connection){try{openPublishing(String(connection.refresh_cipher),'youtube-refresh:'+user.id,config.encryptionSecret)}catch{connection=undefined;}}
    }
-   const storage=!!(process.env.R2_ACCOUNT_ID&&process.env.R2_ACCESS_KEY_ID&&process.env.R2_SECRET_ACCESS_KEY&&process.env.R2_BUCKET_NAME);
+   const storage=!!r2Storage();
    const instagramStatus=await instagramConnectionStatus(db,user.id,instagram);
    const tt=await tiktokConnectionStatus(db,user.id,tiktok);
    const reelsEnabled=instagramStatus.connected&&storage&&renderer()&&instagramReelsServerEnabled();
@@ -131,16 +133,16 @@ export async function handlePublishing(req:IncomingMessage,res:ServerResponse,pa
    await body(req);await disconnectYouTube(db,user.id,config,http);send(res,200,{ok:true});return true;
   }
   if(req.method==='POST'&&pathname==='/api/publishing/jobs'){
-   if(!(process.env.R2_ACCOUNT_ID&&process.env.R2_ACCESS_KEY_ID&&process.env.R2_SECRET_ACCESS_KEY&&process.env.R2_BUCKET_NAME))throw new PublishingError('publishing_storage_unavailable',503);
+   if(!r2Storage())throw new PublishingError('publishing_storage_unavailable',503);
    if(!renderer()){send(res,503,{error:'renderer_unavailable'});return true;}
    const value=await body(req),parsed=await enqueuePublication(db,user.id,value,tiktok??undefined);
-   send(res,202,parsed);return true;
+   wakePublicationWorker();send(res,202,parsed);return true;
   }
   const retry=/^\/api\/publishing\/targets\/([1-9]\d*)\/retry$/.exec(pathname);
   if(req.method==='POST'&&retry){
    await body(req);
    if(!await retryPublication(db,user.id,retry[1]))throw new PublishingError('target_not_retryable',409);
-   send(res,200,{ok:true});return true;
+   wakePublicationWorker();send(res,200,{ok:true});return true;
   }
   send(res,404,{error:'publishing_route_not_found'});
  }catch(error){

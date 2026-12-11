@@ -33,19 +33,23 @@ export async function recoverYouTubeClaims(db:QueryableV2):Promise<void>{
  ) UPDATE v2_publication_attempts a SET ended_at=clock_timestamp(),outcome=c.state,error_code='worker_restarted'
   FROM changed c WHERE a.target_id=c.id AND a.attempt=c.attempts AND a.claim_token=c.claim_token AND a.ended_at IS NULL`);
 }
-async function cleanupArtifacts(db:QueryableV2,storage:PublishingStorage):Promise<void>{
+// Expired render artifacts (kept 7 days) are cleaned once an hour, in batches.
+async function cleanupArtifacts(db:QueryableV2,storage:PublishingStorage):Promise<number>{
  const rows=(await db.query(`SELECT a.object_key,a.user_id FROM v2_publication_artifacts a WHERE a.expires_at<clock_timestamp()
   AND NOT EXISTS (SELECT 1 FROM v2_youtube_checkpoints c JOIN v2_publication_targets t ON t.id=c.target_id
    WHERE c.artifact_key=a.object_key AND t.state IN ('queued','retryable','running'))
   AND NOT EXISTS (SELECT 1 FROM v2_instagram_checkpoints c JOIN v2_publication_targets t ON t.id=c.target_id
    WHERE c.artifact_key=a.object_key AND t.state IN ('queued','retryable','running'))
-  ORDER BY a.expires_at LIMIT 5`)).rows;
+  ORDER BY a.expires_at LIMIT $1`,[CLEANUP_BATCH])).rows;
+ let deleted=0;
  for(const row of rows){
   const key=String(row.object_key);
   if(!key.startsWith('publishing/users/'+row.user_id+'/')||!/^publishing\/users\/\d+\/[0-9a-f-]+\/\d+\/[a-f0-9]{64}\.mp4$/.test(key))continue;
   await storage.s3.send(new DeleteObjectCommand({Bucket:storage.bucket,Key:key}));
   await db.query('DELETE FROM v2_publication_artifacts WHERE object_key=$1 AND expires_at<clock_timestamp()',[key]);
+  deleted++;
  }
+ return deleted;
 }
 export async function runPublicationOnce(db:QueryableV2,{storage,config,http=fetch,render=renderPublication}:WorkerOptions):Promise<boolean>{
  const target=await claimPublicationTarget(db,'youtube');if(!target)return false;
@@ -184,26 +188,46 @@ export async function runPublicationOnce(db:QueryableV2,{storage,config,http=fet
  }
  return true;
 }
+const BUSY_MS=5000,IDLE_MAX_MS=60000,CLEANUP_EVERY_MS=3600000,CLEANUP_BATCH=25,CLEANUP_MAX_BATCHES=20;
+/** Wait before the next tick: 5 s after work, then 10, 20, 40 and at most 60 s while idle. */
+export const publicationWorkerDelay=(idleTicks:number):number=>Math.min(IDLE_MAX_MS,BUSY_MS*2**Math.min(Math.max(idleTicks,0),4));
+let wakeWorker:(()=>void)|null=null;
+/** Runs the next tick now, so a new or retried publication does not wait out an idle backoff. */
+export function wakePublicationWorker():void{wakeWorker?.();}
 export function startPublicationWorker(db:PublishingPool):()=>void{
  const config=publishingConfig(),instagram=instagramConfig(),tiktok=tiktokConfig(),storage=r2Storage();
  if(!config&&!instagram&&!tiktok&&!storage)return()=>{};
  const renderer=publicationRendererAvailable();
- let stopped=false,timer:ReturnType<typeof setTimeout>|null=null;
+ let stopped=false,running=false,woken=false,idleTicks=0,lastCleanup=0,timer:ReturnType<typeof setTimeout>|null=null;
+ const schedule=(ms:number)=>{
+  if(stopped)return;
+  if(timer)clearTimeout(timer);
+  timer=setTimeout(()=>{void tick()},ms);timer.unref();
+ };
  const tick=async()=>{
+  timer=null;running=true;woken=false;let busy=false;
   try{
    // Compliance cleanup runs with publishing disabled and without FFmpeg.
-   await processInstagramDataDeletionOnce(db,storage);
+   busy=await processInstagramDataDeletionOnce(db,storage);
    if(tiktok)await recoverTikTokClaims(db);
    if(storage){
    if(config)await recoverYouTubeClaims(db);
    if(instagram&&instagramReelsServerEnabled())await quarantineExpiredInstagramClaims(db);
-   try{await cleanupArtifacts(db,storage)}catch{console.error('publication artifact cleanup temporarily unavailable');}
-   if(renderer&&config)await runPublicationOnce(db,{config,storage});
-   if(renderer&&tiktok&&deliveryEndpoint())await runTikTokOnce(db,{config:tiktok,storage});
-   if(renderer&&instagram&&instagramReelsServerEnabled())await runInstagramReelOnce(db,{config:instagram,storage});
+   if(Date.now()-lastCleanup>=CLEANUP_EVERY_MS){
+    lastCleanup=Date.now();
+    try{for(let i=0;i<CLEANUP_MAX_BATCHES&&await cleanupArtifacts(db,storage)===CLEANUP_BATCH;i++);}
+    catch{console.error('publication artifact cleanup temporarily unavailable');}
+   }
+   if(renderer&&config)busy=await runPublicationOnce(db,{config,storage})||busy;
+   if(renderer&&tiktok&&deliveryEndpoint())busy=await runTikTokOnce(db,{config:tiktok,storage})||busy;
+   if(renderer&&instagram&&instagramReelsServerEnabled())busy=await runInstagramReelOnce(db,{config:instagram,storage})||busy;
    }
   }catch{console.error('publication worker temporarily unavailable');}
-  if(!stopped){timer=setTimeout(()=>{void tick()},5000);timer.unref();}
+  running=false;
+  idleTicks=busy?0:idleTicks+1;
+  schedule(woken?0:publicationWorkerDelay(idleTicks));
  };
- void tick();return()=>{stopped=true;if(timer)clearTimeout(timer);};
+ wakeWorker=()=>{woken=true;idleTicks=0;if(!running)schedule(0);};
+ void tick();
+ return()=>{stopped=true;wakeWorker=null;if(timer)clearTimeout(timer);};
 }
