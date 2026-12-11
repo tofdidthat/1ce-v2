@@ -13,6 +13,8 @@ import {betaRequestNotificationsV2} from './beta-invites.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {resolveAuthorizedMediaFile} from './project-media.js';
 import {isR2ReadableBody} from './r2-body.js';
+import {sendJson as send,readJsonObject} from './http.js';
+import {r2Storage} from './storage.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
@@ -29,7 +31,6 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const shareToken=/^[A-Za-z0-9_-]{43}$/;
 const unlockKey=/^[A-Za-z0-9_-]{43}$/;
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex');
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const result=(status:number,data:unknown):ResultV2=>({status,data});
 const scrypt=promisify(scryptCallback) as (password:string,salt:Buffer,size:number,options:{N:number;r:number;p:number})=>Promise<Buffer>;
 export const defaultShareSettingsV2:ShareSettingsV2=Object.freeze({active:true,passwordHash:null,passwordVersion:0,downloads:'all',comments:true,notify:true});
@@ -117,12 +118,7 @@ export async function recordShareOpenV2(db:QueryableV2,access:ShareAccessV2,view
  await recordEvent(db,{ownerId:access.ownerId,kind:access.kind,projectId:access.projectId,viewerId,event:'open'});
 }
 
-async function readBody(req:IncomingMessage,limit=4096):Promise<Record<string,unknown>|null>{
- let raw='';
- for await(const chunk of req){raw+=chunk;if(raw.length>limit)return null;}
- if(!raw)return {};
- try{const parsed:unknown=JSON.parse(raw);return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:null;}catch{return null;}
-}
+const readBody=(req:IncomingMessage)=>readJsonObject(req,4096);
 async function ownerTx(pool:TxPoolV2,owner:number,work:(db:TxClientV2)=>Promise<ResultV2>):Promise<ResultV2>{
  const db=await pool.connect();
  try{
@@ -238,11 +234,6 @@ async function addCollaborator(pool:TxPoolV2,owner:number,kind:ProjectKindV2,id:
  });
 }
 
-function r2():{s3:S3Client;bucket:string}|null{
- const {R2_ACCOUNT_ID:account,R2_ACCESS_KEY_ID:key,R2_SECRET_ACCESS_KEY:secret,R2_BUCKET_NAME:bucket}=process.env;
- if(!account||!key||!secret||!bucket)return null;
- return {bucket,s3:new S3Client({region:'auto',endpoint:'https://'+account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:key,secretAccessKey:secret},forcePathStyle:true})};
-}
 const safeFileName=(title:string,extension:string)=>(title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120)||'beat')+'.'+extension;
 /** Streams an authorized original as an attachment. */
 async function sendAttachment(res:ServerResponse,storage:ReturnType<StorageFactoryV2>,file:{object_key:string;content_type:string;byte_size:number|string},title:string){
@@ -371,7 +362,7 @@ const decodeEvent=(row:Record<string,unknown>)=>({
  createdAt:row.created_at
 });
 
-export async function handleProjectSharing(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2,{storageFactory=r2}:{storageFactory?:StorageFactoryV2}={}):Promise<boolean>{
+export async function handleProjectSharing(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2,{storageFactory=r2Storage}:{storageFactory?:StorageFactoryV2}={}):Promise<boolean>{
  const parts=pathname.split('/').filter(Boolean);
  if(parts[0]!=='api')return false;
  if(parts[1]==='public'&&parts[2]==='shared'&&parts.length>=5)return publicLinkRoute(req,res,parts,pool,currentUser,storageFactory);

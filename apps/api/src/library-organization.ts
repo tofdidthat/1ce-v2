@@ -15,6 +15,7 @@ import {rateLimitExceeded} from './api-rate-limits.js';
 import {parseCoverStyleV2} from './cover-style.js';
 import {libraryStorageV2} from './library-files.js';
 import {processPendingTrashJobs} from './trash.js';
+import {sendJson as send,readJsonObject} from './http.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
@@ -24,7 +25,6 @@ type ResultV2={status:number;data:unknown};
 type TrimStorageV2={s3:Parameters<typeof processPendingTrashJobs>[1]['s3']|null;bucket:string};
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const result=(status:number,data:unknown):ResultV2=>({status,data});
 const isKind=(value:unknown):value is ProjectKindV2=>value==='beat'||value==='pack';
 const tableFor=(kind:ProjectKindV2)=>kind==='beat'?'library_beats':'library_packs';
@@ -32,12 +32,7 @@ const positiveInt=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger
 export const MAX_FOLDERS_V2=200;
 export const MAX_BEAT_VERSIONS_V2=50;
 
-async function readBody(req:IncomingMessage,limit=16384):Promise<Record<string,unknown>|null>{
- let raw='';
- for await(const chunk of req){raw+=chunk;if(raw.length>limit)return null;}
- if(!raw)return {};
- try{const parsed:unknown=JSON.parse(raw);return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:null;}catch{return null;}
-}
+const readBody=(req:IncomingMessage)=>readJsonObject(req,16384);
 async function ownerTx(pool:TxPoolV2,owner:number,work:(db:TxClientV2)=>Promise<ResultV2>):Promise<ResultV2>{
  const db=await pool.connect();
  try{

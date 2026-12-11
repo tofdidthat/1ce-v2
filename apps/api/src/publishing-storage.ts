@@ -1,16 +1,11 @@
 import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
-import {S3Client,GetObjectCommand} from '@aws-sdk/client-s3';
+import {GetObjectCommand} from '@aws-sdk/client-s3';
+import type {R2Storage} from './storage.js';
 import {isR2ReadableBody} from './r2-body.js';
 import {PublishingError} from './youtube-connection.js';
-export type PublishingStorage={s3:S3Client;bucket:string};
-export function publishingStorage():PublishingStorage|null{
- const {R2_ACCOUNT_ID:account,R2_ACCESS_KEY_ID:key,R2_SECRET_ACCESS_KEY:secret,R2_BUCKET_NAME:bucket}=process.env;
- if(!account||!key||!secret||!bucket)return null;
- return {bucket,s3:new S3Client({region:'auto',endpoint:'https://'+account+'.r2.cloudflarestorage.com',
-  credentials:{accessKeyId:key,secretAccessKey:secret},forcePathStyle:true})};
-}
+export type PublishingStorage=R2Storage;
 export async function downloadPublishingAsset(storage:PublishingStorage,key:string,path:string,bytes:number,sha:string|null,signal:AbortSignal):Promise<void>{
  if(!Number.isSafeInteger(bytes)||bytes<1||bytes>256*1024*1024)throw new PublishingError('asset_size_invalid',422);
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(180000)]);

@@ -4,6 +4,8 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {S3Client,PutObjectCommand,GetObjectCommand,DeleteObjectCommand} from '@aws-sdk/client-s3';
 import {normalizeProfileLinksV2,storeProfileLinksV2} from './profile-links.js';
+import {sendJson as send,readBodyBytes} from './http.js';
+import {r2Storage as storage} from './storage.js';
 
 type DatabaseClientV2=QueryableV2&{release():void};
 type DatabasePoolV2=QueryableV2&{connect():Promise<DatabaseClientV2>};
@@ -12,13 +14,6 @@ type SessionLookupV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 type AvatarStoreV2={bucket:string;s3:S3Client};
 type AvatarStorageFactoryV2=()=>AvatarStoreV2|null;
 const maxAvatarBytes=5*1024*1024;
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-const storageConfig=()=>({account:process.env.R2_ACCOUNT_ID,key:process.env.R2_ACCESS_KEY_ID,secret:process.env.R2_SECRET_ACCESS_KEY,bucket:process.env.R2_BUCKET_NAME});
-function storage(){
- const c=storageConfig();
- if(!c.account||!c.key||!c.secret||!c.bucket)return null;
- return {bucket:c.bucket,s3:new S3Client({region:'auto',endpoint:'https://'+c.account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:c.key,secretAccessKey:c.secret},forcePathStyle:true})};
-}
 export function normalizeUsername(value:unknown):string|null{
  if(typeof value!=='string')return null;
  const username=value.trim().replace(/^@/,'').toLowerCase();
@@ -37,13 +32,6 @@ function avatarType(key:string):string|null{
  if(key.endsWith('.png'))return 'image/png';
  if(key.endsWith('.webp'))return 'image/webp';
  return null;
-}
-async function readBytes(req:IncomingMessage,max:number):Promise<Buffer|null>{
- const declared=Number(req.headers['content-length']);
- if(Number.isFinite(declared)&&declared>max)return null;
- let size=0;const chunks:Buffer[]=[];
- for await(const chunk of req){size+=chunk.length;if(size>max)return null;chunks.push(chunk);}
- return Buffer.concat(chunks);
 }
 async function changeAvatar(pool:DatabasePoolV2,userId:number,newKey:string|null):Promise<{found:false}|{found:true;previous:string|null}>{
  const db=await pool.connect();
@@ -84,7 +72,7 @@ export async function handleProfileIdentity(req:IncomingMessage,res:ServerRespon
  if(pathname==='/auth/me'&&req.method==='PATCH'){
   const user=await currentUser(req);
   if(!user){send(res,401,{error:'Not authenticated'});return true;}
-  const bytes=await readBytes(req,8192);
+  const bytes=await readBodyBytes(req,8192);
   if(!bytes){send(res,413,{error:'Request too large'});return true;}
   let data:Record<string,unknown>|null;try{data=JSON.parse(bytes.toString('utf8')) as Record<string,unknown>|null;}catch{send(res,400,{error:'Invalid JSON'});return true;}
   const changeUsername=Object.hasOwn(data||{},'username');
@@ -124,7 +112,7 @@ export async function handleProfileIdentity(req:IncomingMessage,res:ServerRespon
    await removeOldAvatar(store.s3,store.bucket,changed.previous,user.id);
    send(res,200,{user:await currentUser(req)});return true;
   }
-  const bytes=await readBytes(req,maxAvatarBytes);
+  const bytes=await readBodyBytes(req,maxAvatarBytes);
   if(!bytes){send(res,413,{error:'Avatar must be smaller than 5 MB.'});return true;}
   const detected=detectAvatar(bytes);
   const declared=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();

@@ -16,6 +16,7 @@ import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {portalClientIpV2} from './upload-portal.js';
 import {normalizeInviteCodeV2,redeemInviteCodeV2,ensureInviteCodeV2,INVITE_CODE_DEFAULT_USES_V2} from './invite-codes.js';
+import {sendJson as send,readJsonObject} from './http.js';
 
 type AdminCandidateV2={id:number|string;email?:string|null};
 type CurrentUserV2=(req:IncomingMessage)=>Promise<AdminCandidateV2|null>;
@@ -38,12 +39,7 @@ export function adminOriginAllowedV2(requestOrigin:string|undefined,pathname:str
  return pathname==='/api/admin'||pathname.startsWith('/api/admin/');
 }
 
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
-async function readBody(req:IncomingMessage,limit=4096):Promise<Record<string,unknown>|null>{
- let body='';
- for await(const chunk of req){body+=chunk;if(body.length>limit)return null;}
- try{const value:unknown=JSON.parse(body||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;}catch{return null;}
-}
+const readBody=(req:IncomingMessage)=>readJsonObject(req,4096);
 const emailPattern=/^[^\s@<>()",;:]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 export function normalizeBetaEmailV2(value:unknown):string|null{
  const email=typeof value==='string'?value.trim().toLowerCase():'';

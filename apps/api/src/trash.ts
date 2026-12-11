@@ -3,6 +3,8 @@
 import {randomUUID} from 'node:crypto';
 import {S3Client,DeleteObjectCommand} from '@aws-sdk/client-s3';
 import type {IncomingMessage,ServerResponse} from 'node:http';
+import {readJsonObject} from './http.js';
+import {r2Storage} from './storage.js';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
 
 type TxClientV2=QueryableV2&{release():void};
@@ -26,16 +28,6 @@ async function tx<T>(pool:TxPoolV2,fn:(db:TxClientV2)=>Promise<T>):Promise<T>{
   return result;
  }catch(err){try{await db.query('ROLLBACK');}catch{}throw err;}
  finally{db.release();}
-}
-async function json(req:IncomingMessage):Promise<{confirmation?:unknown}|null>{
- let raw='';
- for await(const chunk of req){raw+=chunk;if(raw.length>1024)throw Error('Invalid confirmation');}
- try{return JSON.parse(raw) as {confirmation?:unknown}|null}catch{throw Error('Invalid confirmation')}
-}
-function storage():StorageV2|null{
- const {R2_ACCOUNT_ID:account,R2_ACCESS_KEY_ID:key,R2_SECRET_ACCESS_KEY:secret,R2_BUCKET_NAME:bucket}=process.env;
- if(!account||!key||!secret||!bucket)return null;
- return {bucket,s3:new S3Client({region:'auto',endpoint:'https://'+account+'.r2.cloudflarestorage.com',credentials:{accessKeyId:key,secretAccessKey:secret},forcePathStyle:true})};
 }
 
 // Must be called inside the existing project-actions transaction.
@@ -179,7 +171,7 @@ async function parseRestoreSelectionV2(req:IncomingMessage):Promise<RestoreItemV
  }catch{return null;}
 }
 
-export async function handleTrash(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2,{storageFactory=storage}:{storageFactory?:()=>StorageV2|null}={}):Promise<boolean>{
+export async function handleTrash(req:IncomingMessage,res:ServerResponse,pathname:string,pool:TxPoolV2,currentUser:CurrentUserV2,{storageFactory=r2Storage}:{storageFactory?:()=>StorageV2|null}={}):Promise<boolean>{
  if(!pathname.startsWith('/api/library/trash'))return false;
  if(!['GET','POST'].includes(req.method||'')){respond(res,405,{error:'Method not allowed'});return true;}
  const user=await currentUser(req);
@@ -241,16 +233,14 @@ export async function handleTrash(req:IncomingMessage,res:ServerResponse,pathnam
   }catch(err){if(err instanceof Error&&err.message==='RESTORE_SELECTION_CHANGED'){respond(res,409,{error:'The selection changed. Reload Trash and retry.'});return true;}throw err;}
  }
  if(req.method==='POST'&&parts.length===4&&parts[3]==='empty'){
-  let data;
-  try{data=await json(req)}catch{respond(res,400,{error:'Invalid confirmation'});return true;}
+  const data=await readJsonObject(req,1024);
+  if(!data){respond(res,400,{error:'Invalid confirmation'});return true;}
   if(data?.confirmation!=='EMPTY TRASH'){respond(res,400,{error:'Type EMPTY TRASH to delete permanently'});return true;}
   const r2=storageFactory();
   if(!r2){respond(res,503,{error:'Storage unavailable. Trash was not emptied.'});return true;}
-  try{
-   const result=await tx(pool,db=>purgeTrashMetadata(db,owner));
-   const processed=await processPendingTrashJobs(pool,{owner,s3:r2.s3,bucket:r2.bucket});
-   respond(res,processed.pendingMedia?202:200,{...result,...processed,done:processed.pendingMedia===0});return true;
-  }finally{r2.s3.destroy?.();}
+  const result=await tx(pool,db=>purgeTrashMetadata(db,owner));
+  const processed=await processPendingTrashJobs(pool,{owner,s3:r2.s3,bucket:r2.bucket});
+  respond(res,processed.pendingMedia?202:200,{...result,...processed,done:processed.pendingMedia===0});return true;
  }
  respond(res,404,{error:'Not found'});return true;
 }

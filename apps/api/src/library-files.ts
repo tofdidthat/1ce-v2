@@ -11,6 +11,8 @@ import {handlePrivateLibraryMetadataRead} from './library-read-metadata.js';
 import {handlePrivateLibraryStream} from './library-streaming.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2,DbQueryResultV2,MediaKindV2} from '../../../packages/shared/contracts.js';
+import {sendJson as send,readJsonObject} from './http.js';
+import {r2Storage} from './storage.js';
 
 type AccountV2={id:number};
 type CurrentUserV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
@@ -57,28 +59,8 @@ const types:Record<MediaKindV2,Record<string,readonly string[]>>={
  cover:{'image/jpeg':['jpg','jpeg'],'image/png':['png'],'image/webp':['webp']},
  stems:{'application/zip':['zip'],'application/x-zip-compressed':['zip']}
 };
-const config=()=>({
- account:process.env.R2_ACCOUNT_ID,
- key:process.env.R2_ACCESS_KEY_ID,
- secret:process.env.R2_SECRET_ACCESS_KEY,
- bucket:process.env.R2_BUCKET_NAME
-});
-function client():S3Client|null{
- const c=config();
- if(!c.account||!c.key||!c.secret||!c.bucket) return null;
- return new S3Client({region:'auto',endpoint:'https://'+c.account+'.r2.cloudflarestorage.com',
- credentials:{accessKeyId:c.key,secretAccessKey:c.secret},forcePathStyle:true});
-}
 /** The private R2 bucket used for library media (null client when unconfigured). */
-export const libraryStorageV2=():StorageV2=>({s3:client(),bucket:config().bucket as string});
-const send=(res:ServerResponse,status:number,data:unknown):void=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-async function bodyJSON(req:IncomingMessage):Promise<Record<string,unknown>|null>{
- let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw new Error('Request too large');}
- try{
-  const value:unknown=JSON.parse(raw);
-  return value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
- }catch{throw new Error('Invalid JSON');}
-}
+export const libraryStorageV2=():StorageV2=>r2Storage()??{s3:null,bucket:process.env.R2_BUCKET_NAME as string};
 // Optional dependencies are for request-level regression tests; in production
 // the exact same private R2 client and presigner are used as before.
 export async function handleLibraryFiles(
@@ -98,7 +80,7 @@ export async function handleLibraryFiles(
  if(!s3){send(res,503,{error:'Storage is not configured'});return true;}
  const segments=pathname.split('/').filter(Boolean);
  if(req.method==='POST'&&segments.length===4&&segments[3]==='beats'){
-  let data:Record<string,unknown>|null;try{data=await bodyJSON(req)}catch{send(res,400,{error:'Invalid request'});return true;}
+  const data=await readJsonObject(req,8192);if(!data){send(res,400,{error:'Invalid request'});return true;}
   const title=typeof data?.title==='string'?data.title.trim():'';
   if(!title||title.length>180||typeof data?.audioFileId!=='number'||!Number.isSafeInteger(data.audioFileId)||data.audioFileId<1){send(res,400,{error:'Invalid beat'});return true;}
   if(desktop&&data.coverFileId!=null){send(res,403,{error:'Desktop uploads cannot attach a cover'});return true;}
@@ -137,7 +119,7 @@ export async function handleLibraryFiles(
   finally{db.release();}
  }
  if(req.method==='POST'&&segments.length===4&&segments[3]==='packs'){
-  let data:Record<string,unknown>|null;try{data=await bodyJSON(req)}catch{send(res,400,{error:'Invalid request'});return true;}
+  const data=await readJsonObject(req,8192);if(!data){send(res,400,{error:'Invalid request'});return true;}
   const title=typeof data?.title==='string'?data.title.trim():'';
   const beatIds=data?.beatIds;
   const newBeatIds=data?.newBeatIds||[];
@@ -176,7 +158,7 @@ export async function handleLibraryFiles(
  // Only metadata reads move; method/session/storage checks remain above.
  if(req.method==='GET'&&await handlePrivateLibraryMetadataRead(res,segments,pool,user.id,send))return true;
  if(req.method==='POST'&&segments.length===4&&segments[3]==='init'){
-  let data:Record<string,unknown>|null;try{data=await bodyJSON(req)}catch{send(res,400,{error:'Invalid request'});return true;}
+  const data=await readJsonObject(req,8192);if(!data){send(res,400,{error:'Invalid request'});return true;}
   const out=await initLibraryUploadV2({pool,s3,bucket:cfg.bucket,signUrl},user.id,data,{desktop});
   send(res,out.status,out.data);return true;
  }

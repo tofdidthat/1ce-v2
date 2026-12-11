@@ -6,6 +6,7 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {ProjectKindV2,QueryableV2} from '../../../packages/shared/contracts.js';
 import {moveProjectToTrash} from './trash.js';
 import {parseCoverStyleV2} from './cover-style.js';
+import {sendJson as send,readJsonObject} from './http.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
@@ -14,11 +15,6 @@ type CurrentUserV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 type ActionResultV2={status:number;data:unknown};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sha256=/^[a-f0-9]{64}$/;
-const send=(res:ServerResponse,status:number,payload:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(payload));};
-async function parseJson(req:IncomingMessage):Promise<Record<string,unknown>|null>{
- let raw='';for await(const part of req){raw+=part;if(raw.length>8192)throw Error('oversized');}
- try{return JSON.parse(raw) as Record<string,unknown>|null;}catch{throw Error('invalid');}
-}
 async function transaction(pool:TxPoolV2,owner:number,work:(db:TxClientV2)=>Promise<ActionResultV2>):Promise<ActionResultV2>{
  const c=await pool.connect();
  try{
@@ -224,8 +220,8 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
   if(req.headers['content-type']?.split(';')[0]!=='application/json'){
    send(res,415,{error:'Expected application/json'});return true;
   }
-  let body:Record<string,unknown>|null;
-  try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
+  const body=await readJsonObject(req,8192);
+  if(!body){send(res,400,{error:'Invalid JSON request'});return true;}
   const response=await attachStemsBinding(pool,owner,beatId,body);
   send(res,response.status,response.data);return true;
  }
@@ -236,8 +232,8 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
   if(req.headers['content-type']?.split(';')[0]!=='application/json'){
    send(res,415,{error:'Expected application/json'});return true;
   }
-  let body:Record<string,unknown>|null;
-  try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
+  const body=await readJsonObject(req,8192);
+  if(!body){send(res,400,{error:'Invalid JSON request'});return true;}
   const stemsFileId=body?.stemsFileId;
   if(typeof stemsFileId!=='number'||!Number.isSafeInteger(stemsFileId)||stemsFileId<1){
    send(res,400,{error:'Specify a valid stems file ID'});return true;
@@ -255,7 +251,8 @@ export async function handleProjectActions(req:IncomingMessage,res:ServerRespons
  }
  let body:Record<string,unknown>|null|undefined;
  if(req.method!=='DELETE'){
-  try{body=await parseJson(req);}catch{send(res,400,{error:'Invalid JSON request'});return true;}
+  body=await readJsonObject(req,8192);
+  if(!body){send(res,400,{error:'Invalid JSON request'});return true;}
  }
  // POST /api/library/projects/batch — owner-scoped, bounded, atomic.
  if(req.method==='POST'&&parts.length===4&&parts[3]==='batch'){

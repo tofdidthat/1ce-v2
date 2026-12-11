@@ -5,6 +5,7 @@
 import {randomInt} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
+import {sendJson as send} from './http.js';
 
 type CurrentUserV2=(req:IncomingMessage)=>Promise<{id:number|string}|null>;
 
@@ -58,7 +59,6 @@ export async function redeemInviteCodeV2(pool:QueryableV2,code:string,input:Invi
  return usable.rowCount?'approved':'invalid';
 }
 
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
 
 export async function handleInviteCodes(req:IncomingMessage,res:ServerResponse,pathname:string,pool:QueryableV2,currentUser:CurrentUserV2):Promise<boolean>{
  if(pathname!=='/api/invites/me')return false;

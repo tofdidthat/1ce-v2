@@ -20,6 +20,7 @@ import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {accountStorageQuota} from './storage-plans.js';
 import {initLibraryUploadV2,completeLibraryUploadV2,libraryStorageV2} from './library-files.js';
+import {sendJson as send,readJsonObject} from './http.js';
 
 type TxClientV2=QueryableV2&{release():void};
 type TxPoolV2=QueryableV2&{connect():Promise<TxClientV2>};
@@ -42,7 +43,6 @@ const secret=/^[A-Za-z0-9_-]{43}$/;
 const email=/^[^\s@<>()"',;:]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}$/;
 const audioTypes:Record<string,string>={mp3:'audio/mpeg',wav:'audio/wav'};
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex');
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const result=(status:number,data:Record<string,unknown>):ResultV2=>({status,data});
 const cleanText=(value:unknown,max:number)=>{
  if(typeof value!=='string')return '';
@@ -54,12 +54,7 @@ const gone={error:'This upload link is off or no longer exists.'};
 // Senders never learn whether the owner already had a file.
 const received=Object.freeze({ok:true,received:true});
 
-async function readBody(req:IncomingMessage,limit=16384):Promise<Record<string,unknown>|null>{
- let raw='';
- for await(const chunk of req){raw+=chunk;if(raw.length>limit)return null;}
- if(!raw)return {};
- try{const parsed:unknown=JSON.parse(raw);return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:null;}catch{return null;}
-}
+const readBody=(req:IncomingMessage)=>readJsonObject(req,16384);
 async function ownerTx(pool:TxPoolV2,owner:number,work:(db:TxClientV2)=>Promise<ResultV2>):Promise<ResultV2>{
  const db=await pool.connect();
  try{

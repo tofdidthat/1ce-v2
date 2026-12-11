@@ -2,29 +2,15 @@ import {createHash,randomBytes} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
+import {sendJson as send,readJsonObject} from './http.js';
 
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const randomToken=()=>randomBytes(32).toString('base64url');
 const validCode=(value:unknown):value is string=>
  typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const bearer=(req:IncomingMessage)=>/^Bearer ([A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization||'')?.[1];
-const send=(res:ServerResponse,status:number,data:unknown)=>{
- res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
- res.end(JSON.stringify(data));
-};
 
-async function readBody(req:IncomingMessage):Promise<Record<string,unknown>|null>{
- if(req.headers['content-type']?.split(';')[0]!=='application/json')return null;
- let body='';
- for await(const chunk of req){
-  body+=chunk;
-  if(body.length>2048)return null;
- }
- try{
-  const value:unknown=JSON.parse(body);
-  return value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
- }catch{return null;}
-}
+const readBody=(req:IncomingMessage)=>req.headers['content-type']?.split(';')[0]==='application/json'?readJsonObject(req,2048):Promise.resolve(null);
 
 export async function handleDesktopUploadAuth(
  req:IncomingMessage,res:ServerResponse,pathname:string,pool:QueryableV2,webOrigin:string,sessionHash?:string

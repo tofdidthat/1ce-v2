@@ -1,4 +1,5 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
+import {sendJson,readBodyBytes} from './http.js';
 import {publishingConfig,openPublishing,type PublishingConfig} from './publishing-secrets.js';
 import {beginYouTubeConnection,startYouTubeConnection,finishYouTubeConnection,disconnectYouTube,PublishingError} from './youtube-connection.js';
 import {publicationRendererAvailable} from './publication-renderer.js';
@@ -12,14 +13,11 @@ import {enqueuePublication,listPublications,retryPublication,type PublishingPool
 import {deliveryEndpoint,mediaPath} from './tiktok-draft-upload.js';
 import {tiktokConfig,tiktokCallbackPath,beginTikTokConnection,startTikTokConnection,
  finishTikTokConnection,tiktokConnectionStatus,disconnectTikTok,type TikTokConfig} from './tiktok-connection.js';
-const send=(res:ServerResponse,status:number,value:unknown,headers:Record<string,string>={})=>{
- res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',...headers});res.end(JSON.stringify(value));
-};
+const send=(res:ServerResponse,status:number,value:unknown,headers:Record<string,string>={})=>sendJson(res,status,value,{'Cache-Control':'private, no-store',...headers});
 async function body(req:IncomingMessage):Promise<unknown>{
- const chunks:Buffer[]=[];let bytes=0;
- for await(const part of req){const chunk=Buffer.isBuffer(part)?part:Buffer.from(part);bytes+=chunk.length;
-  if(bytes>16384)throw new PublishingError('request_too_large',413);chunks.push(chunk);}
- try{return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}')}catch{throw new PublishingError('invalid_json');}
+ const raw=await readBodyBytes(req,16384);
+ if(!raw)throw new PublishingError('request_too_large',413);
+ try{return JSON.parse(raw.toString('utf8')||'{}')}catch{throw new PublishingError('invalid_json');}
 }
 type Options={config?:PublishingConfig|null;instagram?:InstagramConfig|null;metaInstagram?:ReturnType<typeof instagramMetaConfig>;tiktok?:TikTokConfig|null;renderer?:()=>boolean;http?:typeof fetch};
 export async function handlePublishing(req:IncomingMessage,res:ServerResponse,pathname:string,db:PublishingPool,

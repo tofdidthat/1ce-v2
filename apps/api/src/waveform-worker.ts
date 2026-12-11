@@ -1,5 +1,6 @@
 import {parentPort,workerData} from 'node:worker_threads';
-import {S3Client,GetObjectCommand} from '@aws-sdk/client-s3';
+import {GetObjectCommand} from '@aws-sdk/client-s3';
+import {r2Storage} from './storage.js';
 import {isR2ReadableBody} from './r2-body.js';
 import {decodeWaveform} from './waveform-decode.js';
 
@@ -11,10 +12,9 @@ async function run():Promise<number[]>{
  if(typeof file.key!=='string'||typeof file.bytes!=='number'||
   !Number.isSafeInteger(file.bytes)||file.bytes<1||file.bytes>150*1024*1024||
   (file.sha256!==null&&(typeof file.sha256!=='string'||!/^[a-f0-9]{64}$/.test(file.sha256)))||!['mp3','wav'].includes(String(file.format)))throw Error('Invalid job');
- const {R2_ACCOUNT_ID:account,R2_ACCESS_KEY_ID:key,R2_SECRET_ACCESS_KEY:secret,R2_BUCKET_NAME:bucket}=process.env;
- if(!account||!key||!secret||!bucket)throw Error('Storage unavailable');
- const s3=new S3Client({region:'auto',endpoint:'https://'+account+'.r2.cloudflarestorage.com',
-  credentials:{accessKeyId:key,secretAccessKey:secret},forcePathStyle:true});
+ const storage=r2Storage();
+ if(!storage)throw Error('Storage unavailable');
+ const {s3,bucket}=storage;
  const abort=AbortSignal.timeout(80000);
  const result=await s3.send(new GetObjectCommand({Bucket:bucket,Key:file.key}),{abortSignal:abort});
  if(!isR2ReadableBody(result.Body)){s3.destroy();throw Error('Invalid storage body');}

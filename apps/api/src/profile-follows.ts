@@ -1,5 +1,6 @@
 // 1CE v2: social follow relationships are PostgreSQL-only; no project/media grant.
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
+import {sendJson as send} from './http.js';
 
 type FollowRequest={method?:string};
 type FollowResponse={
@@ -9,10 +10,6 @@ type FollowResponse={
 type FollowViewer={id:number};
 type GetViewer<Request extends FollowRequest>=(request:Request)=>Promise<FollowViewer|null>;
 
-const send=(res:FollowResponse,status:number,data:unknown):void=>{
- res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
- res.end(JSON.stringify(data));
-};
 export async function handleProfileFollows<Request extends FollowRequest>(req:Request,res:FollowResponse,pathname:string,pool:QueryableV2,currentUser:GetViewer<Request>):Promise<boolean>{
  const match=/^\/api\/public\/follows\/(\d+)$/.exec(pathname);
  if(!match)return false;

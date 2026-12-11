@@ -2,6 +2,7 @@ import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {deletionCodeHash,scheduleInstagramDataDeletion} from './instagram-data-deletion.js';
+import {readBodyBytes} from './http.js';
 
 type CompliancePool=QueryableV2&{connect():Promise<QueryableV2&{release():void}>};
 type MetaAction='deauthorize'|'data-deletion';
@@ -51,10 +52,9 @@ export function parseMetaSignedRequest(value:string,appSecret:string):{userId:st
  return {userId};
 }
 async function signedRequestBody(req:IncomingMessage):Promise<string>{
- const parts:Buffer[]=[];let length=0;
- for await(const part of req){const chunk=Buffer.isBuffer(part)?part:Buffer.from(part);length+=chunk.length;
-  if(length>16384)throw Error('Meta callback body too large');parts.push(chunk);}
- const raw=Buffer.concat(parts).toString('utf8');
+ const bytes=await readBodyBytes(req,16384);
+ if(!bytes)throw Error('Meta callback body too large');
+ const raw=bytes.toString('utf8');
  if((req.headers['content-type']||'').split(';')[0].trim().toLowerCase()==='application/json'){
   let body:unknown;try{body=JSON.parse(raw)}catch{throw Error('Invalid Meta callback body');}
   const signed=body&&typeof body==='object'&&!Array.isArray(body)?(body as Record<string,unknown>).signed_request:null;

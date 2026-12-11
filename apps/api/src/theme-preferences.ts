@@ -4,6 +4,7 @@
 // call this module and keep the default look.
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
+import {sendJson as send,readJsonObject} from './http.js';
 type AccountV2={id:number};
 type SessionLookupV2=(req:IncomingMessage)=>Promise<AccountV2|null>;
 
@@ -20,14 +21,7 @@ export function normalizeThemeV2(value:unknown):ThemeIdV2|null{
  return Object.hasOwn(LEGACY_THEME_IDS_V2,value)?LEGACY_THEME_IDS_V2[value]:null;
 }
 
-const send=(res:ServerResponse,status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-async function readBody(req:IncomingMessage):Promise<Record<string,unknown>|null>{
- const declared=Number(req.headers['content-length']);
- if(Number.isFinite(declared)&&declared>2048)return null;
- let size=0;const chunks:Buffer[]=[];
- for await(const chunk of req){size+=chunk.length;if(size>2048)return null;chunks.push(Buffer.from(chunk));}
- try{const parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:null;}catch{return null;}
-}
+const readBody=(req:IncomingMessage)=>readJsonObject(req,2048);
 
 /** GET returns the saved theme; PATCH saves one of the approved ids. */
 export async function handleThemePreferences(req:IncomingMessage,res:ServerResponse,pathname:string,pool:QueryableV2,currentUser:SessionLookupV2):Promise<boolean>{
