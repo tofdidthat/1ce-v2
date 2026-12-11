@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
-import {THEME_IDS_V2,normalizeThemeV2,handleThemePreferences,resetThemeSchemaForTests} from '../dist/theme-preferences.js';
+import {THEME_IDS_V2,normalizeThemeV2,handleThemePreferences} from '../dist/theme-preferences.js';
 
 function request(method,body=null){
  const text=body===null?'':JSON.stringify(body);
@@ -21,7 +21,6 @@ function fakeBackend(){
  const state={theme:null};
  const pool={
   async query(sql,args=[]){
-   if(sql.includes('ADD COLUMN IF NOT EXISTS theme'))return {rowCount:0,rows:[]};
    if(sql.includes('SELECT theme FROM account_users'))return {rowCount:1,rows:[{theme:state.theme}]};
    if(sql.includes('UPDATE account_users SET theme=')){state.theme=args[0];return {rowCount:1,rows:[]};}
    throw Error('Unexpected query: '+sql);
@@ -54,7 +53,6 @@ test('the nine themes and their light versions are the only accepted ids',()=>{
 });
 
 test('GET returns Original for a new account and for a stored invalid value',async()=>{
- resetThemeSchemaForTests();
  const h=fakeBackend();
  await call(h,'GET','/api/theme');assert.equal(last.status,200);assert.equal(last.json().theme,'original');
  h.state.theme='legacy-purple';await call(h,'GET','/api/theme');assert.equal(last.json().theme,'original');
@@ -62,7 +60,6 @@ test('GET returns Original for a new account and for a stored invalid value',asy
 });
 
 test('PATCH saves an approved theme and rejects anything else',async()=>{
- resetThemeSchemaForTests();
  const h=fakeBackend();
  await call(h,'PATCH','/api/theme',{theme:'gold-light'});
  assert.equal(last.status,200);assert.equal(last.json().theme,'gold-light');assert.equal(h.state.theme,'gold-light');
@@ -78,7 +75,6 @@ test('PATCH saves an approved theme and rejects anything else',async()=>{
 });
 
 test('theme routes require a session and the exact path',async()=>{
- resetThemeSchemaForTests();
  const h=fakeBackend();
  const res=response();
  assert.equal(await handleThemePreferences(request('GET'),res,'/api/theme',h.pool,async()=>null),true);

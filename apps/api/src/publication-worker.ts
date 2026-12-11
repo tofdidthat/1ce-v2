@@ -10,7 +10,6 @@ import {youtubeAccess,PublishingError} from './youtube-connection.js';
 import {publishingConfig,openPublishing,sealPublishing,type PublishingConfig} from './publishing-secrets.js';
 import {publishingStorage,downloadPublishingAsset,hashPublishingFile,type PublishingStorage} from './publishing-storage.js';
 import {renderPublication,publicationRendererAvailable} from './publication-renderer.js';
-import {ensurePublishingSchema} from './publishing-schema.js';
 import {tiktokConfig} from './tiktok-connection.js';
 import {deliveryEndpoint} from './tiktok-draft-upload.js';
 import {runTikTokOnce,recoverTikTokClaims} from './tiktok-worker.js';
@@ -191,7 +190,6 @@ export function startPublicationWorker(db:PublishingPool):()=>void{
  let stopped=false,timer:ReturnType<typeof setTimeout>|null=null;
  const tick=async()=>{
   try{
-   await ensurePublishingSchema(db);
    // Compliance cleanup runs with publishing disabled and without FFmpeg.
    await processInstagramDataDeletionOnce(db,storage);
    if(tiktok)await recoverTikTokClaims(db);

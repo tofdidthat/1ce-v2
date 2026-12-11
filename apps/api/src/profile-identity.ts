@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {S3Client,PutObjectCommand,GetObjectCommand,DeleteObjectCommand} from '@aws-sdk/client-s3';
-import {ensureProfileLinksV2,normalizeProfileLinksV2,storeProfileLinksV2} from './profile-links.js';
+import {normalizeProfileLinksV2,storeProfileLinksV2} from './profile-links.js';
 
 type DatabaseClientV2=QueryableV2&{release():void};
 type DatabasePoolV2=QueryableV2&{connect():Promise<DatabaseClientV2>};
@@ -98,7 +98,6 @@ export async function handleProfileIdentity(req:IncomingMessage,res:ServerRespon
   if(changeLinks&&!links){send(res,400,{error:'Use up to 6 unique HTTPS profile links (maximum 500 characters each), without local addresses or credentials.'});return true;}
   // The existing endpoint owns profile mutations. If both fields are submitted,
   // keep username and social URLs atomic in the existing v2 database.
-  if(changeLinks)await ensureProfileLinksV2(pool);
   const transaction=changeUsername&&changeLinks;
   const db=transaction?await pool.connect():pool;
   try{

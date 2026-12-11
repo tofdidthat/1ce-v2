@@ -15,8 +15,6 @@ import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {QueryableV2} from '../../../packages/shared/contracts.js';
 import {rateLimitExceeded} from './api-rate-limits.js';
 import {portalClientIpV2} from './upload-portal.js';
-import {ensureT133Schema} from './t133-schema.js';
-import {ensureInviteCodesSchema} from './invite-codes-schema.js';
 import {normalizeInviteCodeV2,redeemInviteCodeV2,ensureInviteCodeV2,INVITE_CODE_DEFAULT_USES_V2} from './invite-codes.js';
 
 type AdminCandidateV2={id:number|string;email?:string|null};
@@ -117,7 +115,6 @@ export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,p
  if(parts[0]!=='api')return false;
  if(parts[1]==='public'&&parts[2]==='beta-requests'&&parts.length===3){
   if(req.method!=='POST'){send(res,405,{error:'Method not allowed'});return true;}
-  await ensureT133Schema(pool);
   await publicRequest(req,res,pool);return true;
  }
  if(parts[1]!=='admin')return false;
@@ -125,7 +122,6 @@ export async function handleBetaInvites(req:IncomingMessage,res:ServerResponse,p
  // Not signed in, or not the owner: the admin area does not exist.
  if(!betaAdminV2(user)){send(res,404,{error:'Not found'});return true;}
  const adminId=Number(user!.id);
- await ensureInviteCodesSchema(pool);
 
  if(parts.length===3&&parts[2]==='me'&&req.method==='GET'){send(res,200,{admin:true});return true;}
 
@@ -219,7 +215,6 @@ export async function betaRevokedV2(db:QueryableV2,userId:number):Promise<boolea
 /** Pending requests shown in the admin's bell (last 30 days). Empty for everyone else. */
 export async function betaRequestNotificationsV2(db:QueryableV2,user:AdminCandidateV2):Promise<Array<Record<string,unknown>>>{
  if(!betaAdminV2(user))return [];
- await ensureT133Schema(db);
  const rows=await db.query(`SELECT id,name,created_at FROM v2_beta_invites
   WHERE status='pending' AND created_at>now()-interval '30 days' ORDER BY created_at DESC LIMIT 20`);
  return rows.rows.map(row=>({id:'beta-'+String(row.id),event:'beta-request',kind:null,projectId:null,projectTitle:null,beatId:null,beatTitle:null,

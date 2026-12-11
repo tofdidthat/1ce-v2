@@ -4,7 +4,6 @@ import {beginYouTubeConnection,startYouTubeConnection,finishYouTubeConnection,di
 import {publicationRendererAvailable} from './publication-renderer.js';
 import {instagramConfig,instagramCallbackPath,beginInstagramConnection,startInstagramConnection,
  finishInstagramConnection,instagramConnectionStatus,disconnectInstagram,type InstagramConfig} from './instagram-connection.js';
-import {ensurePublishingSchema} from './publishing-schema.js';
 import {serveInstagramReelMedia,serveTikTokMedia} from './instagram-reel-media.js';
 import {instagramReelsServerEnabled} from './instagram-reels-worker.js';
 import {handleInstagramMetaCompliance,instagramMetaConfig} from './instagram-meta-compliance.js';
@@ -38,53 +37,45 @@ export async function handlePublishing(req:IncomingMessage,res:ServerResponse,pa
  if(!callback&&!start&&!instagramCallback&&!instagramStart&&!tiktokCallback&&!tiktokStart&&!metaCompliance&&!deletionStatus&&!pathname.startsWith('/api/publishing/'))return false;
  try{
   if(deletionStatus){
-   await ensurePublishingSchema(db);await serveInstagramDataDeletionStatus(req,res,url,db);return true;
+   await serveInstagramDataDeletionStatus(req,res,url,db);return true;
   }
   if(metaCompliance){
-   await ensurePublishingSchema(db);
    await handleInstagramMetaCompliance(req,res,url,db,metaInstagram);return true;
   }
   if(callback&&req.method==='GET'){
    const current=await currentUser(req);
-   await ensurePublishingSchema(db);await finishYouTubeConnection(req,res,url,db,config!,current?.id??null,http);return true;
+   await finishYouTubeConnection(req,res,url,db,config!,current?.id??null,http);return true;
   }
   if(instagramCallback&&req.method==='GET'){
    const current=await currentUser(req);
-   await ensurePublishingSchema(db);
    await finishInstagramConnection(req,res,url,db,instagram!,current?.id??null,http);return true;
   }
   if(tiktokCallback&&req.method==='GET'){
    const current=await currentUser(req);
-   await ensurePublishingSchema(db);
    await finishTikTokConnection(req,res,url,db,tiktok!,current?.id??null,http);return true;
   }
   if(pathname===mediaPath){
    if(!deliveryEndpoint()){send(res,404,{error:'not_found'});return true;}
-   await ensurePublishingSchema(db);
    await serveTikTokMedia(req,res,url,db);return true;
   }
   if(pathname==='/api/publishing/meta-media'){
    // Meta's video fetch cannot send a 1CE session cookie. It receives only
    // a short-lived hash-checked capability for one rendered output MP4.
    if(!instagram||!instagramReelsServerEnabled()){send(res,404,{error:'not_found'});return true;}
-   await ensurePublishingSchema(db);
    await serveInstagramReelMedia(req,res,url,db);return true;
   }
   const user=await currentUser(req);
   if(!user){send(res,401,{error:'not_authenticated'});return true;}
   if(start&&req.method==='GET'&&config){
-   await ensurePublishingSchema(db);
    const result=await startYouTubeConnection(db,user.id,url.searchParams.get('state')||'',config);
    // SameSite=Lax cookies are set on top-level navigation, never cross-site fetch.
    res.writeHead(302,{'Location':result.url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':result.cookie});res.end();return true;
   }
   if(instagramStart&&req.method==='GET'&&instagram){
-   await ensurePublishingSchema(db);
    const result=await startInstagramConnection(db,user.id,url.searchParams.get('state')||'',instagram);
    res.writeHead(302,{'Location':result.url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':result.cookie});res.end();return true;
   }
   if(tiktokStart&&req.method==='GET'&&tiktok){
-   await ensurePublishingSchema(db);
    const result=await startTikTokConnection(db,user.id,url.searchParams.get('state')||'',tiktok);
    res.writeHead(302,{'Location':result.url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':result.cookie});res.end();return true;
   }
@@ -97,7 +88,6 @@ export async function handlePublishing(req:IncomingMessage,res:ServerResponse,pa
 
   if(pathname==='/api/publishing/status'&&req.method==='GET'){
    if(!config&&!instagram&&!tiktok){send(res,200,{available:false,connected:false,jobs:[]});return true;}
-   await ensurePublishingSchema(db);
    let connection:Record<string,unknown>|undefined;
    if(config){
     connection=(await db.query('SELECT channel_title,refresh_cipher FROM v2_youtube_connections WHERE user_id=$1',[user.id])).rows[0];
@@ -114,25 +104,24 @@ export async function handlePublishing(req:IncomingMessage,res:ServerResponse,pa
   }
   if(req.method==='POST'&&pathname==='/api/publishing/instagram/connect'){
    if(!instagram)throw new PublishingError('instagram_not_configured',503);
-   await ensurePublishingSchema(db);await body(req);
+   await body(req);
    send(res,200,await beginInstagramConnection(db,user.id,instagram));return true;
   }
   if(req.method==='POST'&&pathname==='/api/publishing/instagram/disconnect'){
    if(!instagram)throw new PublishingError('instagram_not_configured',503);
-   await ensurePublishingSchema(db);await body(req);
+   await body(req);
    await disconnectInstagram(db,user.id);send(res,200,{ok:true});return true;
   }
   if(req.method==='POST'&&pathname==='/api/publishing/tiktok/connect'){
    if(!tiktok)throw new PublishingError('tiktok_not_configured',503);
-   await ensurePublishingSchema(db);await body(req);
+   await body(req);
    send(res,200,await beginTikTokConnection(db,user.id,tiktok));return true;
   }
   if(req.method==='POST'&&pathname==='/api/publishing/tiktok/disconnect'){
    if(!tiktok)throw new PublishingError('tiktok_not_configured',503);
-   await ensurePublishingSchema(db);await body(req);
+   await body(req);
    send(res,200,await disconnectTikTok(db,user.id,tiktok,http));return true;
   }
-  await ensurePublishingSchema(db);
   if(req.method==='POST'&&pathname==='/api/publishing/youtube/connect'){
    if(!config)throw new PublishingError('youtube_not_configured',503);
    await body(req);

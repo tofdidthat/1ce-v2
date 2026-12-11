@@ -10,7 +10,6 @@ import {handleProjectSharing,hashSharePasswordV2,verifySharePasswordV2} from '..
 import {handleLibraryOrganization} from '../dist/library-organization.js';
 import {resolveAuthorizedMediaFile} from '../dist/project-media.js';
 import {moveProjectToTrash,purgeTrashMetadata} from '../dist/trash.js';
-import {t121SchemaStatements,resetT121SchemaForTests} from '../dist/t121-schema.js';
 import {parseCoverStyleV2,COVER_CD_TEMPLATE_IDS_V2,COVER_PACK_TEMPLATE_IDS_V2,COVER_PALETTE_IDS_V2} from '../dist/cover-style.js';
 
 const OWNER=7,VISITOR=9,OTHER=11;
@@ -70,25 +69,6 @@ async function call(handler,db,path,{method='GET',viewer=null,body,search=''}={}
 const publicRoute=(db,path,options)=>call(handlePublicProfiles,db,path,options);
 const sharingRoute=(db,path,options)=>call(handleProjectSharing,db,path,options);
 const organizationRoute=(db,path,options)=>call(handleLibraryOrganization,db,path,options);
-
-test('schema module applies exactly the statements of migration 027',async()=>{
- const raw=await readFile(new URL('../../../history/database/027_t121_sharing_folders_versions.sql',import.meta.url),'utf8');
- const normalize=statement=>statement.replace(/\s+/g,' ').replace(/\s*([(),])\s*/g,'$1').trim();
- const fromFile=raw.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n')
-  .split(';').map(normalize).filter(statement=>statement&&!/^(BEGIN|COMMIT|SET LOCAL)/.test(statement));
- assert.deepEqual(t121SchemaStatements.map(normalize),fromFile);
- assert.ok(fromFile.every(statement=>/IF NOT EXISTS/.test(statement)),'every statement is idempotent');
-});
-
-test('schema ensure skips ALTER TABLE on hot tables once the column exists',async()=>{
- resetT121SchemaForTests();
- const db=fakeDb([(sql)=>sql.includes('information_schema.columns')?[{table_name:'library_beats',column_name:'cover_style'},{table_name:'library_packs',column_name:'cover_style'}]:undefined]);
- const {ensureT121Schema}=await import('../dist/t121-schema.js');
- await ensureT121Schema(db);
- assert.equal(db.calls.some(c=>c.sql.startsWith('ALTER TABLE')),false);
- assert.ok(db.calls.some(c=>c.sql.includes('CREATE TABLE IF NOT EXISTS v2_project_share_settings')));
- resetT121SchemaForTests();
-});
 
 test('server cover style vocabulary matches the web catalog and palette',async()=>{
  const catalog=await readFile(new URL('../../web/src/cover-templates-catalog-v2.ts',import.meta.url),'utf8');

@@ -6,20 +6,6 @@ import {resolveAuthorizedMediaFile} from './project-media.js';
 import {resolveShareTokenV2} from './project-sharing.js';
 import {validWaveform} from './waveform-peaks.js';
 
-export const waveformSchema=`CREATE TABLE IF NOT EXISTS v2_audio_waveforms (
- file_id BIGINT PRIMARY KEY REFERENCES library_files(id) ON DELETE CASCADE,
- version TEXT NOT NULL,
- bars JSONB,
- lease_token UUID,
- retry_after TIMESTAMPTZ NOT NULL DEFAULT now(),
- CHECK (bars IS NULL OR (jsonb_typeof(bars)='array' AND jsonb_array_length(bars)=84))
-)`;
-const initialized=new WeakMap<QueryableV2,Promise<unknown>>();
-function ready(db:QueryableV2){
- let promise=initialized.get(db);
- if(!promise){promise=db.query(waveformSchema).catch(error=>{initialized.delete(db);throw error});initialized.set(db,promise);}
- return promise;
-}
 type AudioJob={key:string;bytes:number;sha256:string|null;format:'mp3'|'wav'};
 let running=0;
 function generate(job:AudioJob):Promise<number[]>{
@@ -71,7 +57,6 @@ export async function handleAudioWaveform(req:IncomingMessage,res:ServerResponse
  // Legacy READY uploads can predate stored SHA metadata. Their immutable key
  // and byte count still version the envelope without rewriting original media.
  const version=createHash('sha256').update('envelope-1:'+sha256+':'+file.object_key+':'+bytes).digest('hex');
- await ready(db);
  const cached=await db.query('SELECT bars FROM v2_audio_waveforms WHERE file_id=$1 AND version=$2',[fileId,version]);
  if(validWaveform(cached.rows[0]?.bars)){send(res,200,{bars:cached.rows[0].bars});return true;}
  if(running>=1){send(res,202,{status:'pending'});return true;}
