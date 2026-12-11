@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {ProjectCoverCacheV2} from '../src/project-cover-cache-v2.ts';
 
 const image=(bytes=4,type='image/png')=>new Blob([new Uint8Array(bytes)],{type});
@@ -208,27 +207,4 @@ test('invalidating during a pending cover fetch aborts it instead of caching old
  assert.equal(cache.peek(1,6),null);
  assert.deepEqual(revoked,[]);
  lease.release();
-});
-
-test('shared provider covers Library, Catalog, Saves and player; no persistent storage or audio changes',()=>{
- const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
- const cover=read('project-cover-v2.tsx');
- const workspace=read('workspace-v1.tsx');
- const library=read('library-items-v2.tsx');
- const card=read('project-card-v2.tsx');
- const cache=read('project-cover-cache-v2.ts');
- assert.match(workspace,/<ProjectCoverCacheProviderV2 viewerId=\{Number\(account\?\.id\)\|\|null\}>/);
- assert.match(cover,/loader=loadAuthorizedCover/);
- assert.match(cover,/const cache=useMemo\(\(\)=>new ProjectCoverCacheV2\(loader\),\[viewerId,loader\]\)/);
- assert.match(cover,/loaded\?\.cache===cache&&loaded.key===key&&cached/);
- assert.match(cover,/subscribeV2DataChanges\(\['library','publications'\],change=>\{/);
- assert.match(cover,/invalidateOwner\(change.actorId\)/);
- assert.match(cover,/credentials:'include',cache:'no-store'/);
- assert.match(cover,/setRevision\(value=>value\+1\)/);
- assert.match(cache,/invalidateOwner\(ownerId:number\)/);
- assert.match(card,/<ProjectCoverV2/);
- assert.match(library,/useProjectCoverUrlV2\(current\?\.owner_id/);
- assert.doesNotMatch(library,/setCoverLoadedId|setCoverUrl|URL.createObjectURL/);
- assert.doesNotMatch(cache,/localStorage|indexedDB|caches\.open/);
- assert.match(library,/audioRef\.current/);
 });

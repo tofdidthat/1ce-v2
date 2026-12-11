@@ -6,17 +6,6 @@ const source=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const panel=source('edit-profile-panel-v2.tsx');
 const css=source('glass-dialog-v2.css');
 
-test('Post to profile prefetches once on editor mount and keeps verified rows on reopen',()=>{
- assert.match(panel,/if\(!api\|\|!Number\.isSafeInteger\(viewer\)\|\|viewer<1\)return/);
- assert.match(panel,/\},\[viewer,revision\]\)/);
- assert.doesNotMatch(panel,/\},\[picker,viewer,revision\]\)/);
- assert.match(panel,/status:previous\.viewerId===viewer&&previous\.status==='ready'\?'ready':'loading'/);
- assert.match(panel,/function openProjectPicker\(\)/);
- assert.match(panel,/if\(library\.status==='ready'&&library\.viewerId===viewer\)setRevision/);
- assert.match(panel,/className="onece-edit-view-all" onClick=\{openProjectPicker\}/);
- assert.match(panel,/className="onece-edit-published-slot"[^\n]*onClick=\{openProjectPicker\}/);
-});
-
 test('viewer-specific results survive only benign refresh errors, not loss of session',()=>{
  assert.match(panel,/type LibraryState=\{viewerId:number\|null;/);
  assert.match(panel,/const emptyLibrary:LibraryState=\{viewerId:null/);

@@ -1,7 +1,7 @@
 // Owner downloads use the existing verified R2 files; packs are assembled in-browser.
 // Original file IDs remain in the API/database, and no new media objects are created.
 import {safeZipSegmentV2,saveBlobV2,zipArchiveV2,type ZipEntryV2} from './zip-archive-v2';
-const api=import.meta.env.VITE_API_URL;
+import {apiBase,apiRequest} from './api-client-v2';
 type OwnedBeatFilesV2={id:string;title:string;audio_file_id:number;stems_file_id:number|null};
 export type OwnedProjectV2={kind:'beat'|'pack';id:string;title:string};
 function fileId(value:unknown):number|null{
@@ -19,8 +19,8 @@ function decodeBeat(value:unknown):OwnedBeatFilesV2{
  return {id:row.id,title:row.title,audio_file_id:audio,stems_file_id:stems};
 }
 async function apiJson(path:string,signal?:AbortSignal):Promise<Record<string,unknown>>{
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+path,{credentials:'include',cache:'no-store',signal});
+ if(!apiBase)throw Error('API is not configured');
+ const response=await apiRequest(path,{cache:'no-store',signal});
  const payload:unknown=await response.json().catch(()=>null);
  if(!response.ok)throw Error(response.status===404?'Project not found or not owned by you':'Unable to load original project files');
  if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('Invalid project response');
@@ -38,8 +38,8 @@ async function packBeats(id:string,signal?:AbortSignal):Promise<OwnedBeatFilesV2
  return payload.beats.map(decodeBeat);
 }
 async function media(id:number,kind:'audio'|'stems',signal?:AbortSignal):Promise<{blob:Blob;extension:string}>{
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+'/api/library/files/'+kind+'/'+id,{credentials:'include',cache:'no-store',signal});
+ if(!apiBase)throw Error('API is not configured');
+ const response=await apiRequest('/api/library/files/'+kind+'/'+id,{cache:'no-store',signal});
  if(!response.ok)throw Error(response.status===404?'The original '+kind+' file is unavailable':'Unable to download '+kind);
  const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
  const extension=kind==='stems'?'zip':mime==='audio/wav'||mime==='audio/x-wav'||mime==='audio/wave'?'wav':

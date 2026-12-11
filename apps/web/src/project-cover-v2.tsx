@@ -3,19 +3,17 @@ import {ProjectCoverCacheV2,type CoverLoaderV2} from './project-cover-cache-v2';
 import {subscribeV2DataChanges} from './data-refresh-v2';
 import CoverTemplateV2 from './cover-template-v2';
 import {coverTemplateKindForProjectV2,normalizeCoverStyleV2,resolveCoverColorV2,type CoverColorV2} from './cover-templates-v2';
+import {apiBase,apiRequest} from './api-client-v2';
 import './project-grid-tokens-v2.css';
 
-const api=import.meta.env.VITE_API_URL;
 type CoverContextValueV2={cache:ProjectCoverCacheV2;revision:number};
 const CoverContext=createContext<CoverContextValueV2|null>(null);
 
 // Always request authorization from the API; the browser keeps only a bounded
 // in-memory copy of the response for this viewer's current Workspace lifetime.
 async function loadAuthorizedCover(ownerId:number,fileId:number,signal:AbortSignal):Promise<Blob>{
- if(!api)throw Error('Cover API is not configured');
- const response=await fetch(api+'/api/public/cover/'+ownerId+'/'+fileId,{
-  credentials:'include',cache:'no-store',signal
- });
+ if(!apiBase)throw Error('Cover API is not configured');
+ const response=await apiRequest('/api/public/cover/'+ownerId+'/'+fileId,{cache:'no-store',signal});
  if(!response.ok)throw Error('Cover unavailable');
  return response.blob();
 }

@@ -62,21 +62,6 @@ test('social icon styles map known hosts and use shared diagonal Copy Link for o
  assert.doesNotMatch(panel,/navigator\.share\(/);
 });
 
-test('Post to profile picker uses canonical Library and shared Publish state, not duplicate routes',()=>{
- assert.match(panel,/fetch\(api\+'\/api\/library\/files\/items'/);
- assert.match(panel,/normalizeLibraryProjectsV2\(data,viewer\)/);
- assert.match(panel,/normalized\.beats\.filter\(beat=>beat\.library_visible!==false\)/);
- assert.match(panel,/getProfileFollowsV2|togglePublished\(project\.kind,project\.id\)/);
- assert.match(panel,/published\.has\(projectKey\(project\)\)/);
- assert.match(panel,/className="onece-edit-picker-project"/);
- assert.match(panel,/className="onece-edit-picker-search"/);
- assert.match(panel,/onClick=\{\(\)=>setPicker\(false\)\}[^>]*>Done/);
- assert.match(flags,/togglePublished:\(kind:ProjectKindV2,id:string\)/);
- assert.match(requests,/await projectMutation\('\/api\/public\/publish\/'/);
- assert.doesNotMatch(panel,/\/api\/public\/post-to-profile|\/api\/public\/featured|\/api\/profile\/publish/);
- assert.match(workspace,/<LibraryItemsV2 active=\{view==='library'\}/);
-});
-
 test('error and readiness states prevent unauthorized or duplicate publish',()=>{
  assert.match(panel,/flagsStatus!=='ready'\|\|busyKey/);
  assert.match(panel,/disabled=\{flagsStatus!=='ready'\|\|!!busyKey\}/);

@@ -1,9 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Upload,Check,LoaderCircle,History} from 'lucide-react';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
+import {apiBase,apiFetch,type ApiInit} from './api-client-v2';
 import './beat-versions-v2.css';
 
-const api=import.meta.env.VITE_API_URL;
 type VersionV2={version:number;audioFileId:number;createdAt:string;name:string|null;size:number|null;active:boolean};
 export type VersionBeatV2={id:string;title:string;version?:number|null;file?:File};
 // A dropped MP3/WAV becomes a new version only when it is a plain audio file.
@@ -22,43 +22,43 @@ export default function BeatVersionsV2({beat,onClose,onChanged}:{beat:VersionBea
  const [progress,setProgress]=useState('');
  const fileRef=useRef<HTMLInputElement|null>(null);
  const root='/api/library/beats/'+beat.id+'/versions';
- const read=async(response:Response)=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'Unable to load versions');return data;};
+ const read=(path:string,init:ApiInit={})=>apiFetch(path,{...init,error:'Unable to load versions'});
  const load=()=>{
-  if(!api){setError('API is not configured');setStatus('error');return;}
+  if(!apiBase){setError('API is not configured');setStatus('error');return;}
   setStatus('loading');setError('');
-  fetch(api+root,{credentials:'include',cache:'no-store'}).then(read)
+  read(root,{cache:'no-store'})
    .then(data=>{setVersions(Array.isArray(data.versions)?data.versions:[]);setStatus('ready');})
    .catch(caught=>{setError(caught instanceof Error?caught.message:'Unable to load versions');setStatus('error');});
  };
  useEffect(load,[root]);
  const activate=async(version:VersionV2)=>{
-  if(busy||version.active||!api)return;
+  if(busy||version.active||!apiBase)return;
   setBusy(true);setError('');
   try{
-   const data=await read(await fetch(api+root+'/'+version.version+'/activate',{method:'POST',credentials:'include'}));
+   const data=await read(root+'/'+version.version+'/activate',{method:'POST'});
    setVersions(Array.isArray(data.versions)?data.versions:[]);onChanged();
   }catch(caught){setError(caught instanceof Error?caught.message:'Unable to switch version');}
   finally{setBusy(false);}
  };
  const upload=async(file:File)=>{
-  if(!api||busy)return;
+  if(!apiBase||busy)return;
   setBusy(true);setError('');setProgress('Uploading…');
   try{
    const mime=file.name.toLowerCase().endsWith('.mp3')?'audio/mpeg':'audio/wav';
    const bytes=await file.arrayBuffer();
    const digest=await crypto.subtle.digest('SHA-256',bytes);
    const sha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
-   const init=await read(await fetch(api+'/api/library/files/init',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'audio',name:file.name,contentType:mime,size:file.size,sha256})}));
+   const init=await read('/api/library/files/init',{method:'POST',json:{kind:'audio',name:file.name,contentType:mime,size:file.size,sha256}});
    let audioFileId=Number(init.id);
    if(!init.reused){
     if(typeof init.uploadUrl!=='string')throw Error('Upload location was not returned');
     const put=await fetch(init.uploadUrl,{method:'PUT',headers:{'Content-Type':mime},body:file});
     if(!put.ok)throw Error('Storage upload failed ('+put.status+')');
-    const completion=await read(await fetch(api+'/api/library/files/'+init.id+'/complete',{method:'POST',credentials:'include'}));
+    const completion=await read('/api/library/files/'+init.id+'/complete',{method:'POST'});
     audioFileId=Number(completion.id);
    }
    setProgress('Saving version…');
-   const data=await read(await fetch(api+root,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioFileId})}));
+   const data=await read(root,{method:'POST',json:{audioFileId}});
    setVersions(Array.isArray(data.versions)?data.versions:[]);onChanged();
   }catch(caught){setError(caught instanceof Error?caught.message:'Unable to upload version');}
   finally{setBusy(false);setProgress('');if(fileRef.current)fileRef.current.value='';}

@@ -4,6 +4,7 @@ import React,{useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Copy,Check,LoaderCircle,Inbox} from 'lucide-react';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 import './share-panel-v2.css';
 import './folder-picker-v2.css';
 import './folder-portal-dialog-v2.css';
@@ -11,7 +12,6 @@ import './folder-portal-dialog-v2.css';
 type ReceivedV2={id:string;name:string;email:string|null;title:string;kind:'beat'|'pack'|null;files:number;createdAt:string};
 type PortalViewV2={portal:{active:boolean;maxFileMb:number;maxSubmissionMb:number;links:number}|null;received:ReceivedV2[]};
 const FILE_MB=[25,50,100,150],SEND_MB=[100,250,500,1000,2000];
-const api=import.meta.env.VITE_API_URL as string|undefined;
 const ago=(value:string)=>{
  const minutes=Math.max(0,Math.round((Date.now()-new Date(value).getTime())/60000));
  return minutes<1?'now':minutes<60?minutes+' min ago':minutes<1440?Math.round(minutes/60)+' h ago':new Date(value).toLocaleDateString('en-US',{month:'short',day:'2-digit'});
@@ -25,19 +25,14 @@ export default function FolderPortalDialogV2({folder,onClose,onChanged}:{folder:
  const [link,setLink]=useState('');
  const [copied,setCopied]=useState(false);
  const [notice,setNotice]=useState('');
- const path=(api||'')+'/api/library/folders/'+folder.id+'/portal';
- const request=async(url:string,method:string,body?:unknown)=>{
-  const response=await fetch(url,{method,credentials:'include',cache:'no-store',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
-  const data=await response.json().catch(()=>null);
-  if(!response.ok)throw Error(data&&typeof data.error==='string'?data.error:'Unable to update file receiving');
-  return data;
- };
+ const path='/api/library/folders/'+folder.id+'/portal';
+ const request=(url:string,method:string,body?:unknown)=>apiFetch(url,{method,cache:'no-store',json:body,error:'Unable to update file receiving'});
  const read=(data:unknown):PortalViewV2=>{
   const value=(data&&typeof data==='object'?data:{}) as Partial<PortalViewV2>;
   return {portal:value.portal??null,received:Array.isArray(value.received)?value.received:[]};
  };
  useEffect(()=>{
-  if(!api){setError('File receiving is unavailable.');return;}
+  if(!apiBase){setError('File receiving is unavailable.');return;}
   let live=true;
   request(path,'GET').then(data=>{if(live)setView(read(data));}).catch(caught=>{if(live)setError(caught instanceof Error?caught.message:'Unable to load');});
   return()=>{live=false;};

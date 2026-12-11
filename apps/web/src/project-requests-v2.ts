@@ -1,15 +1,12 @@
 // One lightweight HTTP mutation layer for projects. View-specific UI state and
 // navigation remain in their callers until the centralized store phase.
 import type {ProjectKindV2} from './project-identity-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 export type {ProjectKindV2} from './project-identity-v2';
-const api=import.meta.env.VITE_API_URL;
 
 async function projectMutation(path:string,method:'POST'|'DELETE',fallback:string){
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+path,{method,credentials:'include'});
- const payload=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(payload.error||fallback);
- return payload;
+ if(!apiBase)throw Error('API is not configured');
+ return apiFetch(path,{method,error:fallback});
 }
 
 export async function setProjectPublishedV2(kind:ProjectKindV2,id:string,alreadyPublished:boolean){

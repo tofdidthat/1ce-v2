@@ -8,12 +8,10 @@ import {ArrowUpRight,ChevronRight,LogOut,ShieldCheck,Trash2,UserRound,Palette,Ti
 import {themeByIdV2,type ThemeIdV2} from './theme-v2';
 import CustomizeSettingsV2 from './customize-settings-v2';
 import InvitesSettingsV2 from './invites-settings-v2';
+import {apiBase,apiFetch,type ApiInit} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
-async function request(path:string,options:RequestInit):Promise<AccountUserV2>{
- const response=await fetch(api+path,{...options,credentials:'include',cache:'no-store'});
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(data.error||'Unable to save your account changes.');
+async function request(path:string,options:ApiInit):Promise<AccountUserV2>{
+ const data=await apiFetch(path,{...options,cache:'no-store',error:'Unable to save your account changes.'});
  if(!isAccountUserV2(data.user))throw new Error('Account update was not confirmed.');
  return data.user;
 }
@@ -62,7 +60,7 @@ export default function AccountSettingsV2({user,onUserChange,onViewProfile,onLog
   event.preventDefault();if(busy.current)return;
   const normalized=draft.trim().replace(/^@/,'').toLowerCase();
   if(!isValidUsername(normalized)){setError('Use 3–24 characters, without spaces. Start and end with a letter or number; no repeated dots or numbers-only usernames.');input.current?.focus();return;}
-  if(!api){setError('API is not configured.');return;}
+  if(!apiBase){setError('API is not configured.');return;}
   busy.current=true;setSaving(true);setError('');
   let latest=user;
   let changed=false;

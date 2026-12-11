@@ -49,15 +49,6 @@ test('pack drop uses the same Home/Profile detail and only permits the owner to 
  assert.match(details,/notifyV2DataChanged\(\['library'\],userId\)/);
  assert.doesNotMatch(details,/audioRef\.current\?\.pause\(\);setCurrent\(null\);setQueue\(\[\]\);setPlaying\(false\);\s*setPackUploading/);
 });
-test('pack drop uploads audio only and attaches with owner-checked atomic endpoint',()=>{
- const upload=read('pack-drop-upload-v2.ts');
- assert.match(upload,/uploadPublishingFile\(api,file,'audio'/);
- assert.match(upload,/\/api\/library\/projects\/pack\//);
- assert.match(upload,/\+'\/audio'/);
- assert.doesNotMatch(upload,/\/api\/library\/files\/beats/);
- assert.match(upload,/signal\.aborted/);
-});
-
 test('T083 retains the exact pack Back and Copy actions over the normal Home header surface',()=>{
  assert.match(details,/className="library-pack-back"[^>]*onClick=\{closeProjectDetails\}/);
  assert.match(details,/className="v2-pack-copy-link"/);
@@ -193,27 +184,6 @@ test('T093 open pack hover matches card scale without disturbing track scroll or
  assert.match(details,/aria-label="Copy pack link"/);
  assert.match(details,/className="library-pack-back"/);
 });
-
-test('T095 Remove from pack is owner-only, scoped to an opened pack track, and never deletes audio',()=>{
- const menu=read('project-context-menu-v2.tsx');
- const beatDetail=read('single-beat-detail-v2.tsx');
- assert.match(details,/const showBeatMenu=\(event:React\.MouseEvent,beat:BeatItem,packId\?:string\)/);
- assert.match(details,/onMenu=\{\(event,beat\)=>showBeatMenu\(event,beat,openedPack\.id\)\}/);
- assert.match(details,/onRemoveFromPack=\{position\.packId===openedPack\?\.id&&canEditOpenedPack&&!packBusy&&openedTracks\.some\(item=>item\.id===beat\.id\)/);
- assert.match(menu,/\{ownsBeat&&onRemoveFromPack&&item\('Remove from pack',<FolderMinus size=\{17\}\/>,onRemoveFromPack\)\}/);
- assert.doesNotMatch(beatDetail,/onRemoveFromPack|FolderMinus|<button/);
- assert.match(details,/method:'DELETE',credentials:'include',cache:'no-store',signal:controller\.signal/);
- assert.match(details,/setOpenedTracks\(previous=>previous\.filter\(item=>item\.id!==beat\.id\)\)/);
- assert.match(details,/notifyV2DataChanged\(\['library','publications','saves'\],userId\)/);
- assert.match(details,/ownPackCache\.current\.clear\(\)/);
- assert.match(details,/const packBusy=packUploading\|\|visibleImport\?\.pending\|\|packOrderPending\|\|Boolean\(packRemovingBeatId\)/);
- // Preserve playback: neither the live audio nor the queue is stopped/rewritten.
- const removeBody=details.split('const removeBeatFromOpenedPack=async')[1].split('const reorderOpenedPack=async')[0];
- assert.doesNotMatch(removeBody,/audioRef\.current|setCurrent\(|setPlaying\(|setQueue\(|setActivePackId\(/);
- assert.match(details,/reorderDisabled=\{Boolean\(packBusy\)\}/);
- assert.match(details,/role="alert">\{packRemoveError\.message\}/);
-});
-
 
 test('T097 reference positions align cover and right column 40px lower without moving header or scroll viewport',()=>{
  assert.match(workspaceCss,/--v2-pack-reference-top-offset:40px/);

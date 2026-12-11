@@ -1,14 +1,16 @@
 // Visual/interaction port of v1 src/upload/LibraryUploadPage.jsx.
 // NO v1 backend, bearer session, uploads or external video publishing.
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {Globe2} from 'lucide-react';
-import MultiPlatformUploadV2 from './multi-platform-upload-v2';
 import {useLocation,useNavigate} from 'react-router-dom';
 import './library-upload-v1.css';
 import {notifyV2DataChanged} from './data-refresh-v2';
 import {fetchLibraryPackTracksV2} from './library-home-api-v2';
+import {apiBase,apiFetch,apiRequest} from './api-client-v2';
 import type {LibraryBeatV2,LibraryPackV2} from './project-read-v2';
 import {importPackTrackV2,type PackImportTrackV2} from './pack-import-tracks-v2';
+// The multi-platform upload and its video editor download only when the Upload tab opens.
+const MultiPlatformUploadV2=lazy(()=>import('./multi-platform-upload-v2'));
 const audioPattern=/\.(mp3|wav)$/i;
 const fileTitle=(file:File)=>file.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
 const formatSize=(file:File)=>(file.size/1024/1024).toFixed(2)+' MB';
@@ -56,12 +58,11 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
  const [handoffStatus,setHandoffStatus]=useState('');
  useEffect(()=>{
   if(!videoRequest)return;
-  const api=import.meta.env.VITE_API_URL;
   const request=videoRequest;
   navigate(location.pathname+location.search,{replace:true,state:{oneceFromPath:(location.state as {oneceFromPath?:unknown}|null)?.oneceFromPath}});
-  if(!api){setError('Upload API is not configured');return;}
+  if(!apiBase){setError('Upload API is not configured');return;}
   setHandoffStatus('Loading the loop…');
-  void fetch(api+'/api/public/audio/'+request.ownerId+'/'+request.audioFileId,{credentials:'include',cache:'no-store'})
+  void apiRequest('/api/public/audio/'+request.ownerId+'/'+request.audioFileId,{cache:'no-store'})
    .then(async response=>{
     if(!response.ok)throw new Error('Unable to load this beat');
     const blob=await response.blob();
@@ -89,18 +90,12 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
  const chooseStems=(file:File)=>{setStemsTarget(fileKey(file));stemsInput.current?.click()};
  const runUpload=async(work:(request:LibraryUploadRequest)=>Promise<void>)=>{
   if(uploadRequest.current)return;
-  const api=import.meta.env.VITE_API_URL;
-  if(!api){setError('Upload API is not configured');return;}
+  if(!apiBase){setError('Upload API is not configured');return;}
   const controller=new AbortController();
   const {signal}=controller;
   uploadRequest.current=controller;
   setSaving(true);setError('');
-  const apiWrite=async(path:string,body:object,method='POST')=>{
-   const response=await fetch(api+path,{method,credentials:'include',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(data.error||'Unable to save to your library');
-   return data;
-  };
+  const apiWrite=(path:string,body:object,method='POST')=>apiFetch(path,{method,signal,json:body,error:'Unable to save to your library'});
   const upload=async(file:File,kind:'audio'|'cover'|'stems'):Promise<number>=>{
    const mime=kind==='audio'?(file.name.toLowerCase().endsWith('.mp3')?'audio/mpeg':'audio/wav'):
     kind==='stems'?'application/zip':file.type;
@@ -114,9 +109,7 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
    if(typeof data.uploadUrl!=='string')throw Error('Upload location was not returned');
    const put=await fetch(data.uploadUrl,{method:'PUT',signal,headers:{'Content-Type':mime},body:file});
    if(!put.ok)throw new Error('Storage upload failed ('+put.status+'). Check R2 CORS settings.');
-   const done=await fetch(api+'/api/library/files/'+data.id+'/complete',{method:'POST',credentials:'include',signal});
-   const completion=await done.json().catch(()=>({}));
-   if(!done.ok)throw new Error(completion.error||'Unable to finalize upload');
+   const completion=await apiFetch('/api/library/files/'+data.id+'/complete',{method:'POST',signal,error:'Unable to finalize upload'});
    return Number(completion.id);
   };
   try{await work({signal,apiWrite,upload})}
@@ -362,7 +355,7 @@ export default function LibraryUploadV2({userId,active=true,onPackImport}:{userI
         </button>
       </div>
     </section>}
-    {active&&<MultiPlatformUploadV2 active={multiPlatform} userId={userId} key={(userId||'anonymous')+(handoff?':'+handoff.id:'')} initialAudio={handoff?.file||audioFiles[0]||null} initialTitle={handoff?.title||itemName} initialSegment={handoff?.segment||null} onBack={()=>{setMultiPlatform(false);setHandoff(null);}}/>}
+    {active&&<Suspense fallback={null}><MultiPlatformUploadV2 active={multiPlatform} userId={userId} key={(userId||'anonymous')+(handoff?':'+handoff.id:'')} initialAudio={handoff?.file||audioFiles[0]||null} initialTitle={handoff?.title||itemName} initialSegment={handoff?.segment||null} onBack={()=>{setMultiPlatform(false);setHandoff(null);}}/></Suspense>}
     </>
   )
 }

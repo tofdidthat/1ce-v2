@@ -19,12 +19,12 @@ import EditProfilePanelV2 from './edit-profile-panel-v2';
 import {ProfileSocialLinksV2} from './profile-social-links-v2';
 import type {AccountUserV2} from './account-identity-v2';
 import {isPublicProfileIdentityV2,type PublicProfileIdentityV2} from './profile-identity-v2';
+import {apiBase,apiRequest} from './api-client-v2';
 
 function CatalogLibraryIcon({size=17}:{size?:number}){
  // Dedicated Catalog icon; do not swap with the house used for Home navigation.
  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v16M9 4v16M14 4l4 16"/></svg>;
 }
-const api=import.meta.env.VITE_API_URL;
 type PublicProject=ProfileProjectV2;
 type ProfileTab='catalog'|'saves'|'following';
 export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,onOpenProfile,showBack=true,profileId,onPlayProject,onQueueProject,onOpenProject,playback,active=true}:{user:AccountUserV2|null;active?:boolean;onIdentityUpdated:(updated:AccountUserV2)=>void;onBack:()=>void;onLogin:()=>void;onOpenProfile:(identifier:string)=>void;showBack?:boolean;profileId?:string;onPlayProject?:(ownerId:number,kind:'beat'|'pack',id:string)=>void;onQueueProject?:(ownerId:number,kind:'beat'|'pack',id:string)=>void;onOpenProject?:(ownerId:number,kind:'beat'|'pack',id:string)=>void;playback?:{ownerId:number;kind:'beat'|'pack';id:string;playing:boolean;trackOwnerId:number;trackId:string}|null}){
@@ -78,7 +78,7 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
  React.useEffect(()=>{setCopyStatus('');},[followKey]);
  React.useEffect(()=>{
   if(!active)return;
-  if(!api||!targetId){
+  if(!apiBase||!targetId){
    setLoadState({key:requestKey,status:'error'});setError('Profile API is not configured');return;
   }
   const controller=new AbortController();
@@ -88,7 +88,7 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
    ?previous
    :{key:requestKey,status:'loading'});
   setError('');
-  fetch(api+'/api/public/profile/'+targetId,{credentials:'include',signal:controller.signal,cache:'no-store'})
+  apiRequest('/api/public/profile/'+targetId,{signal:controller.signal,cache:'no-store'})
     .then(async response=>{
      if(!response.ok){
       // Never keep previously authorized private cards if access is revoked.
@@ -129,7 +129,7 @@ export default function PublicProfileV2({user,onIdentityUpdated,onBack,onLogin,o
   if(!ownerOf(project))return;
   setMenu(null);
   setActionDialog({action,project:{kind:project.kind,id:project.id,title:project.title,cover_file_id:project.cover_file_id}});
-  if(action==='add')void fetch(api+'/api/library/files/items',{credentials:'include'}).then(r=>{if(!r.ok)throw Error('Unable to load packs');return r.json()}).then(data=>setOwnerPacks(normalizeLibraryProjectsV2(data,Number(user?.id)).packs)).catch(e=>setError(e instanceof Error?e.message:'Unable to load packs'));
+  if(action==='add')void apiRequest('/api/library/files/items').then(r=>{if(!r.ok)throw Error('Unable to load packs');return r.json()}).then(data=>setOwnerPacks(normalizeLibraryProjectsV2(data,Number(user?.id)).packs)).catch(e=>setError(e instanceof Error?e.message:'Unable to load packs'));
  };
  const onProjectChanged=(change:ChangedProject)=>{
   setActionDialog(null);

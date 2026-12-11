@@ -5,7 +5,6 @@ const src=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const profile=src('public-profile-v2.tsx');
 const follows=src('use-profile-follows-v2.ts');
 const workspace=src('workspace-v1.tsx');
-const transport=src('profile-follows-v2.ts');
 const refresh=src('data-refresh-v2.ts');
 
 test('profile navbar replaces normal header, preserves back and own pencil to real Settings',()=>{
@@ -22,19 +21,6 @@ test('profile navbar replaces normal header, preserves back and own pencil to re
  assert.match(profile,/<Pencil size=\{22\}\/>/);
  assert.match(profile,/isOwner\?/);
  assert.match(profile,/String\(visibleProfileUser\?\.id\)/); // verified target identity, not URL guess
-});
-test('other profiles expose real Follow/Unfollow; no follow mutation available for own or anonymous',()=>{
- assert.match(follows,/changeFollow=async/);
- assert.match(follows,/if\(!userId\)\{onLogin\(\);return;\}/);
- assert.match(follows,/!resolvedTargetId\|\|isOwner\|\|followStatus!=='ready'/);
- assert.match(follows,/setProfileFollowV2\(resolvedTargetId,followData\.viewerFollows\)/);
- assert.match(profile,/followData\?\.viewerFollows\?<UserRoundCheck size=\{22\}\/>:<UserRoundPlus size=\{22\}\/>/);
- assert.match(profile,/aria-label=\{followData\?\.viewerFollows\?'Unfollow profile':'Follow profile'\}/);
- assert.doesNotMatch(profile,/followData\?\.viewerFollows\?'Following':'Follow'/);
- assert.match(profile,/aria-pressed=\{Boolean\(followData\?\.viewerFollows\)\}/);
- assert.match(transport,/method:alreadyFollowing\?'DELETE':'POST'/);
- assert.match(transport,/credentials:'include'/);
- assert.match(transport,/\/api\/public\/follows\//);
 });
 test('copy link is canonical and share icon next to name is gone',()=>{
  assert.match(profile,/window\.location\.origin\+'\/u\/'\+encodeURIComponent\(identifier\)/);

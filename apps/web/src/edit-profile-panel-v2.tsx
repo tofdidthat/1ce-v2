@@ -10,21 +10,18 @@ import {isAccountUserV2,type AccountUserV2} from './account-identity-v2';
 import type {PublicProfileIdentityV2} from './profile-identity-v2';
 import './edit-profile-panel-v2.css';
 import {GlassDialogOverlayV2,GlassDialogSurfaceV2} from './glass-dialog-v2';
+import {apiBase,apiFetch,apiRequest,type ApiInit} from './api-client-v2';
 
-const api=import.meta.env.VITE_API_URL;
 type Project=LibraryBeatV2|LibraryPackV2;
 type LibraryState={viewerId:number|null;status:'idle'|'loading'|'ready'|'error';items:Project[];error:string};
 const emptyLibrary:LibraryState={viewerId:null,status:'idle',items:[],error:''};
 const projectKey=(p:{kind:'beat'|'pack';id:string})=>p.kind+':'+p.id;
 const validateUsername=(value:string)=>/^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$/.test(value)&&!value.includes('..')&&!/^\d+$/.test(value);
 
-async function jsonRequest(path:string,options:RequestInit){
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+path,{...options,credentials:'include',cache:'no-store'});
- const data:unknown=await response.json().catch(()=>null);
- const result=data!==null&&typeof data==='object'&&!Array.isArray(data)?data as Record<string,unknown>:null;
- if(!response.ok)throw Error(typeof result?.error==='string'?result.error:'Unable to save profile');
- if(!isAccountUserV2(result?.user))throw Error('Invalid account update response');
+async function jsonRequest(path:string,options:ApiInit){
+ if(!apiBase)throw Error('API is not configured');
+ const result=await apiFetch(path,{...options,cache:'no-store',error:'Unable to save profile'});
+ if(!isAccountUserV2(result.user))throw Error('Invalid account update response');
  return {user:result.user};
 }
 
@@ -69,14 +66,14 @@ export default function EditProfilePanelV2({user,profile,catalog,onClose,onIdent
   return()=>window.removeEventListener('keydown',onKey);
  },[picker,linkEditor,editingUsername,savedUsername,saving,usernameSaving,busyKey,onClose]);
  useEffect(()=>{
-  if(!api||!Number.isSafeInteger(viewer)||viewer<1)return;
+  if(!apiBase||!Number.isSafeInteger(viewer)||viewer<1)return;
   const controller=new AbortController();
   // Prefetch when the editor opens. Subsequent picker openings revalidate in
   // the background without replacing a verified project list with a spinner.
   setLibrary(previous=>({viewerId:viewer,
    status:previous.viewerId===viewer&&previous.status==='ready'?'ready':'loading',
    items:previous.viewerId===viewer?previous.items:[],error:''}));
-  void fetch(api+'/api/library/files/items',{credentials:'include',cache:'no-store',signal:controller.signal})
+  void apiRequest('/api/library/files/items',{cache:'no-store',signal:controller.signal})
    .then(async response=>{
     if(!response.ok)throw Object.assign(Error('Unable to load Home'),{status:response.status});
     return response.json();

@@ -36,7 +36,7 @@ import {addFilesToOwnedPack,isAudioFileDrag} from './pack-drop-upload-v2';
 import PackTrackListV2 from './pack-track-list-v2';
 import {movePackTrackV2,savePackTrackOrderV2,syncPackPlaybackOrderV2} from './pack-track-order-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
-const api=import.meta.env.VITE_API_URL;
+import {apiBase,apiFetch,apiUrl} from './api-client-v2';
 const recordTurnSeconds=75;
 type BeatItem = LibraryBeatV2;
 type PackItem = LibraryPackV2;
@@ -440,7 +440,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  // A Profile/Catalog/Saves play request resolves the original owner's project.
  // The owner-only Library list must never be used for cross-user playback.
  useEffect(()=>{
-  if(!playRequest||!api)return;
+  if(!playRequest||!apiBase)return;
   const {ownerId,kind,id}=playRequest;
   const sameProject=!!current&&current.owner_id===ownerId&&
    (kind==='pack'?activePackId===id:activePackId===null&&current.id===id);
@@ -542,7 +542,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{
   const controller=new AbortController();
   if(!userId){setData({beats:[],packs:[]});setLoadedViewerId(null);setLoading(false);return;}
-  if(!api){setError('Home is unavailable');setLoading(false);return;}
+  if(!apiBase){setError('Home is unavailable');setLoading(false);return;}
   setError('');setLoading(true);
   lastLibraryFetch.current=Date.now();
   fetchLibraryHomePayloadV2(controller.signal)
@@ -575,11 +575,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  useEffect(()=>{const first=visibleData.beats.find(b=>b.library_visible!==false);if(first&&userId)void loadWaveform(first.audio_file_id,userId).catch(()=>{})},[data.beats,loadedViewerId,userId]);
  const empty=!standaloneBeats.length&&!visibleData.packs.length;
  const folderRequest=async(path:string,method:string,body?:unknown)=>{
-  if(!api)throw Error('API is not configured');
-  const response=await fetch(api+path,{method,credentials:'include',cache:'no-store',
-   ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw Error(payload.error||'Unable to update folder');
+  if(!apiBase)throw Error('API is not configured');
+  await apiFetch(path,{method,cache:'no-store',json:body,error:'Unable to update folder'});
  };
  const deleteFolder=async(folder:{id:string;title:string})=>{
   if(folderBusy)return;
@@ -626,17 +623,14 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   const pack=openedPack;
   if(!pack||!canEditOpenedPack||packBusy||packRemoveRequest.current||
    beat.owner_id!==pack.owner_id||!openedTracks.some(item=>item.id===beat.id))return;
-  const apiUrl=import.meta.env.VITE_API_URL;
-  if(!apiUrl){setPackRemoveError({packId:pack.id,message:'API is not configured'});return;}
+  if(!apiBase){setPackRemoveError({packId:pack.id,message:'API is not configured'});return;}
   const controller=new AbortController();
   packRemoveRequest.current=controller;
   setPackRemovingBeatId(beat.id);setPackRemoveError(null);setContextBeat(null);
   try{
-   const response=await fetch(apiUrl+'/api/library/projects/pack/'+pack.id+'/beat/'+beat.id,{
-    method:'DELETE',credentials:'include',cache:'no-store',signal:controller.signal
+   await apiFetch('/api/library/projects/pack/'+pack.id+'/beat/'+beat.id,{
+    method:'DELETE',cache:'no-store',signal:controller.signal,error:'Unable to remove beat from pack'
    });
-   const result=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(result.error||'Unable to remove beat from pack');
    if(controller.signal.aborted)return;
    // Only unlink the membership. Preserve the active audio and its playback queue.
    ownPackCache.current.clear();
@@ -709,10 +703,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
   const controller=new AbortController();homeVisibilityRequest.current=controller;
   setContextBeat(null);setActionError('');
   try{
-   if(!api)throw Error('API is not configured');
-   const response=await fetch(api+'/api/library/projects/batch',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:visible?'show-home':'hide-home',projects:[{kind:'beat',id:beat.id}]}),signal:controller.signal});
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(payload.error||'Unable to update Home visibility');
+   if(!apiBase)throw Error('API is not configured');
+   await apiFetch('/api/library/projects/batch',{method:'POST',json:{action:visible?'show-home':'hide-home',projects:[{kind:'beat',id:beat.id}]},signal:controller.signal,error:'Unable to update Home visibility'});
    notifyV2DataChanged(['library'],userId);
    if(controller.signal.aborted)return;
    setData(previous=>({...previous,beats:previous.beats.map(b=>b.id===beat.id?{...b,library_visible:visible}:b)}));
@@ -808,10 +800,8 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
    return;
   }
   if(action==='download'){await downloadOwnedSelectionV2(projects,options.signal,options.progress);return;}
-  if(!api)throw Error('API is not configured');
-  const response=await fetch(api+'/api/library/projects/batch',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,projects:projects.map(p=>({kind:p.kind,id:p.id})),title:options.title,targetPackId:options.target}),signal:options.signal});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw Error(payload.error||'Unable to update projects');
+  if(!apiBase)throw Error('API is not configured');
+  const payload=await apiFetch('/api/library/projects/batch',{method:'POST',json:{action,projects:projects.map(p=>({kind:p.kind,id:p.id})),title:options.title,targetPackId:options.target},signal:options.signal,error:'Unable to update projects'});
   notifyV2DataChanged(['library','publications','saves','shares'],owner);
   ensureViewer();
   if(action==='hide-home'){
@@ -888,7 +878,7 @@ export default function LibraryItemsV2({onUpload,onPlayerVisibility,onPlaybackCh
  </div>}
  </div>,document.body)}
  {playerError&&!current&&createPortal(<p className="v2-player-error v2-player-notice" role="alert">{playerError}</p>,document.body)}
- {current&&createPortal(<audio ref={audioRef} crossOrigin="use-credentials" preload="metadata" src={api+'/api/public/audio/'+(current.owner_id??userId)+'/'+current.audio_file_id}
+ {current&&createPortal(<audio ref={audioRef} crossOrigin="use-credentials" preload="metadata" src={apiUrl('/api/public/audio/'+(current.owner_id??userId)+'/'+current.audio_file_id)}
   onTimeUpdate={event=>countPreview(event.currentTarget)}
   onLoadedMetadata={event=>setDuration(Number.isFinite(event.currentTarget.duration)?event.currentTarget.duration:0)}
   onEnded={event=>{if(event.currentTarget.ended)advanceAutomatically()}}

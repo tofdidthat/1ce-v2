@@ -10,20 +10,16 @@ import {
  coverTemplateKindForProjectV2,normalizeCoverStyleV2,resolveCoverColorV2,type CoverStyleV2
 } from './cover-templates-v2';
 import {notifyV2DataChanged} from './data-refresh-v2';
+import {apiBase,apiFetch} from './api-client-v2';
 import './project-edit-dialog-v2.css';
 
-const api=import.meta.env.VITE_API_URL;
 export type EditProjectV2={kind:'beat'|'pack';id:string;title:string;cover_file_id:number|null;cover_style?:unknown;author?:string|null};
 export type EditResultV2={title:string;coverFileId:number|null;coverStyle:CoverStyleV2|undefined};
 type Props={project:EditProjectV2;userId?:number;onClose:()=>void;onSaved:(result:EditResultV2)=>void};
 
 async function jsonRequest(path:string,method:string,body?:unknown){
- if(!api)throw Error('API is not configured');
- const response=await fetch(api+path,{method,credentials:'include',cache:'no-store',
-  ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(data.error||'Unable to update project');
- return data;
+ if(!apiBase)throw Error('API is not configured');
+ return apiFetch(path,{method,cache:'no-store',json:body,error:'Unable to update project'});
 }
 const sameStyle=(a:CoverStyleV2,b:CoverStyleV2)=>a.color===b.color&&a.template===b.template&&a.showTitle===b.showTitle;
 const styleKey=(style:CoverStyleV2)=>JSON.stringify(style);
